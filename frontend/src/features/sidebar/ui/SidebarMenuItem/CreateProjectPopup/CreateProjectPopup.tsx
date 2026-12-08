@@ -105,6 +105,8 @@ const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () 
                     }`}
                     style={{ backgroundColor: presetColor }}
                     title={presetColor}
+                    aria-label={`Use color ${presetColor}`}
+                    aria-pressed={color === presetColor}
                   />
                 ))}
               </div>

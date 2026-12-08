@@ -30,7 +30,11 @@ const PomodoroPage = () => {
         {/* First view (Pomodoro) */}
         <div className={styles.page}>
           <CountdownTimer pomodoros={pomodoros} />
-          <button onClick={() => setShowSecondPage(true)} className={`${styles.navButton} ${styles.rightButton}`}>
+          <button
+            onClick={() => setShowSecondPage(true)}
+            className={`${styles.navButton} ${styles.rightButton}`}
+            aria-label="Show summary"
+          >
             <FontAwesomeIcon icon={faAnglesRight} />
           </button>
         </div>
@@ -45,7 +49,11 @@ const PomodoroPage = () => {
           <div className={styles.chartsSection}> 
             <Graphs data={summary}/>
           </div>
-          <button onClick={() => setShowSecondPage(false)} className={`${styles.navButton} ${styles.leftButton}`}>
+          <button
+            onClick={() => setShowSecondPage(false)}
+            className={`${styles.navButton} ${styles.leftButton}`}
+            aria-label="Back to the timer"
+          >
             <FontAwesomeIcon icon={faAnglesLeft} />
           </button>
         </div>

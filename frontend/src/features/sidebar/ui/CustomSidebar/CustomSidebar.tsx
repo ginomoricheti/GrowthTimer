@@ -58,15 +58,15 @@ const CustomSidebar = () => {
       </div>
 
       <div className={styles.footer} style={{ flexDirection: expanded ? "row" : "column" }}>
-        <div onClick={() => openLink("https://github.com/ginomoricheti/GrowthTimer")} className={styles.footerIcon}>
+        <button type="button" aria-label="Project page on GitHub" onClick={() => openLink("https://github.com/ginomoricheti/GrowthTimer")} className={styles.footerIcon}>
           <FontAwesomeIcon icon={faBook} />
-        </div>
-        <div onClick={() => openLink("https://github.com/ginomoricheti")} className={styles.footerIcon}>
+        </button>
+        <button type="button" aria-label="Author on GitHub" onClick={() => openLink("https://github.com/ginomoricheti")} className={styles.footerIcon}>
           <FontAwesomeIcon icon={faGithub} />
-        </div>
-        <div onClick={() => openLink("https://www.reddit.com/user/Thought_Trick/")} className={styles.footerIcon}>
+        </button>
+        <button type="button" aria-label="Author on Reddit" onClick={() => openLink("https://www.reddit.com/user/Thought_Trick/")} className={styles.footerIcon}>
           <FontAwesomeIcon icon={faReddit} />
-        </div>
+        </button>
       </div>
     </div>
   );

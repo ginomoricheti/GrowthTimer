@@ -44,12 +44,16 @@
   overflow: hidden;
 }
 
-/* Page colour follows the timer (data-timer is set by CountdownTimer). */
+/* Page colour follows the timer (data-timer is set by CountdownTimer). Each
+   background keeps a contrast of at least 4.5:1 with the #f9f9f9 text. */
+:root[data-timer] {
+  color: #f9f9f9;
+}
 :root[data-timer='work'] {
-  background-color: #53ae5e;
+  background-color: #2e7d32;
 }
 :root[data-timer='break'] {
-  background-color: #4287f5;
+  background-color: #1f66d1;
 }
 :root[data-timer='paused'] {
   background-color: #d90f26;

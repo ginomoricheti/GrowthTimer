@@ -4,6 +4,7 @@ import { faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
+import useTimerShortcuts from '../../hooks/useTimerShortcuts';
 import EndSessionPopup, { EndSessionData } from '../EndSessionPopup/EndSessionPopup';
 import SettingsPopup from '../SettingsPopup/SettingsPopup';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
@@ -55,6 +56,15 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     reset: resetTimer,
     workedSeconds: sessionWorkedSeconds,
   } = usePomodoroTimer({ workTime, breakTime });
+
+  useTimerShortcuts({ isActive, start, stop, reset: resetTimer });
+
+  // Colour is not the only signal of the phase: it is also written out (and
+  // announced to screen readers when it changes).
+  const phaseLabel =
+    status === 'idle' ? 'Ready' : status === 'paused' ? 'Paused' : isBreak ? 'Break' : 'Work';
+  const minutesLeft = Math.floor(timeLeft / 60);
+  const secondsLeft = timeLeft % 60;
 
   // The page background follows the timer through CSS (see index.css).
   useEffect(() => {
@@ -127,10 +137,18 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           {`${day} ${dayOfMonth} of ${nameMont}`} | {ctime}
         </h3>
 
-        <div className={styles.timerDisplay}>
-          <span>{String(Math.floor(timeLeft / 60)).padStart(2, '0')}</span>
-          <span>:</span>
-          <span>{String(timeLeft % 60).padStart(2, '0')}</span>
+        <p className={styles.phaseLabel} role="status">
+          {phaseLabel}
+        </p>
+
+        <div
+          className={styles.timerDisplay}
+          role="timer"
+          aria-label={`${minutesLeft} minutes ${secondsLeft} seconds left`}
+        >
+          <span aria-hidden="true">{String(minutesLeft).padStart(2, '0')}</span>
+          <span aria-hidden="true">:</span>
+          <span aria-hidden="true">{String(secondsLeft).padStart(2, '0')}</span>
         </div>
 
         <div className={styles.timerButtons}>
@@ -138,6 +156,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
             className={`${isActive ? styles.inactiveButton : styles.start}`}
             onClick={start}
             disabled={isActive}
+            aria-label="Start timer"
+            title="Start (Space)"
           >
             <FontAwesomeIcon icon={faPlay} />
           </button>
@@ -145,10 +165,17 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
             className={`${!isActive ? styles.inactiveButton : styles.stop}`}
             onClick={stop}
             disabled={!isActive}
+            aria-label="Pause timer"
+            title="Pause (Space)"
           >
             <FontAwesomeIcon icon={faPause} />
           </button>
-          <button className={styles.reset} onClick={resetTimer}>
+          <button
+            className={styles.reset}
+            onClick={resetTimer}
+            aria-label="Reset timer"
+            title="Reset (R, while not running)"
+          >
             <FontAwesomeIcon icon={faRotateRight} />
           </button>
         </div>
@@ -172,7 +199,11 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
         />
       </div>
 
-      <button className={styles.settingsButton} onClick={() => setIsSettingsPopupOpen(true)}>
+      <button
+        className={styles.settingsButton}
+        onClick={() => setIsSettingsPopupOpen(true)}
+        aria-label="Timer settings"
+      >
         <FontAwesomeIcon icon={faGear} />
       </button>
 

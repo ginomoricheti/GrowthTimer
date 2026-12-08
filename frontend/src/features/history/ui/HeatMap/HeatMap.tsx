@@ -472,6 +472,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
               </h2>
               <button
                 onClick={closeModal}
+                aria-label="Close"
                 style={{
                   background: 'none',
                   border: 'none',

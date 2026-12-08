@@ -23,7 +23,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
         <h1 className="text-xl font-semibold">Something went wrong</h1>
         <p className="max-w-md text-sm text-gray-300">{getErrorMessage(this.state.error)}</p>
         <button
-          className="rounded bg-white px-4 py-2 text-black hover:bg-gray-300"
+          className="rounded bg-white! px-4 py-2 text-black! hover:bg-gray-300!"
           onClick={() => window.location.reload()}
         >
           Reload

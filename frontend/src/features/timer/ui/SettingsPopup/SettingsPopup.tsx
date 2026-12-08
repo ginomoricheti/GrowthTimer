@@ -45,10 +45,10 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
 
   return (
     <div className={styles.overlay}>
-      <div className={styles.popup}>
+      <div className={styles.popup} role="dialog" aria-modal="true" aria-label="Timer settings">
         <div className={styles.header}>
           <h2>Timer settings</h2>
-          <button className={styles.closeButton} onClick={handleCancel}>
+          <button className={styles.closeButton} onClick={handleCancel} aria-label="Close settings">
             <FontAwesomeIcon icon={faTimes} />
           </button>
         </div>

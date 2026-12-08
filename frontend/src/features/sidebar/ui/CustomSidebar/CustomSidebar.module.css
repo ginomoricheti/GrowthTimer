@@ -38,4 +38,11 @@
   width: 40px;
   padding: 5px;
   cursor: pointer;
+  /* it is a <button> now: undo the global button look */
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+  text-align: left;
+  color: inherit;
 }
