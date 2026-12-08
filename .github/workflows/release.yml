@@ -12,6 +12,16 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      # The app version lives only in backend/src-tauri/Cargo.toml (tauri.conf.json
+      # falls back to it). To release: bump it, commit, then tag v<that version>.
+      - name: Check the tag matches the app version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' backend/src-tauri/Cargo.toml | head -1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the Cargo.toml version v$version"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
