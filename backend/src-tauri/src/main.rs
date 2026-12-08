@@ -16,6 +16,22 @@ use db::Database;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
+/// Opens (and prepares) the on-disk database. Never falls back to an
+/// in-memory DB: that would silently lose everything the user logs.
+fn init_database(app: &tauri::App) -> Result<Database, String> {
+    let db_path = get_db_path(app.handle())?;
+    println!("DB Route: {}", db_path.display());
+
+    let mut database = Database::new(&db_path.to_string_lossy())
+        .map_err(|e| format!("Could not open the database at {}: {e}", db_path.display()))?;
+
+    let conn = database.get_conn();
+    create_schema(conn).map_err(|e| format!("Could not create the database schema: {e}"))?;
+    create_triggers(conn).map_err(|e| format!("Could not create the database triggers: {e}"))?;
+
+    Ok(database)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -37,34 +53,15 @@ fn main() {
         .setup(|app| {
             println!("Running app...");
 
-            // 1. DB Route
-            let db_path = get_db_path();
-            println!("DB Route: {}", db_path.display());
-
-            // 2. DB Connection
-            let db_path_str = db_path.to_string_lossy();
-            let mut database = Database::new(&db_path_str).unwrap_or_else(|e| {
-                eprintln!("Error connecting to the database: {}", e);
-                Database::new_in_memory().expect("It couldn't even be done in memory.")
+            let database = init_database(app).unwrap_or_else(|message| {
+                eprintln!("{message}");
+                utils::system::show_fatal_error(&format!(
+                    "Growth Timer could not start.\n\n{message}"
+                ));
+                std::process::exit(1)
             });
 
-            // 3. Schema & Triggers setup
-            {
-                let conn = database.get_conn();
-                if let Err(e) = create_schema(&conn) {
-                    eprintln!("Error creating schema: {}", e);
-                    std::process::exit(1);
-                }
-
-                if let Err(e) = create_triggers(&conn) {
-                    eprintln!("Error creating triggers: {}", e);
-                    std::process::exit(1);
-                }
-            }
-
-            // 4. Share connection
-            let database = Arc::new(Mutex::new(database));
-            app.manage(database);
+            app.manage(Arc::new(Mutex::new(database)));
 
             Ok(())
         })
