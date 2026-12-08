@@ -1,12 +1,11 @@
 use crate::db::database::Database;
+use crate::error::AppError;
 use crate::models::summary::{
     CategorySummaryItem, ProjectSummaryItem, SummaryReport, TaskSummaryItem,
 };
 use rusqlite::Connection;
 
-pub fn generate_summary_report(
-    db: &mut Database,
-) -> Result<SummaryReport, Box<dyn std::error::Error>> {
+pub fn generate_summary_report(db: &mut Database) -> Result<SummaryReport, AppError> {
     let conn = db.get_conn();
 
     let by_project = fetch_summary_by_project(conn)?;

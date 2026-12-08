@@ -2,6 +2,7 @@ mod analytics;
 mod commands;
 mod config;
 mod db;
+mod error;
 mod models;
 mod services;
 mod utils;

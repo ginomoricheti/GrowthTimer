@@ -6,6 +6,21 @@ pub mod summary_cmd;
 pub mod system_cmd;
 pub mod task_cmd;
 
+use crate::db::Database;
+use crate::error::AppError;
+use std::sync::{Arc, Mutex, MutexGuard};
+use tauri::State;
+
+/// Locks the shared connection. A poisoned lock means another command panicked
+/// while holding it, which is an app bug, not something the user can fix.
+fn lock_db<'a>(
+    db: &'a State<'_, Arc<Mutex<Database>>>,
+) -> Result<MutexGuard<'a, Database>, AppError> {
+    db.lock().map_err(|_| {
+        AppError::Internal("The database is unavailable (internal lock error).".into())
+    })
+}
+
 pub use category_cmd::*;
 pub use goal_cmd::*;
 pub use pomodoro_cmd::*;
