@@ -1,57 +1,43 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
-import { ProjectGet, GoalGet, CategoryGet, TaskGet } from '@/shared/types';
+import { ProjectGet, GoalGet } from '@/shared/types';
 import SelectorCreatable from '../Selector/SelectorCreatable';
 import { toast } from 'react-toastify';
 import { useProjects, useTasks } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
 
+export type EndSessionData = {
+  project: ProjectGet;
+  /** A session does not have to count towards a goal. */
+  goal: GoalGet | null;
+  task: number;
+};
+
 type EndSessionPopupProps = {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (data: {
-    project: ProjectGet;
-    goal: GoalGet;
-    task: number;
-    categoryId: number;
-  }) => void | Promise<void>;
-  projects: ProjectGet[];
-  categories: CategoryGet[];
-  tasks: TaskGet[];
+  onConfirm: (data: EndSessionData) => void | Promise<void>;
 };
 
-const EndSessionPopup = ({
-  isOpen,
-  onClose,
-  onConfirm,
-  categories,
-  tasks,
-}: EndSessionPopupProps) => {
+const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) => {
   const [selectedProject, setSelectedProject] = useState<ProjectGet | null>(null);
   const [selectedGoal, setSelectedGoal] = useState<GoalGet | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<number>(0);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const { projects } = useProjects();
-  const { createTask } = useTasks();
+  const { tasks, createTask } = useTasks();
 
   useEffect(() => {
     if (!isOpen) {
       setSelectedProject(null);
       setSelectedGoal(null);
       setSelectedTaskId(0);
-      setSelectedCategoryId(0);
     }
   }, [isOpen]);
 
   const tasksOptions = tasks.map(task => ({
     value: task.id,
     label: task.name,
-  }));
-
-  const categoryOptions = categories.map(cat => ({
-    value: cat.id,
-    label: cat.name,
   }));
 
   const currentProject = projects.find(p => p.id === selectedProject?.id);
@@ -91,18 +77,7 @@ const EndSessionPopup = ({
           />
 
           <SelectorCreatable
-            label="Area of work"
-            items={categoryOptions.map(opt => ({
-              id: opt.value,
-              name: opt.label,
-            }))}
-            valueId={selectedCategoryId}
-            onChange={(id) => setSelectedCategoryId(id)}
-            creatable={false}
-          />
-
-          <SelectorCreatable
-            label="Goal"
+            label="Goal (optional)"
             items={currentProject?.goals || []}
             valueId={selectedGoal?.id || 0}
             mapItem={(goal) => ({ value: goal.id, label: goal.title })}
@@ -133,10 +108,10 @@ const EndSessionPopup = ({
             <button
               className="px-4 py-2 bg-white rounded text-white hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
               disabled={
-                !selectedProject || !selectedGoal || !selectedTaskId || !selectedCategoryId || submitting
+                !selectedProject || !selectedTaskId || submitting
               }
               onClick={async () => {
-                if (!(selectedProject && selectedGoal && selectedTaskId && selectedCategoryId)) return;
+                if (!(selectedProject && selectedTaskId)) return;
 
                 setSubmitting(true);
                 try {
@@ -144,7 +119,6 @@ const EndSessionPopup = ({
                     project: selectedProject,
                     goal: selectedGoal,
                     task: selectedTaskId,
-                    categoryId: selectedCategoryId,
                   });
                   onClose();
                 } catch (error) {

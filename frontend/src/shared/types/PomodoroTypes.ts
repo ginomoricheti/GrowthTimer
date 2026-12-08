@@ -11,5 +11,5 @@ export interface PomodoroRecordPost {
   minutes: number;
   idProject: number;
   idTask: number;
-  idGoal: number;
+  idGoal?: number;
 }

@@ -17,7 +17,8 @@ pub struct PomodoroEntity {
 pub struct PomodoroCreate {
     pub minutes: i32,
     pub id_project: i32,
-    pub id_goal: i32,
+    /// A session does not have to count towards a goal.
+    pub id_goal: Option<i32>,
     pub id_task: i32,
 }
 

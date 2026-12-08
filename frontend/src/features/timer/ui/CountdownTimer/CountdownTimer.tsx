@@ -1,14 +1,13 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import styles from './CountdownTimer.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
-import EndSessionPopup from '../EndSessionPopup/EndSessionPopup';
+import EndSessionPopup, { EndSessionData } from '../EndSessionPopup/EndSessionPopup';
 import SettingsPopup from '../SettingsPopup/SettingsPopup';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
-import { CategoryGet, ProjectGet, TaskGet, PomodoroRecordGet } from '@/shared/types';
+import { PomodoroRecordGet } from '@/shared/types';
 import { usePomodoros } from "@/shared/context/AppDataContext";
 import { toLocalDateStr } from '@/shared/utils/date';
 import { minutesWorkedOn } from '@/shared/utils/pomodoros';
@@ -17,13 +16,10 @@ import { minutesWorkedOn } from '@/shared/utils/pomodoros';
 const MIN_SESSION_SECONDS = 60;
 
 interface CountdownTimerProps {
-  categories: CategoryGet[],
-  tasks: TaskGet[],
-  projects: ProjectGet[],
   pomodoros: PomodoroRecordGet[],
 }
 
-const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTimerProps) => {
+const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState(false);
 
@@ -108,7 +104,7 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
     setIsPopupOpen(true);
   };
 
-  const handleEndSession = async ({ project, goal, task }: any) => {
+  const handleEndSession = async ({ project, goal, task }: EndSessionData) => {
     const workedMinutes = Math.floor(sessionWorkedSeconds / 60);
 
     // A failure propagates to the popup, which shows it and stays open; the
@@ -117,7 +113,7 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
       minutes: workedMinutes,
       idProject: project.id,
       idTask: Number(task),
-      idGoal: goal.id,
+      idGoal: goal?.id,
     });
     toast.success('Pomodoro saved correctly.');
 
@@ -165,12 +161,6 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
           isOpen={isPopupOpen}
           onClose={() => setIsPopupOpen(false)}
           onConfirm={handleEndSession}
-          projects={projects.map(p => ({
-            ...p,
-            goals: p.goals?.filter(g => g.id === p.id)
-          }))}
-          categories={categories}
-          tasks={tasks}
         />
 
         <SettingsPopup

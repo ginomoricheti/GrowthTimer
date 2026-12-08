@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'react-toastify';
 import EndSessionPopup from './EndSessionPopup';
-import type { CategoryGet, GoalGet, ProjectGet, TaskGet } from '@/shared/types';
+import type { GoalGet, ProjectGet, TaskGet } from '@/shared/types';
 
 const goal = (id: number, title: string): GoalGet => ({
   id,
@@ -19,7 +19,6 @@ const projects: ProjectGet[] = [
   { id: 1, name: 'Java', categoryName: 'Studies', goals: [goal(10, '1000 hours')], pomodoroRecords: [], totalTimeMinutes: 0 },
   { id: 2, name: 'Guitar', categoryName: 'Hobbies', goals: [goal(20, 'Learn a song')], pomodoroRecords: [], totalTimeMinutes: 0 },
 ];
-const categories: CategoryGet[] = [{ id: 4, name: 'Studies', color: '#fff', totalTimeMinutes: 0 }];
 const tasks: TaskGet[] = [{ id: 2, name: 'Study', totalTimeMinutes: 0 }];
 
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
@@ -27,7 +26,7 @@ vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 const createTask = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/context/AppDataContext', () => ({
   useProjects: () => ({ projects }),
-  useTasks: () => ({ createTask }),
+  useTasks: () => ({ tasks, createTask }),
 }));
 
 // react-select is heavy to drive in jsdom; the popup logic only needs "pick an option".
@@ -62,14 +61,7 @@ const renderPopup = (isOpen = true) => {
   const onConfirm = vi.fn();
   const onClose = vi.fn();
   const ui = (open: boolean) => (
-    <EndSessionPopup
-      isOpen={open}
-      onClose={onClose}
-      onConfirm={onConfirm}
-      projects={projects}
-      categories={categories}
-      tasks={tasks}
-    />
+    <EndSessionPopup isOpen={open} onClose={onClose} onConfirm={onConfirm} />
   );
   const view = render(ui(isOpen));
   return { onConfirm, onClose, rerenderWith: (open: boolean) => view.rerender(ui(open)) };
@@ -85,25 +77,39 @@ describe('EndSessionPopup validation', () => {
     expect(confirmButton()).toBeDisabled();
   });
 
-  it('stays disabled until project, goal, area of work and task are all chosen', async () => {
+  it('stays disabled until a project and a task are chosen', async () => {
     renderPopup();
 
     await pick('Projects: Java');
-    await pick('Goal: 1000 hours');
-    await pick('Task: Study');
-    expect(confirmButton()).toBeDisabled(); // area of work still missing
+    expect(confirmButton()).toBeDisabled(); // task still missing
 
-    await pick('Area of work: Studies');
+    await pick('Task: Study');
     expect(confirmButton()).toBeEnabled();
+  });
+
+  it('has no area of work to choose: the category comes from the project', () => {
+    renderPopup();
+
+    expect(screen.queryByText(/Area of work/)).not.toBeInTheDocument();
+  });
+
+  it('saves a session without a goal', async () => {
+    const { onConfirm, onClose } = renderPopup();
+
+    await pick('Projects: Java');
+    await pick('Task: Study');
+    await userEvent.click(confirmButton());
+
+    expect(onConfirm).toHaveBeenCalledWith({ project: projects[0], goal: null, task: 2 });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('confirms with the selected values and closes', async () => {
     const { onConfirm, onClose } = renderPopup();
 
     await pick('Projects: Java');
-    await pick('Goal: 1000 hours');
+    await pick('Goal (optional): 1000 hours');
     await pick('Task: Study');
-    await pick('Area of work: Studies');
     await userEvent.click(confirmButton());
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
@@ -111,7 +117,6 @@ describe('EndSessionPopup validation', () => {
       project: projects[0],
       goal: projects[0].goals![0],
       task: 2,
-      categoryId: 4,
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -122,8 +127,7 @@ describe('EndSessionPopup validation', () => {
 
     await pick('Task: create Writing');
     await pick('Projects: Java');
-    await pick('Goal: 1000 hours');
-    await pick('Area of work: Studies');
+    await pick('Goal (optional): 1000 hours');
     await userEvent.click(confirmButton());
 
     expect(createTask).toHaveBeenCalledWith({ name: 'Writing' });
@@ -134,8 +138,7 @@ describe('EndSessionPopup validation', () => {
     createTask.mockRejectedValueOnce({ kind: 'validation', message: 'Task name cannot be empty.' });
     renderPopup();
     await pick('Projects: Java');
-    await pick('Goal: 1000 hours');
-    await pick('Area of work: Studies');
+    await pick('Goal (optional): 1000 hours');
 
     await pick('Task: create Writing');
 
@@ -147,9 +150,8 @@ describe('EndSessionPopup validation', () => {
     const { onConfirm, onClose } = renderPopup();
     onConfirm.mockRejectedValueOnce({ kind: 'database', message: 'disk I/O error' });
     await pick('Projects: Java');
-    await pick('Goal: 1000 hours');
+    await pick('Goal (optional): 1000 hours');
     await pick('Task: Study');
-    await pick('Area of work: Studies');
 
     await userEvent.click(confirmButton());
 
@@ -159,34 +161,30 @@ describe('EndSessionPopup validation', () => {
   });
 
   it('drops the chosen goal when another project is selected', async () => {
-    renderPopup();
+    const { onConfirm } = renderPopup();
     await pick('Projects: Java');
-    await pick('Goal: 1000 hours');
+    await pick('Goal (optional): 1000 hours');
     await pick('Task: Study');
-    await pick('Area of work: Studies');
-    expect(confirmButton()).toBeEnabled();
 
     await pick('Projects: Guitar');
+    await userEvent.click(confirmButton());
 
-    expect(confirmButton()).toBeDisabled();
+    expect(onConfirm).toHaveBeenCalledWith({ project: projects[1], goal: null, task: 2 });
   });
 
   it('forgets the selection when it is closed and opened again', async () => {
     const { rerenderWith } = renderPopup();
     await pick('Projects: Java');
-    await pick('Goal: 1000 hours');
+    await pick('Goal (optional): 1000 hours');
     await pick('Task: Study');
-    await pick('Area of work: Studies');
 
     rerenderWith(false);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument());
     rerenderWith(true);
 
     expect(await screen.findByRole('button', { name: 'Confirm' })).toBeDisabled();
-    // The previous area of work is gone too: choosing everything else is not enough.
+    // The previous task is gone too: a project alone is not enough.
     await pick('Projects: Java');
-    await pick('Goal: 1000 hours');
-    await pick('Task: Study');
     expect(confirmButton()).toBeDisabled();
   });
 });

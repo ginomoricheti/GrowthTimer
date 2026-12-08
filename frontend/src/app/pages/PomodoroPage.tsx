@@ -7,14 +7,12 @@ import Card from "@/features/slider/ui/Card/Card";
 import { Graphs } from "@/features/graphs/Graphs";
 import CustomSidebar from "@/features/sidebar/ui/CustomSidebar/CustomSidebar";
 
-import { useProjects, useCategories, useTasks, usePomodoros, useReports } from "@/shared/context/AppDataContext";
+import { useProjects, usePomodoros, useReports } from "@/shared/context/AppDataContext";
 
 const PomodoroPage = () => {
   const [showSecondPage, setShowSecondPage] = useState(false);
 
   const { projects } = useProjects();
-  const { categories } = useCategories();
-  const { tasks } = useTasks();
   const { pomodoros } = usePomodoros();
   const { summary } = useReports();
 
@@ -29,12 +27,7 @@ const PomodoroPage = () => {
         <CustomSidebar />
         {/* First view (Pomodoro) */}
         <div className={styles.page}>
-          <CountdownTimer
-            categories = {categories}
-            tasks = {tasks}
-            projects = {projects}
-            pomodoros = {pomodoros}
-          />
+          <CountdownTimer pomodoros={pomodoros} />
           <button onClick={() => setShowSecondPage(true)} className={`${styles.navButton} ${styles.rightButton}`}>
             <FontAwesomeIcon icon={faAnglesRight} />
           </button>
