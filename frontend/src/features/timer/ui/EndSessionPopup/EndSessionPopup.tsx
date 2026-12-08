@@ -3,7 +3,7 @@ import { Dialog } from '@headlessui/react';
 import { ProjectGet, GoalGet, CategoryGet, TaskGet } from '@/shared/types';
 import SelectorCreatable from '../Selector/SelectorCreatable';
 import { toast } from 'react-toastify';
-import { useProjects } from '@/shared/context/AppDataContext';
+import { useProjects, useTasks } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
 
 type EndSessionPopupProps = {
@@ -33,6 +33,7 @@ const EndSessionPopup = ({
   const [selectedCategoryId, setSelectedCategoryId] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const { projects } = useProjects();
+  const { createTask } = useTasks();
 
   useEffect(() => {
     if (!isOpen) {
@@ -54,6 +55,21 @@ const EndSessionPopup = ({
   }));
 
   const currentProject = projects.find(p => p.id === selectedProject?.id);
+
+  // The selector reports a typed, not-yet-existing task as (placeholder id, label).
+  const handleTaskChange = async (id: number, createdLabel?: string) => {
+    if (createdLabel === undefined) {
+      setSelectedTaskId(id);
+      return;
+    }
+
+    try {
+      const task = await createTask({ name: createdLabel });
+      setSelectedTaskId(task.id);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
 
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
@@ -82,6 +98,7 @@ const EndSessionPopup = ({
             }))}
             valueId={selectedCategoryId}
             onChange={(id) => setSelectedCategoryId(id)}
+            creatable={false}
           />
 
           <SelectorCreatable
@@ -103,7 +120,7 @@ const EndSessionPopup = ({
               name: opt.label,
             }))}
             valueId={selectedTaskId}
-            onChange={(id) => setSelectedTaskId(id)}
+            onChange={handleTaskChange}
           />
 
           <div className="flex justify-end gap-4 mt-4">

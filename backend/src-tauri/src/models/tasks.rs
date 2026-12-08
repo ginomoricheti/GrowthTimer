@@ -1,4 +1,9 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Deserialize)]
+pub struct TaskCreate {
+    pub name: String,
+}
 
 #[derive(Debug)]
 pub struct TaskEntity {

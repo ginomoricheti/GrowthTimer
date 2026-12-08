@@ -45,6 +45,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_categories,
             commands::get_tasks,
+            commands::create_task,
             commands::get_pomodoros,
             commands::get_projects,
             commands::create_project,

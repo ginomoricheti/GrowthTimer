@@ -24,19 +24,28 @@ const tasks: TaskGet[] = [{ id: 2, name: 'Study', totalTimeMinutes: 0 }];
 
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 
+const createTask = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/context/AppDataContext', () => ({
   useProjects: () => ({ projects }),
+  useTasks: () => ({ createTask }),
 }));
 
 // react-select is heavy to drive in jsdom; the popup logic only needs "pick an option".
 vi.mock('../Selector/SelectorCreatable', () => ({
-  default: ({ label, items, mapItem, onChange }: {
+  default: ({ label, items, mapItem, onChange, creatable = true }: {
     label: string;
     items: Array<{ id: number; name?: string; title?: string }>;
     mapItem?: (item: unknown) => { value: number; label: string };
-    onChange: (id: number) => void;
+    onChange: (id: number, createdLabel?: string) => void;
+    creatable?: boolean;
   }) => (
     <div>
+      {creatable && (
+        // What the real selector does when the user types a new option and presses Enter.
+        <button type="button" onClick={() => onChange(-1, 'Writing')}>
+          {`${label}: create Writing`}
+        </button>
+      )}
       {items.map(item => {
         const option = mapItem ? mapItem(item) : { value: item.id, label: item.name ?? '' };
         return (
@@ -105,6 +114,33 @@ describe('EndSessionPopup validation', () => {
       categoryId: 4,
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates a typed task and uses its real id, never the -1 placeholder', async () => {
+    createTask.mockResolvedValueOnce({ id: 9, name: 'Writing', totalTimeMinutes: 0 });
+    const { onConfirm } = renderPopup();
+
+    await pick('Task: create Writing');
+    await pick('Projects: Java');
+    await pick('Goal: 1000 hours');
+    await pick('Area of work: Studies');
+    await userEvent.click(confirmButton());
+
+    expect(createTask).toHaveBeenCalledWith({ name: 'Writing' });
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ task: 9 }));
+  });
+
+  it('does not select anything when the task could not be created', async () => {
+    createTask.mockRejectedValueOnce({ kind: 'validation', message: 'Task name cannot be empty.' });
+    renderPopup();
+    await pick('Projects: Java');
+    await pick('Goal: 1000 hours');
+    await pick('Area of work: Studies');
+
+    await pick('Task: create Writing');
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Task name cannot be empty.'));
+    expect(confirmButton()).toBeDisabled();
   });
 
   it('stays open and shows the error when saving fails, so the user can retry', async () => {

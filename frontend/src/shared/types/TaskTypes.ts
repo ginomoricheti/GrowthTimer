@@ -4,3 +4,7 @@ export interface TaskGet {
   color?: string;
   totalTimeMinutes: number;
 }
+
+export interface TaskPost {
+  name: string;
+}

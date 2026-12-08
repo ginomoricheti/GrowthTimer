@@ -10,6 +10,7 @@ import type {
   ProjectGet,
   ProjectPost,
   ReportGet,
+  TaskPost,
   TaskGet,
 } from '@/shared/types';
 import { getErrorMessage } from '@/shared/utils/errors';
@@ -42,6 +43,7 @@ type AppDataContextType = AppData & {
   deleteProject: (projectId: number) => Promise<void>;
   createGoal: (goal: GoalPost) => Promise<GoalGet>;
   deleteGoal: (goalId: number) => Promise<void>;
+  createTask: (task: TaskPost) => Promise<TaskGet>;
   addPomodoro: (pomodoro: PomodoroRecordPost) => Promise<void>;
   deletePomodoro: (pomodoroId: number) => Promise<void>;
 };
@@ -99,6 +101,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       deleteProject: (projectId) => mutate<void>('delete_project', { projectId }),
       createGoal: (goal) => mutate<GoalGet>('create_goal', { goal }),
       deleteGoal: (goalId) => mutate<void>('delete_goal', { goalId }),
+      createTask: (task) => mutate<TaskGet>('create_task', { task }),
       addPomodoro: (pomodoro) => mutate<void>('create_pomodoro', { pomodoro }),
       deletePomodoro: (pomodoroId) => mutate<void>('delete_pomodoro', { pomodoroId }),
     }),
@@ -129,7 +132,10 @@ export const useGoals = () => {
 
 export const useCategories = () => ({ categories: useAppData().categories });
 
-export const useTasks = () => ({ tasks: useAppData().tasks });
+export const useTasks = () => {
+  const { tasks, createTask } = useAppData();
+  return { tasks, createTask };
+};
 
 export const usePomodoros = () => {
   const { pomodoros, addPomodoro, deletePomodoro } = useAppData();
