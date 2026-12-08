@@ -1,4 +1,4 @@
-use crate::models::pomodoros::{PomodoroDTO, PomodoroEntity};
+use crate::models::pomodoros::PomodoroDTO;
 use crate::models::tasks::TaskDTO;
 use rusqlite::{Connection, Result};
 
@@ -22,23 +22,17 @@ pub fn get_all_pomodoros(conn: &Connection) -> Result<Vec<PomodoroDTO>> {
 
     let pomodoros = stmt
         .query_map([], |row| {
-            let entity = PomodoroEntity {
-                id: row.get(0)?,
+            Ok(PomodoroDTO {
+                date: row.get(2)?,
                 minutes: row.get(1)?,
-                id_project: 0,
-                id_goal: 0,
-                id_task: row.get(4)?,
-                created_at: row.get(2)?,
-            };
-
-            let task = TaskDTO {
-                id: row.get(4)?,
-                name: row.get(5)?,
-                color: row.get(6)?,
-                total_time_minutes: row.get(7)?,
-            };
-
-            Ok(PomodoroDTO::from_entity(entity, row.get(3)?, task))
+                project: row.get(3)?,
+                task: TaskDTO {
+                    id: row.get(4)?,
+                    name: row.get(5)?,
+                    color: row.get(6)?,
+                    total_time_minutes: row.get(7)?,
+                },
+            })
         })?
         .collect::<Result<Vec<_>, _>>()?;
 

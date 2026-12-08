@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::{goals::GoalDTO, pomodoros::PomodoroDTO};
+use crate::models::goals::GoalDTO;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,9 +17,8 @@ pub struct ProjectDTO {
     pub name: String,
     pub category_name: String,
     pub goals: Vec<GoalDTO>,
-    pub pomodoro_records: Vec<PomodoroDTO>,
     pub total_time_minutes: i32,
     pub created_at: String,
     pub updated_at: String,
-    pub color: String,
+    pub color: Option<String>,
 }

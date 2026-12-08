@@ -39,7 +39,6 @@ pub fn insert_project(db: &mut Database, project: &ProjectCreate) -> Result<Proj
                 updated_at: row.get(3)?,
                 category_name: row.get(4)?,
                 goals: Vec::new(),
-                pomodoro_records: Vec::new(),
                 total_time_minutes: 0,
             })
         },
@@ -82,7 +81,7 @@ mod tests {
 
         assert_eq!(created.name, "Guitar");
         assert_eq!(created.category_name, "Fitness");
-        assert_eq!(created.color, "#F97316");
+        assert_eq!(created.color.as_deref(), Some("#F97316"));
         assert!(created.goals.is_empty() && created.total_time_minutes == 0);
         let all = fetch_all_projects(&mut db).unwrap();
         assert!(all.iter().any(|p| p.id == created.id));

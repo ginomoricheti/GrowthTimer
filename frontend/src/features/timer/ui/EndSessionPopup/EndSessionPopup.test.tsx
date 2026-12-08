@@ -16,8 +16,8 @@ const goal = (id: number, title: string): GoalGet => ({
 });
 
 const projects: ProjectGet[] = [
-  { id: 1, name: 'Java', categoryName: 'Studies', goals: [goal(10, '1000 hours')], pomodoroRecords: [], totalTimeMinutes: 0 },
-  { id: 2, name: 'Guitar', categoryName: 'Hobbies', goals: [goal(20, 'Learn a song')], pomodoroRecords: [], totalTimeMinutes: 0 },
+  { id: 1, name: 'Java', categoryName: 'Studies', goals: [goal(10, '1000 hours')], totalTimeMinutes: 0 },
+  { id: 2, name: 'Guitar', categoryName: 'Hobbies', goals: [goal(20, 'Learn a song')], totalTimeMinutes: 0 },
 ];
 const tasks: TaskGet[] = [{ id: 2, name: 'Study', totalTimeMinutes: 0 }];
 

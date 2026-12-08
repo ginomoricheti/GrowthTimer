@@ -21,7 +21,6 @@ const project = (id: number, goals: GoalGet[] = []): ProjectGet => ({
   name: `Project ${id}`,
   categoryName: 'Studies',
   goals,
-  pomodoroRecords: [],
   totalTimeMinutes: 0,
 });
 
