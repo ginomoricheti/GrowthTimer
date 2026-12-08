@@ -41,8 +41,10 @@ mod tests {
     }
 
     fn count(conn: &Connection, table: &str) -> i64 {
-        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
-            .unwrap()
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .unwrap()
     }
 
     /// Adds project 2 (category 'Work') with one goal and one 30 min session.
@@ -82,10 +84,15 @@ mod tests {
         add_project_with_goal_and_session(conn);
         assert_eq!((count(conn, "goals"), count(conn, "pomodoros")), (2, 2));
 
-        conn.execute("DELETE FROM projects WHERE id = 2", []).unwrap();
+        conn.execute("DELETE FROM projects WHERE id = 2", [])
+            .unwrap();
 
         assert_eq!(count(conn, "goals"), 1, "only the example goal is left");
-        assert_eq!(count(conn, "pomodoros"), 1, "only the example session is left");
+        assert_eq!(
+            count(conn, "pomodoros"),
+            1,
+            "only the example session is left"
+        );
     }
 
     #[test]
@@ -97,7 +104,11 @@ mod tests {
         conn.execute("DELETE FROM goals WHERE id = 2", []).unwrap();
 
         let goal: Option<i64> = conn
-            .query_row("SELECT id_goal FROM pomodoros WHERE id_project = 2", [], |row| row.get(0))
+            .query_row(
+                "SELECT id_goal FROM pomodoros WHERE id_project = 2",
+                [],
+                |row| row.get(0),
+            )
             .unwrap();
         assert_eq!(goal, None);
     }
@@ -155,7 +166,8 @@ mod tests {
         assert_eq!(category_total(conn, 2), 30);
         assert_eq!(task_total(conn, 1), 55);
 
-        conn.execute("DELETE FROM pomodoros WHERE id_project = 2", []).unwrap();
+        conn.execute("DELETE FROM pomodoros WHERE id_project = 2", [])
+            .unwrap();
 
         assert_eq!(project_total(conn, 2), 0);
         assert_eq!(category_total(conn, 2), 0);
@@ -168,7 +180,8 @@ mod tests {
         let conn = db.get_conn();
         add_project_with_goal_and_session(conn);
 
-        conn.execute("DELETE FROM projects WHERE id = 2", []).unwrap();
+        conn.execute("DELETE FROM projects WHERE id = 2", [])
+            .unwrap();
 
         assert_eq!(category_total(conn, 2), 0);
         assert_eq!(task_total(conn, 1), 25);
@@ -182,13 +195,24 @@ mod tests {
 
         assert_eq!(goal_progress(conn, 2, 2), (30, false));
 
-        conn.execute("UPDATE goals SET target_minutes = 20 WHERE id = 2", []).unwrap();
-        assert_eq!(goal_progress(conn, 2, 2), (30, true), "lowering the target completes it");
+        conn.execute("UPDATE goals SET target_minutes = 20 WHERE id = 2", [])
+            .unwrap();
+        assert_eq!(
+            goal_progress(conn, 2, 2),
+            (30, true),
+            "lowering the target completes it"
+        );
 
-        conn.execute("UPDATE goals SET target_minutes = 100 WHERE id = 2", []).unwrap();
-        assert_eq!(goal_progress(conn, 2, 2), (30, false), "raising it reopens the goal");
+        conn.execute("UPDATE goals SET target_minutes = 100 WHERE id = 2", [])
+            .unwrap();
+        assert_eq!(
+            goal_progress(conn, 2, 2),
+            (30, false),
+            "raising it reopens the goal"
+        );
 
-        conn.execute("DELETE FROM pomodoros WHERE id_goal = 2", []).unwrap();
+        conn.execute("DELETE FROM pomodoros WHERE id_goal = 2", [])
+            .unwrap();
         assert_eq!(goal_progress(conn, 2, 2), (0, false));
     }
 }

@@ -56,8 +56,12 @@ fn prepare_db_path(data_dir: &Path, legacy_db: Option<&Path>) -> Result<PathBuf,
 /// schema upgrade, so a bad migration can be undone by hand.
 pub fn backup_db(db_path: &Path, from_version: usize) -> Result<PathBuf, String> {
     let backup_path = db_path.with_extension(format!("pre-migration-v{from_version}.bak"));
-    fs::copy(db_path, &backup_path)
-        .map_err(|e| format!("Could not back up the database to {}: {e}", backup_path.display()))?;
+    fs::copy(db_path, &backup_path).map_err(|e| {
+        format!(
+            "Could not back up the database to {}: {e}",
+            backup_path.display()
+        )
+    })?;
     Ok(backup_path)
 }
 

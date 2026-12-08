@@ -1,8 +1,12 @@
 use crate::db::database::Database;
-use crate::models::summary::{ProjectSummaryItem, CategorySummaryItem, TaskSummaryItem, SummaryReport};
+use crate::models::summary::{
+    CategorySummaryItem, ProjectSummaryItem, SummaryReport, TaskSummaryItem,
+};
 use rusqlite::Connection;
 
-pub fn generate_summary_report(db: &mut Database) -> Result<SummaryReport, Box<dyn std::error::Error>> {
+pub fn generate_summary_report(
+    db: &mut Database,
+) -> Result<SummaryReport, Box<dyn std::error::Error>> {
     let conn = db.get_conn();
 
     let by_project = fetch_summary_by_project(conn)?;
@@ -16,7 +20,9 @@ pub fn generate_summary_report(db: &mut Database) -> Result<SummaryReport, Box<d
     })
 }
 
-pub fn fetch_summary_by_project(conn: &Connection) -> Result<Vec<ProjectSummaryItem>, rusqlite::Error> {
+pub fn fetch_summary_by_project(
+    conn: &Connection,
+) -> Result<Vec<ProjectSummaryItem>, rusqlite::Error> {
     let mut stmt = conn.prepare(
         r#"
         SELECT
@@ -27,22 +33,25 @@ pub fn fetch_summary_by_project(conn: &Connection) -> Result<Vec<ProjectSummaryI
         LEFT JOIN projects pr ON p.id_project = pr.id
         GROUP BY project_name
         ORDER BY total_minutes DESC
-        "#
+        "#,
     )?;
 
-    let items = stmt.query_map([], |row| {
-        Ok(ProjectSummaryItem {
-            project_name: row.get(0)?,
-            total_minutes: row.get(1)?,
-            unique_tasks: row.get(2)?,
-        })
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    let items = stmt
+        .query_map([], |row| {
+            Ok(ProjectSummaryItem {
+                project_name: row.get(0)?,
+                total_minutes: row.get(1)?,
+                unique_tasks: row.get(2)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(items)
 }
 
-pub fn fetch_summary_by_category(conn: &Connection) -> Result<Vec<CategorySummaryItem>, rusqlite::Error> {
+pub fn fetch_summary_by_category(
+    conn: &Connection,
+) -> Result<Vec<CategorySummaryItem>, rusqlite::Error> {
     let mut stmt = conn.prepare(
         r#"
         SELECT
@@ -54,17 +63,18 @@ pub fn fetch_summary_by_category(conn: &Connection) -> Result<Vec<CategorySummar
         LEFT JOIN categories c ON pr.id_category = c.id
         GROUP BY category_name
         ORDER BY total_minutes DESC
-        "#
+        "#,
     )?;
 
-    let items = stmt.query_map([], |row| {
-        Ok(CategorySummaryItem {
-            category_name: row.get(0)?,
-            total_minutes: row.get(1)?,
-            unique_tasks: row.get(2)?,
-        })
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    let items = stmt
+        .query_map([], |row| {
+            Ok(CategorySummaryItem {
+                category_name: row.get(0)?,
+                total_minutes: row.get(1)?,
+                unique_tasks: row.get(2)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(items)
 }
@@ -80,17 +90,18 @@ fn fetch_summary_by_task(conn: &Connection) -> Result<Vec<TaskSummaryItem>, rusq
         JOIN tasks t ON p.id_task = t.id
         GROUP BY t.name
         ORDER BY total_minutes DESC
-        "
+        ",
     )?;
 
-    let items = stmt.query_map([], |row| {
-        Ok(TaskSummaryItem {
-            task_name: row.get(0)?,
-            total_minutes: row.get(1)?,
-            unique_tasks: row.get(2)?, // Aquí cuenta proyectos distintos como tareas únicas para el ejemplo
-        })
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    let items = stmt
+        .query_map([], |row| {
+            Ok(TaskSummaryItem {
+                task_name: row.get(0)?,
+                total_minutes: row.get(1)?,
+                unique_tasks: row.get(2)?, // Aquí cuenta proyectos distintos como tareas únicas para el ejemplo
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(items)
 }

@@ -1,8 +1,8 @@
-use tauri::State;
-use std::sync::{Arc, Mutex};
 use crate::db::Database;
+use crate::models::pomodoros::{PomodoroCreate, PomodoroDTO};
 use crate::services::pomodoro_service;
-use crate::models::pomodoros::{PomodoroDTO, PomodoroCreate};
+use std::sync::{Arc, Mutex};
+use tauri::State;
 
 #[tauri::command]
 pub fn get_pomodoros(db: State<'_, Arc<Mutex<Database>>>) -> Result<Vec<PomodoroDTO>, String> {

@@ -1,9 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::{
-    goals::GoalDTO,
-    pomodoros::PomodoroDTO
-};
+use crate::models::{goals::GoalDTO, pomodoros::PomodoroDTO};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -12,7 +9,6 @@ pub struct ProjectCreate {
     pub id_category: i32,
     pub color: String,
 }
-
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

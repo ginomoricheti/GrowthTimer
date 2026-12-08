@@ -1,8 +1,8 @@
-use tauri::State;
-use std::sync::{Arc, Mutex};
 use crate::db::Database;
+use crate::models::projects::{ProjectCreate, ProjectDTO};
 use crate::services::project_service;
-use crate::models::projects::{ProjectDTO, ProjectCreate};
+use std::sync::{Arc, Mutex};
+use tauri::State;
 
 #[tauri::command]
 pub fn get_projects(db: State<'_, Arc<Mutex<Database>>>) -> Result<Vec<ProjectDTO>, String> {
@@ -23,10 +23,7 @@ pub fn create_project(
 }
 
 #[tauri::command]
-pub fn delete_project(
-    db: State<'_, Arc<Mutex<Database>>>,
-    project_id: i32,
-) -> Result<(), String> {
+pub fn delete_project(db: State<'_, Arc<Mutex<Database>>>, project_id: i32) -> Result<(), String> {
     let mut db = db.lock().map_err(|_| "Error locking DB")?;
     project_service::delete_project(&mut db, project_id)
         .map_err(|e| format!("Failed to delete project: {}", e))?;

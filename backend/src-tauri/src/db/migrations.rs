@@ -92,8 +92,10 @@ mod tests {
     use super::*;
 
     fn count(conn: &Connection, table: &str) -> i64 {
-        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
-            .unwrap()
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .unwrap()
     }
 
     #[test]
@@ -118,14 +120,19 @@ mod tests {
         migrate(&mut conn).unwrap();
 
         assert_eq!(current_version(&conn).unwrap(), LATEST_VERSION);
-        assert_eq!(count(&conn, "projects"), 0, "example project must not come back");
+        assert_eq!(
+            count(&conn, "projects"),
+            0,
+            "example project must not come back"
+        );
     }
 
     #[test]
     fn unversioned_v0_3_x_database_is_upgraded_without_data_loss() {
         let mut conn = Connection::open_in_memory().unwrap();
         // What v0.3.x left on disk: baseline schema, user_version 0, user data.
-        conn.execute_batch(include_str!("migrations/001_baseline.sql")).unwrap();
+        conn.execute_batch(include_str!("migrations/001_baseline.sql"))
+            .unwrap();
         conn.execute_batch(
             "
             INSERT INTO projects (name, id_category, color) VALUES ('Mine', 2, '#000000');
@@ -150,8 +157,8 @@ mod tests {
     fn orphans_left_by_the_missing_foreign_keys_are_cleaned_up() {
         let mut conn = Connection::open_in_memory().unwrap();
         apply(&mut conn, 1, m001_baseline).unwrap(); // example project/goal/session = id 1
-        // rusqlite's bundled SQLite enables foreign keys by default, so switch
-        // them off to be able to create the orphans an unenforced DB could hold.
+                                                     // rusqlite's bundled SQLite enables foreign keys by default, so switch
+                                                     // them off to be able to create the orphans an unenforced DB could hold.
         conn.execute_batch(
             "
             PRAGMA foreign_keys = OFF;
@@ -168,7 +175,11 @@ mod tests {
         migrate(&mut conn).unwrap();
 
         assert_eq!(count(&conn, "goals"), 1, "orphan goal removed");
-        assert_eq!(count(&conn, "pomodoros"), 3, "orphan session removed, others kept");
+        assert_eq!(
+            count(&conn, "pomodoros"),
+            3,
+            "orphan session removed, others kept"
+        );
         let dangling_goals: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM pomodoros WHERE id_goal = 77",
@@ -184,7 +195,10 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(invalid_task_kept, 1, "time saved with an invalid task is not discarded");
+        assert_eq!(
+            invalid_task_kept, 1,
+            "time saved with an invalid task is not discarded"
+        );
     }
 
     #[test]
