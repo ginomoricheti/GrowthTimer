@@ -4,12 +4,13 @@ use crate::models::tasks::TaskEntity;
 pub fn get_all_tasks(conn: &Connection) -> Result<Vec<TaskEntity>> {
   let mut stmt = conn.prepare(
     "
-    SELECT id,
-          name,
-          total_time_minutes,
-          color,
-          created_at
-    FROM tasks
+    SELECT t.id,
+          t.name,
+          COALESCE(tt.total_minutes, 0),
+          t.color,
+          t.created_at
+    FROM tasks t
+    LEFT JOIN task_totals tt ON tt.id = t.id
     "
   )?;
 

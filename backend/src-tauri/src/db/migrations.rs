@@ -12,7 +12,7 @@ use rusqlite::{Connection, Transaction};
 
 type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 
-const MIGRATIONS: &[Migration] = &[m001_baseline, m002_remove_orphans];
+const MIGRATIONS: &[Migration] = &[m001_baseline, m002_remove_orphans, m003_derived_totals];
 
 pub const LATEST_VERSION: usize = MIGRATIONS.len();
 
@@ -80,6 +80,11 @@ fn m001_baseline(tx: &Transaction) -> rusqlite::Result<()> {
 /// Foreign keys were never enforced before: clean up what that left behind.
 fn m002_remove_orphans(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(include_str!("migrations/002_remove_orphans.sql"))
+}
+
+/// Replaces the trigger-maintained counters with views over `pomodoros`.
+fn m003_derived_totals(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/003_derived_totals.sql"))
 }
 
 #[cfg(test)]

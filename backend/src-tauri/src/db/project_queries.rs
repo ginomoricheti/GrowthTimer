@@ -10,16 +10,17 @@ use crate::models::{
 pub fn get_all_projects(conn: &Connection) -> Result<Vec<ProjectDTO>> {
     let mut stmt = conn.prepare(
         "
-        SELECT 
+        SELECT
             pr.id,
             pr.name,
             pr.color,
-            pr.total_time_minutes,
+            COALESCE(pt.total_minutes, 0),
             pr.created_at,
             pr.updated_at,
             c.name as category_name
         FROM projects pr
         JOIN categories c ON pr.id_category = c.id
+        LEFT JOIN project_totals pt ON pt.id = pr.id
         "
     )?;
 
@@ -27,10 +28,14 @@ pub fn get_all_projects(conn: &Connection) -> Result<Vec<ProjectDTO>> {
         // Get project's goals
         let mut goals_stmt = conn.prepare(
             "
-            SELECT 
-                g.id, g.title, g.target_minutes, g.completed_minutes, 
-                g.is_completed, g.created_at, g.updated_at
+            SELECT
+                g.id, g.title, g.target_minutes,
+                COALESCE(gt.total_minutes, 0),
+                COALESCE(gt.total_minutes, 0) > 0
+                    AND COALESCE(gt.total_minutes, 0) >= g.target_minutes,
+                g.created_at, g.updated_at
             FROM goals g
+            LEFT JOIN goal_totals gt ON gt.id = g.id
             WHERE g.id_project = ?
             "
         )?;
@@ -51,11 +56,12 @@ pub fn get_all_projects(conn: &Connection) -> Result<Vec<ProjectDTO>> {
         // Get project's pomodoros
         let mut pomo_stmt = conn.prepare(
             "
-            SELECT 
+            SELECT
                 p.id, p.minutes, p.created_at,
-                t.id, t.name, t.color, t.total_time_minutes
+                t.id, t.name, t.color, COALESCE(tt.total_minutes, 0)
             FROM pomodoros p
             JOIN tasks t ON p.id_task = t.id
+            LEFT JOIN task_totals tt ON tt.id = t.id
             WHERE p.id_project = ?
             "
         )?;

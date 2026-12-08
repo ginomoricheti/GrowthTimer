@@ -12,10 +12,11 @@ pub fn get_all_pomodoros(conn: &Connection) -> Result<Vec<PomodoroDTO>> {
                t.id,
                t.name,
                t.color,
-               t.total_time_minutes
+               COALESCE(tt.total_minutes, 0)
         FROM pomodoros p
         JOIN projects pr ON p.id_project = pr.id
         JOIN tasks t ON p.id_task = t.id
+        LEFT JOIN task_totals tt ON tt.id = t.id
         "
     )?;
 

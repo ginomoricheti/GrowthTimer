@@ -4,12 +4,13 @@ use crate::models::categories::CategoryEntity;
 pub fn get_all_categories(conn: &Connection) -> Result<Vec<CategoryEntity>> {
   let mut stmt = conn.prepare(
       "
-      SELECT id,
-            name,
-            total_time_minutes,
-            color,
-            created_at
-      FROM categories
+      SELECT c.id,
+            c.name,
+            COALESCE(ct.total_minutes, 0),
+            c.color,
+            c.created_at
+      FROM categories c
+      LEFT JOIN category_totals ct ON ct.id = c.id
       "
   )?;
 
