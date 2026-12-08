@@ -52,7 +52,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
   const config = {
     box: 7,
     spacing: 1,
-    year: 2025,
+    year: new Date().getFullYear(),
     weekDays: ["S", "M", "T", "W", "T", "F", "S"],
     colors: [
       'rgba(255, 255, 255, 0.03)',
