@@ -1,3 +1,4 @@
+import { createElement, StrictMode, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { invoke } from '@tauri-apps/api/core';
@@ -25,11 +26,16 @@ const tick = (seconds: number) => {
   }
 };
 
-const setup = (workTime = 1, breakTime = 2) => {
-  const onModeChange = vi.fn();
-  const hook = renderHook(() => usePomodoroTimer({ workTime, breakTime, onModeChange }));
-  return { ...hook, onModeChange };
+/** Moves the wall clock forward without running the timers in between, like a throttled window. */
+const jumpClock = (seconds: number) => {
+  act(() => {
+    vi.setSystemTime(Date.now() + seconds * 1000);
+    vi.advanceTimersByTime(250); // the next interval callback
+  });
 };
+
+const setup = (workTime = 1, breakTime = 2) =>
+  renderHook(() => usePomodoroTimer({ workTime, breakTime }));
 
 describe('usePomodoroTimer', () => {
   beforeEach(() => {
@@ -49,6 +55,7 @@ describe('usePomodoroTimer', () => {
 
     expect(result.current.timeLeft).toBe(25 * 60);
     expect(result.current.isActive).toBe(false);
+    expect(result.current.status).toBe('idle');
     expect(result.current.isBreak).toBe(false);
     expect(result.current.workedSeconds).toBe(0);
   });
@@ -74,6 +81,7 @@ describe('usePomodoroTimer', () => {
     tick(10);
 
     expect(result.current.isActive).toBe(false);
+    expect(result.current.status).toBe('paused');
     expect(result.current.timeLeft).toBe(55);
     expect(result.current.workedSeconds).toBe(5);
     expect(invoke).toHaveBeenCalledWith('allow_sleep');
@@ -84,6 +92,7 @@ describe('usePomodoroTimer', () => {
     act(() => result.current.start());
     tick(5);
     act(() => result.current.stop());
+    tick(30); // time spent paused must not count
 
     act(() => result.current.start());
     tick(5);
@@ -100,25 +109,26 @@ describe('usePomodoroTimer', () => {
     act(() => result.current.reset());
 
     expect(result.current.isActive).toBe(false);
+    expect(result.current.status).toBe('idle');
     expect(result.current.isBreak).toBe(false);
     expect(result.current.timeLeft).toBe(60);
     expect(result.current.workedSeconds).toBe(0);
   });
 
   it('switches from work to break exactly once when the work interval ends', () => {
-    const { result, onModeChange } = setup(1, 2);
+    const { result } = setup(1, 2);
     act(() => result.current.start());
 
-    tick(60); // work interval fully elapsed
+    tick(59);
     expect(result.current.isBreak).toBe(false);
+    expect(result.current.timeLeft).toBe(1);
 
-    tick(2); // crosses the boundary (and one tick beyond it)
-
+    tick(1);
     expect(result.current.isBreak).toBe(true);
-    expect(result.current.timeLeft).toBeGreaterThanOrEqual(118);
-    expect(result.current.timeLeft).toBeLessThanOrEqual(120);
-    expect(onModeChange).toHaveBeenCalledTimes(1);
-    expect(onModeChange).toHaveBeenCalledWith(true);
+    expect(result.current.timeLeft).toBe(120);
+    expect(playAlarm).toHaveBeenCalledTimes(1);
+
+    tick(5);
     expect(playAlarm).toHaveBeenCalledTimes(1);
   });
 
@@ -127,23 +137,98 @@ describe('usePomodoroTimer', () => {
     act(() => result.current.start());
     tick(62);
     expect(result.current.isBreak).toBe(true);
-    const workedAtBreakStart = result.current.workedSeconds;
+    expect(result.current.workedSeconds).toBe(60);
 
     tick(30);
 
-    expect(result.current.workedSeconds).toBe(workedAtBreakStart);
+    expect(result.current.workedSeconds).toBe(60);
   });
 
   it('goes back to work after the break, again switching only once', () => {
-    const { result, onModeChange } = setup(1, 1);
+    const { result } = setup(1, 1);
     act(() => result.current.start());
 
-    tick(62); // work -> break
-    tick(62); // break -> work
+    tick(60); // work -> break
+    expect(result.current.isBreak).toBe(true);
+    tick(60); // break -> work
 
     expect(result.current.isBreak).toBe(false);
-    expect(onModeChange).toHaveBeenCalledTimes(2);
-    expect(onModeChange).toHaveBeenLastCalledWith(false);
     expect(playAlarm).toHaveBeenCalledTimes(2);
+  });
+
+  describe('real time vs. throttled timers', () => {
+    it('keeps real time when the timer callbacks are delayed', () => {
+      const { result } = setup();
+      act(() => result.current.start());
+
+      jumpClock(30); // 30s of wall clock, but only one interval callback ran
+
+      expect(result.current.timeLeft).toBe(30);
+      expect(result.current.workedSeconds).toBe(30);
+    });
+
+    it('accounts for several phases that elapsed while the window was suspended', () => {
+      const { result } = setup(1, 1);
+      act(() => result.current.start());
+
+      jumpClock(10 * 60 + 30); // 5 full work+break cycles, then 30s into the next work phase
+
+      expect(result.current.isBreak).toBe(false);
+      expect(result.current.timeLeft).toBe(30);
+      expect(result.current.workedSeconds).toBe(5 * 60 + 30);
+      expect(playAlarm).toHaveBeenCalledTimes(1); // one alarm per update, not ten
+    });
+
+    it('does not lose time when the display did not change between ticks', () => {
+      const { result } = setup();
+      act(() => result.current.start());
+
+      for (let i = 0; i < 40; i++) {
+        act(() => {
+          vi.advanceTimersByTime(250);
+        });
+      }
+
+      expect(result.current.workedSeconds).toBe(10);
+      expect(result.current.timeLeft).toBe(50);
+    });
+  });
+
+  it('plays the alarm once per phase change under StrictMode too', () => {
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(StrictMode, null, children);
+    const { result } = renderHook(() => usePomodoroTimer({ workTime: 1, breakTime: 2 }), { wrapper });
+    act(() => result.current.start());
+
+    tick(61);
+
+    expect(result.current.isBreak).toBe(true);
+    expect(playAlarm).toHaveBeenCalledTimes(1);
+  });
+
+  describe('settings changes', () => {
+    it('restart the interval while the timer is not running', () => {
+      const { result, rerender } = renderHook(
+        ({ workTime }) => usePomodoroTimer({ workTime, breakTime: 5 }),
+        { initialProps: { workTime: 25 } }
+      );
+
+      rerender({ workTime: 30 });
+
+      expect(result.current.timeLeft).toBe(30 * 60);
+    });
+
+    it('do not disturb a running interval', () => {
+      const { result, rerender } = renderHook(
+        ({ workTime }) => usePomodoroTimer({ workTime, breakTime: 5 }),
+        { initialProps: { workTime: 25 } }
+      );
+      act(() => result.current.start());
+      tick(10);
+
+      rerender({ workTime: 30 });
+
+      expect(result.current.timeLeft).toBe(25 * 60 - 10);
+    });
   });
 });

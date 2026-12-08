@@ -1,114 +1,193 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import sound from '@/assets/sounds/sound_6.mp3';
 import { invoke } from '@tauri-apps/api/core';
 
-type usePomodoroTimerProps = {
+type UsePomodoroTimerProps = {
+  /** Minutes */
   workTime: number;
+  /** Minutes */
   breakTime: number;
-  onModeChange?: (isBreak: boolean) => void;
 };
 
-const usePomodoroTimer = ({ workTime, breakTime, onModeChange }: usePomodoroTimerProps) => {
-  const [timeLeft, setTimeLeft] = useState(workTime * 60);
-  const [isBreak, setIsBreak] = useState(false);
-  const [isActive, setIsActive] = useState(false);
-  const [workedSeconds, setWorkedSeconds] = useState(0);
+type Durations = { workMs: number; breakMs: number };
 
-  const prevWorkTimeRef = useRef(workTime);
-  const prevBreakTimeRef = useRef(breakTime);
+type TimerState = {
+  status: 'idle' | 'running' | 'paused';
+  isBreak: boolean;
+  /** Running: wall-clock ms at which the current phase ends. */
+  phaseEndsAt: number;
+  /** Idle/paused: ms left in the current phase. */
+  remainingMs: number;
+  /** Work time accumulated up to `updatedAt`. */
+  workedMs: number;
+  /** Wall-clock ms of the last update; worked time is accounted up to here. */
+  updatedAt: number;
+  /** How many times the phase flipped; the alarm reacts to it. */
+  phaseChanges: number;
+};
 
-  // refs aux
-  const isBreakRef = useRef(isBreak);
-  const switchingRef = useRef(false);
+type Action =
+  | { type: 'start'; now: number }
+  | { type: 'stop'; now: number; durations: Durations }
+  | { type: 'tick'; now: number; durations: Durations }
+  | { type: 'reset'; durations: Durations }
+  | { type: 'durations'; durations: Durations };
 
-  useEffect(() => {
-    isBreakRef.current = isBreak;
-  }, [isBreak]);
+const TICK_MS = 250;
+const MIN_PHASE_MS = 1000;
 
-  // if settings change and timer off restart timer
-  useEffect(() => {
-    if (!isActive) {
-      if (prevWorkTimeRef.current !== workTime || prevBreakTimeRef.current !== breakTime) {
-        setTimeLeft(isBreak ? breakTime * 60 : workTime * 60);
-        prevWorkTimeRef.current = workTime;
-        prevBreakTimeRef.current = breakTime;
-      }
+const toMs = (minutes: number) => Math.max(MIN_PHASE_MS, Math.round(minutes * 60_000));
+
+const initialState = ({ workMs }: Durations): TimerState => ({
+  status: 'idle',
+  isBreak: false,
+  phaseEndsAt: 0,
+  remainingMs: workMs,
+  workedMs: 0,
+  updatedAt: 0,
+  phaseChanges: 0,
+});
+
+/**
+ * Moves a running timer forward to `now`. Everything is derived from the
+ * wall clock, so a throttled or suspended window can't make it fall behind;
+ * if several phases elapsed meanwhile they are all accounted for.
+ */
+const advance = (state: TimerState, now: number, { workMs, breakMs }: Durations): TimerState => {
+  if (state.status !== 'running') return state;
+
+  let { isBreak, phaseEndsAt, workedMs, phaseChanges } = state;
+  let cursor = state.updatedAt;
+
+  while (now >= phaseEndsAt) {
+    if (!isBreak) workedMs += phaseEndsAt - cursor;
+    cursor = phaseEndsAt;
+    isBreak = !isBreak;
+    phaseEndsAt += isBreak ? breakMs : workMs;
+    phaseChanges += 1;
+  }
+  if (!isBreak) workedMs += now - cursor;
+
+  return { ...state, isBreak, phaseEndsAt, workedMs, phaseChanges, updatedAt: now };
+};
+
+const secondsLeft = (state: TimerState) =>
+  state.status === 'running'
+    ? Math.max(0, Math.ceil((state.phaseEndsAt - state.updatedAt) / 1000))
+    : Math.ceil(state.remainingMs / 1000);
+
+const workedSecondsOf = (state: TimerState) => Math.floor(state.workedMs / 1000);
+
+const looksTheSame = (a: TimerState, b: TimerState) =>
+  a.isBreak === b.isBreak &&
+  a.phaseChanges === b.phaseChanges &&
+  secondsLeft(a) === secondsLeft(b) &&
+  workedSecondsOf(a) === workedSecondsOf(b);
+
+const reducer = (state: TimerState, action: Action): TimerState => {
+  switch (action.type) {
+    case 'start':
+      if (state.status === 'running') return state;
+      return {
+        ...state,
+        status: 'running',
+        phaseEndsAt: action.now + state.remainingMs,
+        updatedAt: action.now,
+      };
+
+    case 'stop': {
+      if (state.status !== 'running') return state;
+      const current = advance(state, action.now, action.durations);
+      return {
+        ...current,
+        status: 'paused',
+        remainingMs: Math.max(0, current.phaseEndsAt - action.now),
+      };
     }
-  }, [workTime, breakTime, isBreak, isActive]);
 
-  const switchMode = useCallback(() => {
-    const alarm = new Audio(sound);
-    alarm.volume = 0.07;
-    alarm.play().catch(() => {
-      console.log('No se pudo reproducir el sonido');
-    });
+    case 'tick': {
+      const next = advance(state, action.now, action.durations);
+      // Nothing visible changed: keep the old state so React skips the render.
+      // `advance` works from `updatedAt`, so the skipped time isn't lost.
+      return looksTheSame(state, next) ? state : next;
+    }
 
-    setIsBreak(prev => {
-      const newIsBreak = !prev;
-      onModeChange?.(newIsBreak);
-      setTimeLeft(newIsBreak ? breakTime * 60 : workTime * 60);
+    case 'reset':
+      return initialState(action.durations);
 
-      switchingRef.current = false;
+    case 'durations': {
+      // A running timer keeps the phase it started with.
+      if (state.status === 'running') return state;
+      const remainingMs = state.isBreak ? action.durations.breakMs : action.durations.workMs;
+      return remainingMs === state.remainingMs ? state : { ...state, remainingMs };
+    }
+  }
+};
 
-      return newIsBreak;
-    });
-  }, [workTime, breakTime, onModeChange]);
+const playAlarm = () => {
+  const alarm = new Audio(sound);
+  alarm.volume = 0.07;
+  alarm.play().catch(() => {
+    // Autoplay can be blocked; the visual phase change is still shown.
+  });
+};
 
-  // interval control
+const usePomodoroTimer = ({ workTime, breakTime }: UsePomodoroTimerProps) => {
+  const durations = useMemo<Durations>(
+    () => ({ workMs: toMs(workTime), breakMs: toMs(breakTime) }),
+    [workTime, breakTime]
+  );
+  const [state, dispatch] = useReducer(reducer, durations, initialState);
+
+  // Changing the settings while the timer isn't running restarts the phase.
   useEffect(() => {
-    if (!isActive) return;
+    dispatch({ type: 'durations', durations });
+  }, [durations]);
 
-    const interval = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev <= 0) {
-          if (!switchingRef.current) {
-            switchingRef.current = true;
-            switchMode();
-            return isBreakRef.current ? workTime * 60 : breakTime * 60;
-          }
-          return prev;
-        }
-        return prev - 1;
-      });
+  useEffect(() => {
+    if (state.status !== 'running') return;
 
-      // workedSeconds only in work
-      setWorkedSeconds(prev => (!isBreakRef.current ? prev + 1 : prev));
-    }, 1000);
-
-
+    const interval = setInterval(
+      () => dispatch({ type: 'tick', now: Date.now(), durations }),
+      TICK_MS
+    );
     return () => clearInterval(interval);
-  }, [isActive, switchMode]);
+  }, [state.status, durations]);
+
+  // The alarm is a reaction to the phase flipping, not part of the state update.
+  const alarmsPlayed = useRef(0);
+  useEffect(() => {
+    if (state.phaseChanges > alarmsPlayed.current) {
+      alarmsPlayed.current = state.phaseChanges;
+      playAlarm();
+    }
+  }, [state.phaseChanges]);
 
   const start = useCallback(() => {
-    if (!isActive) {
-      setIsActive(true);
-      document.documentElement.style.backgroundColor = '#53ae5e';
-      invoke('prevent_sleep').catch(err => console.error('Error prevent_sleep: ', err))
-    }
-  }, [isActive]);
+    if (state.status === 'running') return;
+    dispatch({ type: 'start', now: Date.now() });
+    invoke('prevent_sleep').catch(err => console.error('Error prevent_sleep: ', err));
+  }, [state.status]);
 
   const stop = useCallback(() => {
-    setIsActive(false);
-    document.documentElement.style.backgroundColor = '#d90f26';
-    invoke('allow_sleep').catch(err => console.error('Error allow_sleep: ', err))
-  }, []);
+    dispatch({ type: 'stop', now: Date.now(), durations });
+    invoke('allow_sleep').catch(err => console.error('Error allow_sleep: ', err));
+  }, [durations]);
 
   const reset = useCallback(() => {
     stop();
-    setIsBreak(false);
-    setTimeLeft(workTime * 60);
-    setWorkedSeconds(0);
-    document.documentElement.style.backgroundColor = '#242424';
-  }, [stop, workTime]);
+    dispatch({ type: 'reset', durations });
+  }, [stop, durations]);
 
   return {
-    timeLeft,
-    isBreak,
-    isActive,
+    timeLeft: secondsLeft(state),
+    isBreak: state.isBreak,
+    isActive: state.status === 'running',
+    status: state.status,
     start,
     stop,
     reset,
-    workedSeconds,
+    workedSeconds: workedSecondsOf(state),
   };
 };
 

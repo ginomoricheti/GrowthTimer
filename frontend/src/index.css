@@ -44,6 +44,17 @@
   overflow: hidden;
 }
 
+/* Page colour follows the timer (data-timer is set by CountdownTimer). */
+:root[data-timer='work'] {
+  background-color: #53ae5e;
+}
+:root[data-timer='break'] {
+  background-color: #4287f5;
+}
+:root[data-timer='paused'] {
+  background-color: #d90f26;
+}
+
 a {
   font-weight: 500;
   color: #646cff;

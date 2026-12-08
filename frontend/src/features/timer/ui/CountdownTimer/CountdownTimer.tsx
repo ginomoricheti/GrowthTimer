@@ -49,17 +49,23 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
   const {
     timeLeft,
     isActive,
+    isBreak,
+    status,
     start,
     stop,
     reset: resetTimer,
     workedSeconds: sessionWorkedSeconds,
-  } = usePomodoroTimer({
-    workTime,
-    breakTime,
-    onModeChange: (breakMode) => {
-      document.documentElement.style.backgroundColor = breakMode ? '#4287f5' : '#53ae5e';
+  } = usePomodoroTimer({ workTime, breakTime });
+
+  // The page background follows the timer through CSS (see index.css).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (status === 'idle') {
+      delete root.dataset.timer;
+    } else {
+      root.dataset.timer = status === 'paused' ? 'paused' : isBreak ? 'break' : 'work';
     }
-  });
+  }, [status, isBreak]);
 
   // Calcular el tiempo total trabajado de manera más simple
   const totalWorkedSeconds = sessionStartSeconds + sessionWorkedSeconds;
