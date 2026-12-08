@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import styles from "./CustomSidebar.module.css";
 import { faBook, faFolder, faBullseye } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { IconProp } from "@fortawesome/fontawesome-svg-core";
 import SidebarMenuItem from "../SidebarMenuItem/SidebarMenuItem";
 import { faGithub, faReddit } from '@fortawesome/free-brands-svg-icons';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -58,13 +57,13 @@ const CustomSidebar = () => {
 
       <div className={styles.footer} style={{ flexDirection: expanded ? "row" : "column" }}>
         <div onClick={() => openLink("https://github.com/ginomoricheti/GrowthTimer")} className={styles.footerIcon}>
-          <FontAwesomeIcon icon={faBook as unknown as IconProp} />
+          <FontAwesomeIcon icon={faBook} />
         </div>
         <div onClick={() => openLink("https://github.com/ginomoricheti")} className={styles.footerIcon}>
-          <FontAwesomeIcon icon={faGithub as unknown as IconProp} />
+          <FontAwesomeIcon icon={faGithub} />
         </div>
         <div onClick={() => openLink("https://www.reddit.com/user/Thought_Trick/")} className={styles.footerIcon}>
-          <FontAwesomeIcon icon={faReddit as unknown as IconProp} />
+          <FontAwesomeIcon icon={faReddit} />
         </div>
       </div>
     </div>

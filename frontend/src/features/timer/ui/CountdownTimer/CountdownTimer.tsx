@@ -9,7 +9,6 @@ import EndSessionPopup from '../EndSessionPopup/EndSessionPopup';
 import SettingsPopup from '../SettingsPopup/SettingsPopup';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import { CategoryGet, ProjectGet, TaskGet, PomodoroRecordGet } from '@/shared/types';
-import { IconProp } from "@fortawesome/fontawesome-svg-core";
 import { usePomodoros } from "@/shared/context/PomodorosContext";
 
 interface CountdownTimerProps {
@@ -137,17 +136,17 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
             onClick={start}
             disabled={isActive}
           >
-            <FontAwesomeIcon icon={faPlay as unknown as IconProp} />
+            <FontAwesomeIcon icon={faPlay} />
           </button>
           <button
             className={`${!isActive ? styles.inactiveButton : styles.stop}`}
             onClick={stop}
             disabled={!isActive}
           >
-            <FontAwesomeIcon icon={faPause as unknown as IconProp} />
+            <FontAwesomeIcon icon={faPause} />
           </button>
           <button className={styles.reset} onClick={handleReset}>
-            <FontAwesomeIcon icon={faRotateRight as unknown as IconProp} />
+            <FontAwesomeIcon icon={faRotateRight} />
           </button>
         </div>
 
@@ -177,7 +176,7 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
       </div>
 
       <button className={styles.settingsButton} onClick={() => setIsSettingsPopupOpen(true)}>
-        <FontAwesomeIcon icon={faGear as unknown as IconProp} />
+        <FontAwesomeIcon icon={faGear} />
       </button>
 
       <h4 className={styles.currentTimeDetails}>

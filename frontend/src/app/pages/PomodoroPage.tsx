@@ -6,7 +6,6 @@ import { faAnglesLeft, faAnglesRight } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/features/slider/ui/Card/Card";
 import { Graphs } from "@/features/graphs/Graphs";
 import CustomSidebar from "@/features/sidebar/ui/CustomSidebar/CustomSidebar";
-import { IconProp } from "@fortawesome/fontawesome-svg-core";
 
 import { useProjects } from "@/shared/context/ProjectsContext";
 import { useCategories } from "@/shared/context/CategoriesContext";
@@ -41,7 +40,7 @@ const PomodoroPage = () => {
             pomodoros = {pomodoros}
           />
           <button onClick={() => setShowSecondPage(true)} className={`${styles.navButton} ${styles.rightButton}`}>
-            <FontAwesomeIcon icon={faAnglesRight as unknown as IconProp} />
+            <FontAwesomeIcon icon={faAnglesRight} />
           </button>
         </div>
 
@@ -56,7 +55,7 @@ const PomodoroPage = () => {
             <Graphs data={summary}/>
           </div>
           <button onClick={() => setShowSecondPage(false)} className={`${styles.navButton} ${styles.leftButton}`}>
-            <FontAwesomeIcon icon={faAnglesLeft as unknown as IconProp} />
+            <FontAwesomeIcon icon={faAnglesLeft} />
           </button>
         </div>
       </div>

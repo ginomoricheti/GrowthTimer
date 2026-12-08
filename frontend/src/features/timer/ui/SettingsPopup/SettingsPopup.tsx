@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import styles from './SettingsPopup.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTimes, faCheck } from '@fortawesome/free-solid-svg-icons';
-import { IconProp } from "@fortawesome/fontawesome-svg-core";
 
 interface SettingsPopupProps {
   isOpen: boolean;
@@ -50,7 +49,7 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
         <div className={styles.header}>
           <h2>Timer settings</h2>
           <button className={styles.closeButton} onClick={handleCancel}>
-            <FontAwesomeIcon icon={faTimes as unknown as IconProp} />
+            <FontAwesomeIcon icon={faTimes} />
           </button>
         </div>
 
@@ -120,7 +119,7 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
             onClick={handleSave}
             disabled={workTime <= 0 || breakTime <= 0}
           >
-            <FontAwesomeIcon icon={faCheck as unknown as IconProp} />
+            <FontAwesomeIcon icon={faCheck} />
             Save
           </button>
         </div>
