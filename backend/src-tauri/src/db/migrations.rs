@@ -1,0 +1,167 @@
+//! Schema versioning based on `PRAGMA user_version`.
+//!
+//! `MIGRATIONS[i]` upgrades a database from schema version `i` to `i + 1`.
+//! Each one runs in its own transaction together with the version bump, so a
+//! failure leaves the database untouched at the previous version.
+//!
+//! To change the schema, **append** a function to `MIGRATIONS` (for SQL, add a
+//! `migrations/NNN_name.sql` file and `include_str!` it). Never edit a
+//! migration that has shipped: it already ran on users' databases.
+
+use rusqlite::{Connection, Transaction};
+
+type Migration = fn(&Transaction) -> rusqlite::Result<()>;
+
+const MIGRATIONS: &[Migration] = &[m001_baseline];
+
+pub const LATEST_VERSION: usize = MIGRATIONS.len();
+
+pub fn current_version(conn: &Connection) -> Result<usize, String> {
+    conn.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
+        .map(|version| version as usize)
+        .map_err(|e| format!("Could not read the database schema version: {e}"))
+}
+
+/// Brings the database up to `LATEST_VERSION`. Already-applied migrations are
+/// skipped, so calling it on every start is safe.
+pub fn migrate(conn: &mut Connection) -> Result<(), String> {
+    let current = current_version(conn)?;
+
+    if current > LATEST_VERSION {
+        return Err(format!(
+            "This database was created by a newer version of Growth Timer \
+             (schema v{current}, this app supports up to v{LATEST_VERSION}). \
+             Please update the app."
+        ));
+    }
+
+    for (index, migration) in MIGRATIONS.iter().enumerate().skip(current) {
+        let version = index + 1;
+        apply(conn, version, *migration)
+            .map_err(|e| format!("Database migration {version} failed: {e}"))?;
+    }
+
+    Ok(())
+}
+
+fn apply(conn: &mut Connection, version: usize, migration: Migration) -> rusqlite::Result<()> {
+    let tx = conn.transaction()?;
+    migration(&tx)?;
+    tx.pragma_update(None, "user_version", version as i64)?;
+    tx.commit()
+}
+
+/// The schema as shipped up to v0.3.x (which had no versioning). Idempotent, so
+/// it also upgrades those existing databases in place.
+fn m001_baseline(tx: &Transaction) -> rusqlite::Result<()> {
+    let is_new_database: bool = tx.query_row(
+        "SELECT COUNT(*) = 0 FROM sqlite_master WHERE type = 'table' AND name = 'projects'",
+        [],
+        |row| row.get(0),
+    )?;
+
+    tx.execute_batch(include_str!("migrations/001_baseline.sql"))?;
+
+    // Only a brand-new database gets the example project; an existing one
+    // whose user deleted everything must not get it back.
+    if is_new_database {
+        tx.execute_batch(
+            "
+            INSERT INTO projects (name, id_category, color) VALUES ('Example Project', 1, '#FFFFFF');
+            INSERT INTO goals (title, id_project, target_minutes) VALUES ('Example Goal', 1, 1);
+            INSERT INTO pomodoros (minutes, id_project, id_goal, id_task) VALUES (25, 1, 1, 1);
+            ",
+        )?;
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn count(conn: &Connection, table: &str) -> i64 {
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn fresh_database_gets_latest_version_and_seed_data() {
+        let mut conn = Connection::open_in_memory().unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(current_version(&conn).unwrap(), LATEST_VERSION);
+        assert_eq!(count(&conn, "categories"), 10);
+        assert_eq!(count(&conn, "tasks"), 14);
+        assert_eq!(count(&conn, "projects"), 1, "example project");
+        assert_eq!(count(&conn, "pomodoros"), 1, "example session");
+    }
+
+    #[test]
+    fn migrating_again_changes_nothing() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn).unwrap();
+        conn.execute("DELETE FROM projects", []).unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(current_version(&conn).unwrap(), LATEST_VERSION);
+        assert_eq!(count(&conn, "projects"), 0, "example project must not come back");
+    }
+
+    #[test]
+    fn unversioned_v0_3_x_database_is_upgraded_without_data_loss() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        // What v0.3.x left on disk: baseline schema, user_version 0, user data.
+        conn.execute_batch(include_str!("migrations/001_baseline.sql")).unwrap();
+        conn.execute_batch(
+            "
+            INSERT INTO projects (name, id_category, color) VALUES ('Mine', 2, '#000000');
+            INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (40, 1, 3);
+            ",
+        )
+        .unwrap();
+        assert_eq!(current_version(&conn).unwrap(), 0);
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(current_version(&conn).unwrap(), LATEST_VERSION);
+        assert_eq!(count(&conn, "projects"), 1, "no example project added");
+        assert_eq!(count(&conn, "pomodoros"), 1);
+        let name: String = conn
+            .query_row("SELECT name FROM projects", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(name, "Mine");
+    }
+
+    #[test]
+    fn database_from_a_newer_app_is_rejected() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "user_version", (LATEST_VERSION + 1) as i64)
+            .unwrap();
+
+        assert!(migrate(&mut conn).is_err());
+    }
+
+    #[test]
+    fn failed_migration_is_rolled_back() {
+        fn broken(tx: &Transaction) -> rusqlite::Result<()> {
+            tx.execute_batch("CREATE TABLE half_done (x); SELECT * FROM missing_table;")
+        }
+        let mut conn = Connection::open_in_memory().unwrap();
+
+        assert!(apply(&mut conn, 1, broken).is_err());
+
+        assert_eq!(current_version(&conn).unwrap(), 0);
+        let tables: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'half_done'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(tables, 0);
+    }
+}

@@ -9,9 +9,8 @@ mod models;
 mod services;
 mod utils;
 
-use config::get_db_path;
-use db::schema::create_schema;
-use db::triggers::create_triggers;
+use config::{backup_db, get_db_path};
+use db::migrations;
 use db::Database;
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
@@ -22,12 +21,16 @@ fn init_database(app: &tauri::App) -> Result<Database, String> {
     let db_path = get_db_path(app.handle())?;
     println!("DB Route: {}", db_path.display());
 
+    let is_existing_db = db_path.exists();
     let mut database = Database::new(&db_path.to_string_lossy())
         .map_err(|e| format!("Could not open the database at {}: {e}", db_path.display()))?;
 
     let conn = database.get_conn();
-    create_schema(conn).map_err(|e| format!("Could not create the database schema: {e}"))?;
-    create_triggers(conn).map_err(|e| format!("Could not create the database triggers: {e}"))?;
+    let version = migrations::current_version(conn)?;
+    if is_existing_db && version < migrations::LATEST_VERSION {
+        backup_db(&db_path, version)?;
+    }
+    migrations::migrate(conn)?;
 
     Ok(database)
 }

@@ -52,6 +52,15 @@ fn prepare_db_path(data_dir: &Path, legacy_db: Option<&Path>) -> Result<PathBuf,
     Ok(db_path)
 }
 
+/// Copies the DB next to itself (`database.pre-migration-v<N>.bak`) before a
+/// schema upgrade, so a bad migration can be undone by hand.
+pub fn backup_db(db_path: &Path, from_version: usize) -> Result<PathBuf, String> {
+    let backup_path = db_path.with_extension(format!("pre-migration-v{from_version}.bak"));
+    fs::copy(db_path, &backup_path)
+        .map_err(|e| format!("Could not back up the database to {}: {e}", backup_path.display()))?;
+    Ok(backup_path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,6 +101,19 @@ mod tests {
         fs::write(&db_path, b"new data").unwrap();
         prepare_db_path(&data_dir, Some(&legacy)).unwrap();
         assert_eq!(fs::read(&db_path).unwrap(), b"new data");
+    }
+
+    #[test]
+    fn backup_is_a_copy_named_after_the_old_version() {
+        let root = temp_dir("backup");
+        let db_path = root.join(DB_FILE_NAME);
+        fs::write(&db_path, b"user data").unwrap();
+
+        let backup = backup_db(&db_path, 0).unwrap();
+
+        assert_eq!(backup.file_name().unwrap(), "database.pre-migration-v0.bak");
+        assert_eq!(fs::read(&backup).unwrap(), b"user data");
+        assert_eq!(fs::read(&db_path).unwrap(), b"user data");
     }
 
     #[test]
