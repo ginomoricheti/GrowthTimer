@@ -12,7 +12,7 @@ use rusqlite::{Connection, Transaction};
 
 type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 
-const MIGRATIONS: &[Migration] = &[m001_baseline];
+const MIGRATIONS: &[Migration] = &[m001_baseline, m002_remove_orphans];
 
 pub const LATEST_VERSION: usize = MIGRATIONS.len();
 
@@ -77,6 +77,11 @@ fn m001_baseline(tx: &Transaction) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Foreign keys were never enforced before: clean up what that left behind.
+fn m002_remove_orphans(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/002_remove_orphans.sql"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -134,6 +139,45 @@ mod tests {
             .query_row("SELECT name FROM projects", [], |row| row.get(0))
             .unwrap();
         assert_eq!(name, "Mine");
+    }
+
+    #[test]
+    fn orphans_left_by_the_missing_foreign_keys_are_cleaned_up() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        apply(&mut conn, 1, m001_baseline).unwrap(); // example project/goal/session = id 1
+        // Foreign keys are off on a plain connection, like in v0.3.x.
+        conn.execute_batch(
+            "
+            INSERT INTO goals (title, id_project) VALUES ('goal of a deleted project', 99);
+            INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (10, 99, 1);
+            INSERT INTO pomodoros (minutes, id_project, id_goal, id_task) VALUES (20, 1, 77, 1);
+            INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (30, 1, -1);
+            ",
+        )
+        .unwrap();
+        // The app turns them on before migrating.
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(count(&conn, "goals"), 1, "orphan goal removed");
+        assert_eq!(count(&conn, "pomodoros"), 3, "orphan session removed, others kept");
+        let dangling_goals: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pomodoros WHERE id_goal = 77",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(dangling_goals, 0, "reference to a missing goal is cleared");
+        let invalid_task_kept: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pomodoros WHERE id_task = -1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(invalid_task_kept, 1, "time saved with an invalid task is not discarded");
     }
 
     #[test]

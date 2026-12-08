@@ -7,13 +7,18 @@ pub struct Database {
 impl Database {
     /// Open DB
     pub fn new(db_path: &str) -> Result<Self> {
-        let conn = Connection::open(db_path)?;
-        Ok(Self { conn })
+        Self::from_connection(Connection::open(db_path)?)
     }
 
     /// DB in Memory (for testing)
     pub fn new_in_memory() -> Result<Self> {
-        let conn = Connection::open_in_memory()?;
+        Self::from_connection(Connection::open_in_memory()?)
+    }
+
+    /// SQLite ignores FOREIGN KEY / ON DELETE clauses unless this pragma is
+    /// turned on for every connection, so every constructor goes through here.
+    fn from_connection(conn: Connection) -> Result<Self> {
+        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
         Ok(Self { conn })
     }
 
@@ -25,5 +30,79 @@ impl Database {
     /// Check if the DB is on
     pub fn is_connected(&mut self) -> bool {
         self.conn.execute("SELECT 1", []).is_ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::migrations;
+
+    fn migrated_db() -> Database {
+        let mut db = Database::new_in_memory().unwrap();
+        migrations::migrate(db.get_conn()).unwrap();
+        db
+    }
+
+    fn count(conn: &Connection, table: &str) -> i64 {
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
+            .unwrap()
+    }
+
+    /// Adds project 2 (category 'Work') with one goal and one 30 min session.
+    fn add_project_with_goal_and_session(conn: &Connection) {
+        conn.execute_batch(
+            "
+            INSERT INTO projects (name, id_category, color) VALUES ('Second', 2, '#000000');
+            INSERT INTO goals (title, id_project, target_minutes) VALUES ('Goal', 2, 60);
+            INSERT INTO pomodoros (minutes, id_project, id_goal, id_task) VALUES (30, 2, 2, 1);
+            ",
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn rejects_a_session_for_a_missing_project_or_task() {
+        let mut db = migrated_db();
+        let conn = db.get_conn();
+
+        let bad_project = conn.execute(
+            "INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (10, 999, 1)",
+            [],
+        );
+        let bad_task = conn.execute(
+            "INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (10, 1, -1)",
+            [],
+        );
+
+        assert!(bad_project.is_err());
+        assert!(bad_task.is_err());
+    }
+
+    #[test]
+    fn deleting_a_project_removes_its_goals_and_sessions() {
+        let mut db = migrated_db();
+        let conn = db.get_conn();
+        add_project_with_goal_and_session(conn);
+        assert_eq!((count(conn, "goals"), count(conn, "pomodoros")), (2, 2));
+
+        conn.execute("DELETE FROM projects WHERE id = 2", []).unwrap();
+
+        assert_eq!(count(conn, "goals"), 1, "only the example goal is left");
+        assert_eq!(count(conn, "pomodoros"), 1, "only the example session is left");
+    }
+
+    #[test]
+    fn deleting_a_goal_keeps_its_sessions_without_a_goal() {
+        let mut db = migrated_db();
+        let conn = db.get_conn();
+        add_project_with_goal_and_session(conn);
+
+        conn.execute("DELETE FROM goals WHERE id = 2", []).unwrap();
+
+        let goal: Option<i64> = conn
+            .query_row("SELECT id_goal FROM pomodoros WHERE id_project = 2", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(goal, None);
     }
 }
