@@ -5,21 +5,21 @@
 <uniquifier>: Use a unique and descriptive class name
 
 .lexend-deca-<uniquifier> {
-  font-family: "Lexend Deca", sans-serif;
+  font-family: "Lexend Deca Variable", sans-serif;
   font-optical-sizing: auto;
   font-weight: <weight>;
   font-style: normal;
 }
 
 .quicksand-<uniquifier> {
-  font-family: "Quicksand", sans-serif;
+  font-family: "Quicksand Variable", sans-serif;
   font-optical-sizing: auto;
   font-weight: <weight>;
   font-style: normal;
 } */
 
 /* .montserrat-<uniquifier> {
-  font-family: "Montserrat", sans-serif;
+  font-family: "Montserrat Variable", sans-serif;
   font-optical-sizing: auto;
   font-weight: <weight>;
   font-style: normal; 
@@ -27,7 +27,7 @@
 
 :root {
 
-  font-family: "Montserrat", sans-serif;
+  font-family: "Montserrat Variable", sans-serif;
   line-height: 1.5;
   font-weight: 300;
 

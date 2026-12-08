@@ -12,7 +12,8 @@
     {
       "identifier": "opener:allow-open-url",
       "allow": [
-        { "url": "https://github.com/ginomoricheti*" },
+        { "url": "https://github.com/ginomoricheti" },
+        { "url": "https://github.com/ginomoricheti/GrowthTimer" },
         { "url": "https://www.reddit.com/user/Thought_Trick/" }
       ]
     }
