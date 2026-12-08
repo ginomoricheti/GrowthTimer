@@ -15,8 +15,9 @@ impl Database {
         Self::from_connection(Connection::open_in_memory()?)
     }
 
-    /// SQLite ignores FOREIGN KEY / ON DELETE clauses unless this pragma is
-    /// turned on for every connection, so every constructor goes through here.
+    /// SQLite only enforces FOREIGN KEY / ON DELETE clauses when this pragma is
+    /// on for the connection. rusqlite's bundled build defaults it to on; we set
+    /// it explicitly so correctness doesn't depend on a compile-time flag.
     fn from_connection(conn: Connection) -> Result<Self> {
         conn.execute_batch("PRAGMA foreign_keys = ON;")?;
         Ok(Self { conn })

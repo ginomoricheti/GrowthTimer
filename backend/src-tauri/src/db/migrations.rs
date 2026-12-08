@@ -150,9 +150,11 @@ mod tests {
     fn orphans_left_by_the_missing_foreign_keys_are_cleaned_up() {
         let mut conn = Connection::open_in_memory().unwrap();
         apply(&mut conn, 1, m001_baseline).unwrap(); // example project/goal/session = id 1
-        // Foreign keys are off on a plain connection, like in v0.3.x.
+        // rusqlite's bundled SQLite enables foreign keys by default, so switch
+        // them off to be able to create the orphans an unenforced DB could hold.
         conn.execute_batch(
             "
+            PRAGMA foreign_keys = OFF;
             INSERT INTO goals (title, id_project) VALUES ('goal of a deleted project', 99);
             INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (10, 99, 1);
             INSERT INTO pomodoros (minutes, id_project, id_goal, id_task) VALUES (20, 1, 77, 1);
