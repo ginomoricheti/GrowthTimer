@@ -1,3 +1,14 @@
+/*
+ * Date convention
+ *
+ * The backend stores every timestamp in local time, without an offset
+ * (`datetime('now', 'localtime')`, e.g. '2025-08-27 17:27:30'). The UI must
+ * therefore read those strings as local time and group by *local* calendar day
+ * with `toLocalDateStr`. Never derive a day with `toISOString().slice(0, 10)`
+ * or by splitting an ISO string: that is the UTC day and shifts sessions
+ * recorded late in the evening (UTC-) or early in the morning (UTC+).
+ */
+
 /** Local calendar day as 'YYYY-MM-DD'. */
 export const toLocalDateStr = (d: Date): string => {
   const year = d.getFullYear();

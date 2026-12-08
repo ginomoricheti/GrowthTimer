@@ -78,6 +78,35 @@ describe('day grouping around midnight in different time zones', () => {
     });
   });
 
+  it.each([
+    ['America/Argentina/Buenos_Aires', 180],
+    ['Asia/Tokyo', -540],
+  ] as Array<[string, number]>)(
+    '%s: a late-evening session keeps its local day and time after the ISO round trip',
+    (tz, offset) => {
+      // The heatmap modal stores `toISOString()` and later reads it back with `new Date()`.
+      inTimeZone(tz, offset, () => {
+        const written = safeParseDate('2025-06-30 22:15:00');
+
+        const readBack = new Date(written.toISOString());
+
+        expect(toLocalDateStr(readBack)).toBe('2025-06-30');
+        expect([readBack.getHours(), readBack.getMinutes()]).toEqual([22, 15]);
+        // ...whereas the UTC day would be wrong in at least one of these zones.
+        expect(toLocalDateStr(readBack)).toBe(toLocalDateStr(written));
+      });
+    }
+  );
+
+  it('the UTC day of a late-evening session differs from its local day (why toISOString is banned)', () => {
+    inTimeZone('America/Argentina/Buenos_Aires', 180, () => {
+      const written = safeParseDate('2025-06-30 22:15:00'); // 01:15 on July 1st in UTC
+
+      expect(written.toISOString().slice(0, 10)).toBe('2025-07-01');
+      expect(toLocalDateStr(written)).toBe('2025-06-30');
+    });
+  });
+
   it('a local time that does not exist (DST gap) stays on the same day', () => {
     inTimeZone('America/New_York', 240, () => {
       // 02:30 on 2025-03-09 is skipped by the spring-forward jump.
