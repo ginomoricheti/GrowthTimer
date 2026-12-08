@@ -1,5 +1,4 @@
 import './App.css'
-import { PrimeReactProvider } from 'primereact/api';
 import { ToastContainer } from 'react-toastify';
 import PomodoroPage from './pages/PomodoroPage';
 import { ProjectsProvider } from '@/shared/context/ProjectsContext';
@@ -31,31 +30,29 @@ function App() {
   }, []);
 
   return (
-    <PrimeReactProvider value={{ ripple: true, inputStyle: 'outlined' }}>
-      <ProjectsProvider>
-          <CategoriesProvider>
-            <TasksProvider>
-              <PomodorosProvider>
-                <ReportsProvider>
-                  <PomodoroPage />
-                  <ToastContainer 
-                    position="top-right" 
-                    autoClose={3000} 
-                    hideProgressBar={false} 
-                    newestOnTop={false} 
-                    closeOnClick 
-                    rtl={false} 
-                    pauseOnFocusLoss 
-                    draggable 
-                    pauseOnHover 
-                    theme='colored'
-                  />
-                </ReportsProvider>
-              </PomodorosProvider>
-            </TasksProvider>
-          </CategoriesProvider>
-      </ProjectsProvider>
-    </PrimeReactProvider>
+    <ProjectsProvider>
+      <CategoriesProvider>
+        <TasksProvider>
+          <PomodorosProvider>
+            <ReportsProvider>
+              <PomodoroPage />
+              <ToastContainer
+                position="top-right"
+                autoClose={3000}
+                hideProgressBar={false}
+                newestOnTop={false}
+                closeOnClick
+                rtl={false}
+                pauseOnFocusLoss
+                draggable
+                pauseOnHover
+                theme='colored'
+              />
+            </ReportsProvider>
+          </PomodorosProvider>
+        </TasksProvider>
+      </CategoriesProvider>
+    </ProjectsProvider>
   );
 }
 

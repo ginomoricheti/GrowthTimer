@@ -26,11 +26,6 @@ impl Database {
     pub fn get_conn(&mut self) -> &mut Connection {
         &mut self.conn
     }
-
-    /// Check if the DB is on
-    pub fn is_connected(&mut self) -> bool {
-        self.conn.execute("SELECT 1", []).is_ok()
-    }
 }
 
 #[cfg(test)]

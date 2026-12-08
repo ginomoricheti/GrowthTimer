@@ -1,16 +1,76 @@
+mod analytics;
+mod commands;
+mod config;
+mod db;
+mod models;
+mod services;
+mod utils;
+
+use config::{backup_db, get_db_path};
+use db::migrations;
+use db::Database;
+use std::sync::{Arc, Mutex};
+use tauri::Manager;
+
+/// Opens (and prepares) the on-disk database. Never falls back to an
+/// in-memory DB: that would silently lose everything the user logs.
+fn init_database(app: &tauri::App) -> Result<Database, String> {
+    let db_path = get_db_path(app.handle())?;
+    log::info!("DB Route: {}", db_path.display());
+
+    let is_existing_db = db_path.exists();
+    let mut database = Database::new(&db_path.to_string_lossy())
+        .map_err(|e| format!("Could not open the database at {}: {e}", db_path.display()))?;
+
+    let conn = database.get_conn();
+    let version = migrations::current_version(conn)?;
+    if is_existing_db && version < migrations::LATEST_VERSION {
+        backup_db(&db_path, version)?;
+    }
+    migrations::migrate(conn)?;
+
+    Ok(database)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  tauri::Builder::default()
-    .setup(|app| {
-      if cfg!(debug_assertions) {
-        app.handle().plugin(
-          tauri_plugin_log::Builder::default()
-            .level(log::LevelFilter::Info)
-            .build(),
-        )?;
-      }
-      Ok(())
-    })
-    .run(tauri::generate_context!())
-    .expect("error while running tauri application");
+    tauri::Builder::default()
+        .plugin(
+            tauri_plugin_log::Builder::default()
+                .level(log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::get_categories,
+            commands::get_tasks,
+            commands::get_pomodoros,
+            commands::get_projects,
+            commands::create_project,
+            commands::create_goal,
+            commands::create_pomodoro,
+            commands::delete_project,
+            commands::delete_goal,
+            commands::delete_pomodoro,
+            commands::get_summary_report,
+            commands::prevent_sleep,
+            commands::allow_sleep,
+        ])
+        .setup(|app| {
+            log::info!("Running app...");
+
+            let database = init_database(app).unwrap_or_else(|message| {
+                log::error!("{message}");
+                utils::system::show_fatal_error(&format!(
+                    "Growth Timer could not start.\n\n{message}"
+                ));
+                std::process::exit(1)
+            });
+
+            app.manage(Arc::new(Mutex::new(database)));
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("Error running the app");
 }

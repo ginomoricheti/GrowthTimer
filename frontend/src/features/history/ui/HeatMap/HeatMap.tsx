@@ -367,13 +367,6 @@ const HeatMap = ({ data }: HeatMapProps) => {
 
     const yearData = generateYearData;
 
-    // Debug: mostrar todos los días con datos y sus coordenadas
-    const daysWithData = yearData.filter(day => day.minutes > 0);
-    console.log('Days with data and their positions:');
-    daysWithData.forEach(day => {
-      console.log(`${day.date}: x=${day.x}-${day.x + config.box}, y=${day.y}-${day.y + config.box}, minutes=${day.minutes}`);
-    });
-
     const clickedDay = yearData.find(day =>
       clickX >= day.x && clickX <= day.x + config.box &&
       clickY >= day.y && clickY <= day.y + config.box
