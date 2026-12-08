@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'react-toastify';
 import EndSessionPopup from './EndSessionPopup';
 import type { CategoryGet, GoalGet, ProjectGet, TaskGet } from '@/shared/types';
 
@@ -21,7 +22,9 @@ const projects: ProjectGet[] = [
 const categories: CategoryGet[] = [{ id: 4, name: 'Studies', color: '#fff', totalTimeMinutes: 0 }];
 const tasks: TaskGet[] = [{ id: 2, name: 'Study', totalTimeMinutes: 0 }];
 
-vi.mock('@/shared/context/ProjectsContext', () => ({
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+
+vi.mock('@/shared/context/AppDataContext', () => ({
   useProjects: () => ({ projects }),
 }));
 
@@ -102,6 +105,21 @@ describe('EndSessionPopup validation', () => {
       categoryId: 4,
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays open and shows the error when saving fails, so the user can retry', async () => {
+    const { onConfirm, onClose } = renderPopup();
+    onConfirm.mockRejectedValueOnce({ kind: 'database', message: 'disk I/O error' });
+    await pick('Projects: Java');
+    await pick('Goal: 1000 hours');
+    await pick('Task: Study');
+    await pick('Area of work: Studies');
+
+    await userEvent.click(confirmButton());
+
+    expect(toast.error).toHaveBeenCalledWith('disk I/O error');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(confirmButton()).toBeEnabled(); // selection kept, retry possible
   });
 
   it('drops the chosen goal when another project is selected', async () => {

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
-import { useGoals, useProjects } from '@/shared/context/ProjectsContext';
+import { toast } from 'react-toastify';
+import { useGoals, useProjects } from '@/shared/context/AppDataContext';
+import { getErrorMessage } from '@/shared/utils/errors';
 
 type CreateGoalPopupProps = {
   isOpen: boolean;
@@ -9,11 +11,11 @@ type CreateGoalPopupProps = {
 
 const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
   const { createGoal } = useGoals();
-  const { projects, fetchProjects } = useProjects();
+  const { projects } = useProjects();
   const [title, setTitle] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [targetHours, setTargetHours] = useState<number>(0);
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Reset fields on open/close popup
   useEffect(() => {
@@ -30,23 +32,23 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
     }
   }, [projects, selectedProjectId]);
 
-  useEffect(() => {
-    if (projects.length === 0) {
-      setLoading(true);
-      fetchProjects().finally(() => setLoading(false));
-    }
-  }, [projects, fetchProjects]);
-
   const handleConfirm = async () => {
-    if (!selectedProjectId || targetHours <= 0 || !title) return;
+    if (!selectedProjectId || targetHours <= 0 || !title.trim()) return;
 
-    await createGoal({
-      title,
-      idProject: selectedProjectId,
-      targetMinutes: targetHours * 60,
-    });
-
-    onClose();
+    setSubmitting(true);
+    try {
+      await createGoal({
+        title,
+        idProject: selectedProjectId,
+        targetMinutes: Math.round(targetHours * 60),
+      });
+      onClose();
+    } catch (error) {
+      // Keep the dialog open so nothing the user typed is lost.
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -73,7 +75,7 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
             <select
               value={selectedProjectId ?? ''}
               onChange={(e) => setSelectedProjectId(Number(e.target.value))}
-              disabled={loading || projects.length === 0}
+              disabled={projects.length === 0}
               className="w-full rounded p-2  text-white focus:outline-none focus:ring-2 focus:ring-gray-300"
             >
               {projects.map((p) => (
@@ -107,7 +109,7 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
             </button>
             <button
               className="px-4 py-2 bg-white rounded text-white hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={!title || !selectedProjectId || targetHours <= 0 || loading}
+              disabled={!title.trim() || !selectedProjectId || targetHours <= 0 || submitting}
               onClick={handleConfirm}
             >
               Confirm

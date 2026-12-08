@@ -1,4 +1,4 @@
-import { useProjects } from "@/shared/context/ProjectsContext";
+import { useProjects } from "@/shared/context/AppDataContext";
 import styles from './Card.module.css';
 
 type CardProps = {

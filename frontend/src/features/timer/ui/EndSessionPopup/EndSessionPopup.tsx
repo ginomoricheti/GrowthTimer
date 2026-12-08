@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
 import { ProjectGet, GoalGet, CategoryGet, TaskGet } from '@/shared/types';
 import SelectorCreatable from '../Selector/SelectorCreatable';
-import { useProjects } from '@/shared/context/ProjectsContext';
+import { toast } from 'react-toastify';
+import { useProjects } from '@/shared/context/AppDataContext';
+import { getErrorMessage } from '@/shared/utils/errors';
 
 type EndSessionPopupProps = {
   isOpen: boolean;
@@ -12,7 +14,7 @@ type EndSessionPopupProps = {
     goal: GoalGet;
     task: number;
     categoryId: number;
-  }) => void;
+  }) => void | Promise<void>;
   projects: ProjectGet[];
   categories: CategoryGet[];
   tasks: TaskGet[];
@@ -29,6 +31,7 @@ const EndSessionPopup = ({
   const [selectedGoal, setSelectedGoal] = useState<GoalGet | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<number>(0);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number>(0);
+  const [submitting, setSubmitting] = useState(false);
   const { projects } = useProjects();
 
   useEffect(() => {
@@ -112,16 +115,26 @@ const EndSessionPopup = ({
             </button>
             <button
               className="px-4 py-2 bg-white rounded text-white hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={!selectedProject || !selectedGoal || !selectedTaskId || !selectedCategoryId}
-              onClick={() => {
-                if (selectedProject && selectedGoal && selectedTaskId && selectedCategoryId) {
-                  onConfirm({
+              disabled={
+                !selectedProject || !selectedGoal || !selectedTaskId || !selectedCategoryId || submitting
+              }
+              onClick={async () => {
+                if (!(selectedProject && selectedGoal && selectedTaskId && selectedCategoryId)) return;
+
+                setSubmitting(true);
+                try {
+                  await onConfirm({
                     project: selectedProject,
                     goal: selectedGoal,
                     task: selectedTaskId,
                     categoryId: selectedCategoryId,
                   });
                   onClose();
+                } catch (error) {
+                  // Stay open so the user can retry without choosing everything again.
+                  toast.error(getErrorMessage(error));
+                } finally {
+                  setSubmitting(false);
                 }
               }}
             >

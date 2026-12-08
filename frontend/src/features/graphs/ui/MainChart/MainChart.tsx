@@ -9,7 +9,7 @@ import {
 } from "chart.js";
 import { Bar } from "react-chartjs-2";
 import styles from "./MainChart.module.css";
-import { useProjects } from "@/shared/context/ProjectsContext";
+import { useProjects } from "@/shared/context/AppDataContext";
 
 interface MainChartProps {
   data: ProjectSummaryItemGet[];

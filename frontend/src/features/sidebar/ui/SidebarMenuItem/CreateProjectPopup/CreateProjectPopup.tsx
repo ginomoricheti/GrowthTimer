@@ -1,8 +1,9 @@
 import "./CreateProjectPopup.css"
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
-import { useProjects } from '@/shared/context/ProjectsContext';
-import { useCategories } from '@/shared/context/CategoriesContext';
+import { toast } from 'react-toastify';
+import { getErrorMessage } from '@/shared/utils/errors';
+import { useCategories, useProjects } from '@/shared/context/AppDataContext';
 
 const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
   const { createProject } = useProjects();
@@ -26,13 +27,23 @@ const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () 
     }
   }, [isOpen, categories]);
 
+  const [submitting, setSubmitting] = useState(false);
+
   const handleConfirm = async () => {
-    await createProject({
-      name,
-      idCategory: selectedCategoryId,
-      color,
-    });
-    onClose();
+    setSubmitting(true);
+    try {
+      await createProject({
+        name,
+        idCategory: selectedCategoryId,
+        color,
+      });
+      onClose();
+    } catch (error) {
+      // Keep the dialog open so nothing the user typed is lost.
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -109,7 +120,7 @@ const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () 
             </button>
             <button
               className="px-4 py-2 bg-white rounded text-white cursor-pointer hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
-              disabled={!name.trim() || !selectedCategoryId}
+              disabled={!name.trim() || !selectedCategoryId || submitting}
               onClick={handleConfirm}
             >
               Confirm

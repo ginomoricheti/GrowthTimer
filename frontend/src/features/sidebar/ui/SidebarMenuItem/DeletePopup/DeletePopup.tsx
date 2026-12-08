@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
-import { useGoals, useProjects } from '@/shared/context/ProjectsContext';
+import { toast } from 'react-toastify';
+import { useGoals, useProjects } from '@/shared/context/AppDataContext';
+import { getErrorMessage } from '@/shared/utils/errors';
 import { GoalGet, ProjectGet } from '@/shared/types';
 
 type DeletePopupProps = {
@@ -10,21 +12,11 @@ type DeletePopupProps = {
 };
 
 const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
-  const { goals, fetchGoals, deleteGoal } = useGoals();
-  const { projects, fetchProjects, deleteProject } = useProjects();
+  const { goals, deleteGoal } = useGoals();
+  const { projects, deleteProject } = useProjects();
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setLoading(true);
-    if (type === 'goal') {
-      fetchGoals().finally(() => setLoading(false));
-    } else {
-      fetchProjects().finally(() => setLoading(false));
-    }
-  }, [isOpen, type, fetchGoals, fetchProjects]);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!isOpen) {
@@ -35,13 +27,19 @@ const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
   const handleConfirm = async () => {
     if (!selectedId) return;
 
-    if (type === 'goal') {
-      await deleteGoal(selectedId);
-    } else {
-      await deleteProject(selectedId);
+    setSubmitting(true);
+    try {
+      if (type === 'goal') {
+        await deleteGoal(selectedId);
+      } else {
+        await deleteProject(selectedId);
+      }
+      onClose();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmitting(false);
     }
-
-    onClose();
   };
 
   const options = type === 'goal' ? goals : projects;
@@ -63,11 +61,11 @@ const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
             <select
               value={selectedId ?? ''}
               onChange={(e) => setSelectedId(Number(e.target.value))}
-              disabled={loading || options.length === 0}
+              disabled={submitting || options.length === 0}
               className="w-full rounded p-2 text-white focus:outline-none focus:ring-2 focus:ring-gray-300"
             >
               <option value="" disabled>
-                {loading ? 'Loading...' : `Choose a ${type}`}
+                {`Choose a ${type}`}
               </option>
               {options.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -87,7 +85,7 @@ const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
             </button>
             <button
               className="px-4 py-2 bg-red-600 rounded text-white hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={!selectedId || loading}
+              disabled={!selectedId || submitting}
               onClick={handleConfirm}
             >
               Delete

@@ -7,11 +7,7 @@ import Card from "@/features/slider/ui/Card/Card";
 import { Graphs } from "@/features/graphs/Graphs";
 import CustomSidebar from "@/features/sidebar/ui/CustomSidebar/CustomSidebar";
 
-import { useProjects } from "@/shared/context/ProjectsContext";
-import { useCategories } from "@/shared/context/CategoriesContext";
-import { useTasks } from "@/shared/context/TasksContext";
-import { usePomodoros } from "@/shared/context/PomodorosContext";
-import { useReports } from "@/shared/context/ReportsContext";
+import { useProjects, useCategories, useTasks, usePomodoros, useReports } from "@/shared/context/AppDataContext";
 
 const PomodoroPage = () => {
   const [showSecondPage, setShowSecondPage] = useState(false);

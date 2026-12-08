@@ -9,7 +9,7 @@ import EndSessionPopup from '../EndSessionPopup/EndSessionPopup';
 import SettingsPopup from '../SettingsPopup/SettingsPopup';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import { CategoryGet, ProjectGet, TaskGet, PomodoroRecordGet } from '@/shared/types';
-import { usePomodoros } from "@/shared/context/PomodorosContext";
+import { usePomodoros } from "@/shared/context/AppDataContext";
 import { toLocalDateStr } from '@/shared/utils/date';
 import { minutesWorkedOn } from '@/shared/utils/pomodoros';
 
@@ -111,23 +111,17 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
   const handleEndSession = async ({ project, goal, task }: any) => {
     const workedMinutes = Math.floor(sessionWorkedSeconds / 60);
 
-    try {
-      await addPomodoro({
-        minutes: workedMinutes,
-        idProject: project.id,
-        idTask: Number(task),
-        idGoal: goal.id,
-      });
-      toast.success('Pomodoro saved correctly.');
+    // A failure propagates to the popup, which shows it and stays open; the
+    // session is only reset once it has really been saved.
+    await addPomodoro({
+      minutes: workedMinutes,
+      idProject: project.id,
+      idTask: Number(task),
+      idGoal: goal.id,
+    });
+    toast.success('Pomodoro saved correctly.');
 
-      resetTimer();
-
-    } catch (error) {
-      console.error('Error making pomodoro:', error);
-      toast.error('Error saving pomodoro');
-    }
-
-    setIsPopupOpen(false);
+    resetTimer();
   };
 
   return (
