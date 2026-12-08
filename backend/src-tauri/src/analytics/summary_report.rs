@@ -25,22 +25,26 @@ pub fn fetch_summary_by_project(
     let mut stmt = conn.prepare(
         r#"
         SELECT
-            IFNULL(pr.name, 'Sin proyecto') AS project_name,
-            IFNULL(SUM(p.minutes), 0) AS total_minutes,
-            IFNULL(COUNT(DISTINCT p.id_task), 0) AS unique_tasks
+            pr.id,
+            pr.name,
+            pr.color,
+            SUM(p.minutes) AS total_minutes,
+            COUNT(DISTINCT p.id_task) AS unique_tasks
         FROM pomodoros p
-        LEFT JOIN projects pr ON p.id_project = pr.id
-        GROUP BY project_name
-        ORDER BY total_minutes DESC
+        JOIN projects pr ON p.id_project = pr.id
+        GROUP BY pr.id
+        ORDER BY total_minutes DESC, pr.id
         "#,
     )?;
 
     let items = stmt
         .query_map([], |row| {
             Ok(ProjectSummaryItem {
-                project_name: row.get(0)?,
-                total_minutes: row.get(1)?,
-                unique_tasks: row.get(2)?,
+                id: row.get(0)?,
+                project_name: row.get(1)?,
+                color: row.get(2)?,
+                total_minutes: row.get(3)?,
+                unique_tasks: row.get(4)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -54,23 +58,27 @@ pub fn fetch_summary_by_category(
     let mut stmt = conn.prepare(
         r#"
         SELECT
-            IFNULL(c.name, 'Sin categoría') AS category_name,
-            IFNULL(SUM(p.minutes), 0) AS total_minutes,
-            IFNULL(COUNT(DISTINCT p.id_task), 0) AS unique_tasks
+            c.id,
+            c.name,
+            c.color,
+            SUM(p.minutes) AS total_minutes,
+            COUNT(DISTINCT p.id_task) AS unique_tasks
         FROM pomodoros p
-        LEFT JOIN projects pr ON p.id_project = pr.id
-        LEFT JOIN categories c ON pr.id_category = c.id
-        GROUP BY category_name
-        ORDER BY total_minutes DESC
+        JOIN projects pr ON p.id_project = pr.id
+        JOIN categories c ON pr.id_category = c.id
+        GROUP BY c.id
+        ORDER BY total_minutes DESC, c.id
         "#,
     )?;
 
     let items = stmt
         .query_map([], |row| {
             Ok(CategorySummaryItem {
-                category_name: row.get(0)?,
-                total_minutes: row.get(1)?,
-                unique_tasks: row.get(2)?,
+                id: row.get(0)?,
+                category_name: row.get(1)?,
+                color: row.get(2)?,
+                total_minutes: row.get(3)?,
+                unique_tasks: row.get(4)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -82,22 +90,26 @@ fn fetch_summary_by_task(conn: &Connection) -> Result<Vec<TaskSummaryItem>, rusq
     let mut stmt = conn.prepare(
         "
         SELECT
-            t.name AS task_name,
+            t.id,
+            t.name,
+            t.color,
             SUM(p.minutes) AS total_minutes,
             COUNT(DISTINCT p.id_project) AS unique_projects
         FROM pomodoros p
         JOIN tasks t ON p.id_task = t.id
-        GROUP BY t.name
-        ORDER BY total_minutes DESC
+        GROUP BY t.id
+        ORDER BY total_minutes DESC, t.id
         ",
     )?;
 
     let items = stmt
         .query_map([], |row| {
             Ok(TaskSummaryItem {
-                task_name: row.get(0)?,
-                total_minutes: row.get(1)?,
-                unique_tasks: row.get(2)?, // Aquí cuenta proyectos distintos como tareas únicas para el ejemplo
+                id: row.get(0)?,
+                task_name: row.get(1)?,
+                color: row.get(2)?,
+                total_minutes: row.get(3)?,
+                unique_projects: row.get(4)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -150,10 +162,38 @@ mod tests {
         let tasks: Vec<_> = report
             .by_task
             .iter()
-            .map(|t| (t.task_name.as_str(), t.total_minutes, t.unique_tasks))
+            .map(|t| (t.task_name.as_str(), t.total_minutes, t.unique_projects))
             .collect();
-        // `unique_tasks` on a task row counts distinct projects (see #9).
         assert_eq!(tasks, [("Practice", 75, 1), ("Read", 35, 2)]);
+    }
+
+    #[test]
+    fn projects_sharing_a_name_stay_separate_and_keep_their_own_colour() {
+        let mut db = migrated_db();
+        db.get_conn()
+            .execute_batch(
+                "
+                INSERT INTO projects (name, id_category, color) VALUES ('Guitar', 10, '#111111');
+                INSERT INTO projects (name, id_category, color) VALUES ('Guitar', 10, '#222222');
+                INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (60, 2, 3);
+                INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (90, 3, 3);
+                ",
+            )
+            .unwrap();
+
+        let report = generate_summary_report(&mut db).unwrap();
+
+        let projects: Vec<_> = report
+            .by_project
+            .iter()
+            .map(|p| (p.id, p.color.as_deref(), p.total_minutes))
+            .collect();
+        // Ordered by minutes, each row carries the colour of its own project.
+        assert_eq!(
+            projects[..2],
+            [(3, Some("#222222"), 90), (2, Some("#111111"), 60)]
+        );
+        assert_eq!(projects.len(), 3); // plus the example project
     }
 
     #[test]
