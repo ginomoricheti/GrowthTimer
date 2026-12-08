@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from "react";
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import styles from "./SidebarMenuItem.module.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import CreateGoalPopup from "./CreateGoalPopup/CreateGoalPopup";
@@ -12,13 +12,11 @@ interface SubItem {
 }
 
 interface SidebarMenuItemProps {
-  icon: any;
+  icon: IconDefinition;
   label?: string;
   subItems?: SubItem[];
   expanded: boolean;
   level?: number;
-  projects?: any[];
-  categories?: any[];
 }
 
 type ActivePopup = 'goal' | 'project' | 'deleteGoal' | 'deleteProject' | null;
@@ -29,7 +27,6 @@ const SidebarMenuItem = ({
   subItems,
   expanded,
   level = 0,
-  projects = [],
 }: SidebarMenuItemProps) => {
   const [open, setOpen] = useState(false);
   const [activePopup, setActivePopup] = useState<ActivePopup>(null);
@@ -79,7 +76,6 @@ const SidebarMenuItem = ({
                 subItems={item.subItems}
                 expanded={expanded}
                 level={level + 1}
-                projects={projects}
               />
             ))}
           </div>

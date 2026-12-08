@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
-import { ProjectGet, GoalGet } from '@/shared/types';
-import SelectorCreatable from '../Selector/SelectorCreatable';
+import { ProjectGet, GoalGet, TaskGet } from '@/shared/types';
+import SelectorCreatable, { type OptionType } from '../Selector/SelectorCreatable';
 import { toast } from 'react-toastify';
 import { useProjects, useTasks } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
@@ -19,6 +19,14 @@ type EndSessionPopupProps = {
   onConfirm: (data: EndSessionData) => void | Promise<void>;
 };
 
+const projectOption = (project: ProjectGet): OptionType => ({
+  value: project.id,
+  label: project.name,
+  color: project.color ?? undefined,
+});
+const goalOption = (goal: GoalGet): OptionType => ({ value: goal.id, label: goal.title });
+const taskOption = (task: TaskGet): OptionType => ({ value: task.id, label: task.name, color: task.color });
+
 const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) => {
   const [selectedProject, setSelectedProject] = useState<ProjectGet | null>(null);
   const [selectedGoal, setSelectedGoal] = useState<GoalGet | null>(null);
@@ -34,11 +42,6 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
       setSelectedTaskId(0);
     }
   }, [isOpen]);
-
-  const tasksOptions = tasks.map(task => ({
-    value: task.id,
-    label: task.name,
-  }));
 
   const currentProject = projects.find(p => p.id === selectedProject?.id);
 
@@ -67,6 +70,7 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
           <SelectorCreatable
             label="Projects"
             items={projects}
+            mapItem={projectOption}
             valueId={selectedProject?.id}
             onChange={(id) => {
               const project = projects.find(p => p.id === id) || null;
@@ -80,7 +84,7 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
             label="Goal (optional)"
             items={currentProject?.goals || []}
             valueId={selectedGoal?.id || 0}
-            mapItem={(goal) => ({ value: goal.id, label: goal.title })}
+            mapItem={goalOption}
             onChange={(goalId) => {
               const goal = currentProject?.goals?.find(g => g.id === goalId) || null;
               setSelectedGoal(goal);
@@ -90,10 +94,8 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
 
           <SelectorCreatable
             label="Task"
-            items={tasksOptions.map(opt => ({
-              id: opt.value,
-              name: opt.label,
-            }))}
+            items={tasks}
+            mapItem={taskOption}
             valueId={selectedTaskId}
             onChange={handleTaskChange}
           />

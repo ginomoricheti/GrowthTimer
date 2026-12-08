@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import './HeatMap.css'
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { PomodoroRecordGet } from '@/shared/types';
@@ -19,15 +18,22 @@ interface DaySummary {
   projects: ProjectSummary[];
   entries: PomodoroRecordGet[];
   project: string;
-  task?: any;
   x: number;
   y: number;
+}
+
+interface TextOptions {
+  fontSize?: number;
+  color?: string;
+  align?: CanvasTextAlign;
+  baseline?: CanvasTextBaseline;
+  bold?: boolean;
 }
 
 const HeatMap = ({ data }: HeatMapProps) => {
   const [isVisible, setIsVisible] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [hoveredDay, setHoveredDay] = useState<any>(null);
+  const [hoveredDay, setHoveredDay] = useState<DaySummary | null>(null);
 
   // State for modal
   const [modal, setModal] = useState<{ visible: boolean; data: DaySummary | null }>({
@@ -119,7 +125,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
       date: string;
       minutes: number;
       projects: Map<string, number>;
-      entries: any[];
+      entries: PomodoroRecordGet[];
     }>();
 
     data.forEach(d => {
@@ -149,7 +155,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
       cur.projects.set(projKey, (cur.projects.get(projKey) || 0) + minutesNum);
     });
 
-    const allDates: Array<any> = [];
+    const allDates: DaySummary[] = [];
 
     for (let m = 0; m < 12; m++) {
       const start = new Date(config.year, m, 1);
@@ -174,7 +180,6 @@ const HeatMap = ({ data }: HeatMapProps) => {
             : [],
           entries: entry?.entries ?? [],
           project: entry?.projects && entry.projects.size === 1 ? Array.from(entry.projects.keys())[0] : '-',
-          task: undefined,
           x,
           y
         });
@@ -214,7 +219,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
   };
 
   // Draw text with better rendering
-  const drawText = (ctx: CanvasRenderingContext2D, text: string, x: number, y: number, options: any = {}) => {
+  const drawText = (ctx: CanvasRenderingContext2D, text: string, x: number, y: number, options: TextOptions = {}) => {
     const {
       fontSize = 10,
       color = '#8b949e',
@@ -278,7 +283,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
     const yearData = generateYearData;
 
     yearData.forEach(day => {
-      const isHovered = hoveredDay && hoveredDay.date === day.date;
+      const isHovered = hoveredDay?.date === day.date;
       drawSquare(ctx, day.x, day.y, getColor(day.minutes), isHovered);
     });
 
@@ -345,7 +350,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
     const newHoveredDay = yearData.find(day =>
       x >= day.x && x <= day.x + config.box &&
       y >= day.y && y <= day.y + config.box
-    );
+    ) ?? null;
 
     if (newHoveredDay !== hoveredDay) {
       setHoveredDay(newHoveredDay);
@@ -531,7 +536,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
                     <strong style={{ color: '#ffffff' }}>Projects:</strong>
                     <div style={{ marginTop: '8px' }}>
                       {modal.data.projects && modal.data.projects.length > 0 ? (
-                        modal.data.projects.map((p: any) => (
+                        modal.data.projects.map((p) => (
                           <div key={p.project} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                             <span style={{ color: '#ffffff' }}>{p.project}</span>
                             <span style={{ color: '#888888' }}>{formatTime(p.minutes)}</span>
@@ -554,7 +559,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
                         scrollbarWidth: 'none', /* Firefox */
                         msOverflowStyle: 'none', /* IE/Edge */
                       }}>
-                        {modal.data.entries.map((e: any, i: number) => (
+                        {modal.data.entries.map((e, i) => (
                           <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #2a2a2a' }}>
                             <div>
                               <div style={{ color: '#ffffff', fontSize: '13px' }}>{e.task?.name ?? '—'}
@@ -574,7 +579,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
                       Main project:{' '}
                       <span style={{ color: '#ffffff' }}>
                         {modal.data.projects && modal.data.projects.length > 0
-                          ? modal.data.projects.reduce((a: any, b: any) => (b.minutes > a.minutes ? b : a)).project
+                          ? modal.data.projects.reduce((a, b) => (b.minutes > a.minutes ? b : a)).project
                           : '—'}
                       </span>
                     </div>
