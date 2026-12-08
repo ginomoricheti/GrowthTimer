@@ -5,6 +5,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import SidebarMenuItem from "../SidebarMenuItem/SidebarMenuItem";
 import { faGithub, faReddit } from '@fortawesome/free-brands-svg-icons';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { toast } from 'react-toastify';
+import { getErrorMessage } from '@/shared/utils/errors';
 
 const CustomSidebar = () => {
   const [expanded, setExpanded] = useState(false);
@@ -23,7 +25,7 @@ const CustomSidebar = () => {
     try {
       await openUrl(url);
     } catch (error) {
-      console.error("The link could not be opened:", error);
+      toast.error(`The link could not be opened: ${getErrorMessage(error)}`);
     }
   };
 

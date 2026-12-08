@@ -2,10 +2,12 @@ import { createElement, StrictMode, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { invoke } from '@tauri-apps/api/core';
+import { toast } from 'react-toastify';
 import usePomodoroTimer from './usePomodoroTimer';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@/assets/sounds/sound_6.mp3', () => ({ default: 'alarm.mp3' }));
+vi.mock('react-toastify', () => ({ toast: { warning: vi.fn() } }));
 
 const playAlarm = vi.fn();
 
@@ -85,6 +87,21 @@ describe('usePomodoroTimer', () => {
     expect(result.current.timeLeft).toBe(55);
     expect(result.current.workedSeconds).toBe(5);
     expect(invoke).toHaveBeenCalledWith('allow_sleep');
+  });
+
+  it('warns when the sleep lock cannot be taken, but the timer still runs', async () => {
+    vi.mocked(invoke).mockRejectedValueOnce({ kind: 'internal', message: 'power API unavailable' });
+    const { result } = setup();
+
+    await act(async () => result.current.start());
+    tick(2);
+
+    expect(toast.warning).toHaveBeenCalledWith(
+      'The computer may go to sleep during the session: power API unavailable',
+      { toastId: 'prevent_sleep' }
+    );
+    expect(result.current.isActive).toBe(true);
+    expect(result.current.workedSeconds).toBe(2);
   });
 
   it('resumes from where it was paused', () => {

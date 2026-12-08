@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import sound from '@/assets/sounds/sound_6.mp3';
 import { invoke } from '@tauri-apps/api/core';
+import { toast } from 'react-toastify';
+import { getErrorMessage } from '@/shared/utils/errors';
 
 type UsePomodoroTimerProps = {
   /** Minutes */
@@ -166,12 +168,18 @@ const usePomodoroTimer = ({ workTime, breakTime }: UsePomodoroTimerProps) => {
   const start = useCallback(() => {
     if (state.status === 'running') return;
     dispatch({ type: 'start', now: Date.now() });
-    invoke('prevent_sleep').catch(err => console.error('Error prevent_sleep: ', err));
+    invoke('prevent_sleep').catch(error =>
+      toast.warning(`The computer may go to sleep during the session: ${getErrorMessage(error)}`, {
+        toastId: 'prevent_sleep',
+      })
+    );
   }, [state.status]);
 
   const stop = useCallback(() => {
     dispatch({ type: 'stop', now: Date.now(), durations });
-    invoke('allow_sleep').catch(err => console.error('Error allow_sleep: ', err));
+    invoke('allow_sleep').catch(error =>
+      toast.warning(`Could not release the sleep lock: ${getErrorMessage(error)}`, { toastId: 'allow_sleep' })
+    );
   }, [durations]);
 
   const reset = useCallback(() => {

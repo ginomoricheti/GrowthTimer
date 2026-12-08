@@ -1,9 +1,10 @@
 import './App.css'
-import { ToastContainer } from 'react-toastify';
+import { ToastContainer, toast } from 'react-toastify';
 import PomodoroPage from './pages/PomodoroPage';
 import { AppDataProvider } from '@/shared/context/AppDataContext';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect } from 'react';
+import { getErrorMessage } from '@/shared/utils/errors';
 
 function App() {
 
@@ -16,7 +17,7 @@ function App() {
           const isFullscreen = await appWindow.isFullscreen();
           await appWindow.setFullscreen(!isFullscreen);
         } catch (error) {
-          console.error('Error al cambiar modo pantalla completa:', error);
+          toast.error(`Could not toggle full screen: ${getErrorMessage(error)}`);
         }
       }
     };

@@ -6,6 +6,7 @@ import { faAnglesLeft, faAnglesRight } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/features/slider/ui/Card/Card";
 import { Graphs } from "@/features/graphs/Graphs";
 import CustomSidebar from "@/features/sidebar/ui/CustomSidebar/CustomSidebar";
+import LoadStatus from "@/shared/ui/LoadStatus";
 
 import { useProjects, usePomodoros, useReports } from "@/shared/context/AppDataContext";
 
@@ -18,6 +19,7 @@ const PomodoroPage = () => {
 
   return (
     <div className={styles.viewport}>
+      <LoadStatus />
       <div
         className={styles.slider}
         style={{
