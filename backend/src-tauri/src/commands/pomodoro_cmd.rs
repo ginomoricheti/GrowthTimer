@@ -7,8 +7,11 @@ use std::sync::{Arc, Mutex};
 use tauri::State;
 
 #[tauri::command]
-pub fn get_pomodoros(db: State<'_, Arc<Mutex<Database>>>) -> Result<Vec<PomodoroDTO>, AppError> {
-    pomodoro_service::fetch_all_pomodoros(&mut *lock_db(&db)?)
+pub fn get_pomodoros(
+    db: State<'_, Arc<Mutex<Database>>>,
+    year: i32,
+) -> Result<Vec<PomodoroDTO>, AppError> {
+    pomodoro_service::fetch_pomodoros_of_year(&mut *lock_db(&db)?, year)
 }
 
 #[tauri::command]

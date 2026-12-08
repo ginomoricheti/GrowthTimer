@@ -68,6 +68,15 @@ describe('AppDataProvider', () => {
     expect(vi.mocked(invoke)).toHaveBeenCalledTimes(5);
   });
 
+  it('asks the backend only for the current year of sessions', async () => {
+    answerWith(baseFixtures);
+
+    const { result } = renderHook(() => useAppData(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(callsTo('get_pomodoros')).toEqual([['get_pomodoros', { year: new Date().getFullYear() }]]);
+  });
+
   it('exposes a load failure as an error and keeps the app usable', async () => {
     answerWith(baseFixtures, { get_projects: { kind: 'database', message: 'disk I/O error' } });
 

@@ -6,7 +6,7 @@ use rusqlite::{Connection, Result};
 use std::collections::HashMap;
 
 /// Two queries in total (projects, goals) however many projects exist. The
-/// sessions are not embedded: they are served once by `get_all_pomodoros`.
+/// sessions are not embedded: they are served by `get_pomodoros_of_year`.
 pub fn get_all_projects(conn: &Connection) -> Result<Vec<ProjectDTO>> {
     let mut goals_by_project = goals_by_project(conn)?;
 

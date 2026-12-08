@@ -5,8 +5,21 @@ use crate::models::pomodoros::{PomodoroCreate, PomodoroDTO};
 use crate::services::validation;
 use rusqlite::params;
 
-pub fn fetch_all_pomodoros(db: &mut Database) -> Result<Vec<PomodoroDTO>, AppError> {
-    Ok(pomodoro_queries::get_all_pomodoros(db.get_conn())?)
+/// Years the app accepts. Keeps the text range used by the query well-formed.
+const SUPPORTED_YEARS: std::ops::RangeInclusive<i32> = 1970..=2999;
+
+pub fn fetch_pomodoros_of_year(db: &mut Database, year: i32) -> Result<Vec<PomodoroDTO>, AppError> {
+    if !SUPPORTED_YEARS.contains(&year) {
+        return Err(AppError::Validation(format!(
+            "Year must be between {} and {}.",
+            SUPPORTED_YEARS.start(),
+            SUPPORTED_YEARS.end()
+        )));
+    }
+    Ok(pomodoro_queries::get_pomodoros_of_year(
+        db.get_conn(),
+        year,
+    )?)
 }
 
 pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(), AppError> {
@@ -65,7 +78,53 @@ mod tests {
     }
 
     fn count(db: &mut Database) -> usize {
-        fetch_all_pomodoros(db).unwrap().len()
+        db.get_conn()
+            .query_row("SELECT COUNT(*) FROM pomodoros", [], |row| row.get(0))
+            .unwrap()
+    }
+
+    fn minutes_in(db: &mut Database, year: i32) -> Vec<i32> {
+        fetch_pomodoros_of_year(db, year)
+            .unwrap()
+            .iter()
+            .map(|p| p.minutes)
+            .collect()
+    }
+
+    #[test]
+    fn only_the_requested_year_is_returned_including_its_edges() {
+        let mut db = migrated_db();
+        db.get_conn()
+            .execute_batch(
+                "
+                DELETE FROM pomodoros;
+                INSERT INTO pomodoros (minutes, id_project, id_task, created_at) VALUES (1, 1, 1, '2024-12-31 23:59:59');
+                INSERT INTO pomodoros (minutes, id_project, id_task, created_at) VALUES (2, 1, 1, '2025-01-01 00:00:00');
+                INSERT INTO pomodoros (minutes, id_project, id_task, created_at) VALUES (3, 1, 1, '2025-12-31 23:59:59');
+                INSERT INTO pomodoros (minutes, id_project, id_task, created_at) VALUES (4, 1, 1, '2026-01-01 00:00:00');
+                ",
+            )
+            .unwrap();
+
+        assert_eq!(minutes_in(&mut db, 2024), [1]);
+        assert_eq!(minutes_in(&mut db, 2025), [2, 3]);
+        assert_eq!(minutes_in(&mut db, 2026), [4]);
+        assert_eq!(minutes_in(&mut db, 2027), Vec::<i32>::new());
+    }
+
+    #[test]
+    fn rejects_years_outside_the_supported_range() {
+        let mut db = migrated_db();
+
+        for year in [0, 1969, 3000, -5] {
+            assert!(
+                matches!(
+                    fetch_pomodoros_of_year(&mut db, year),
+                    Err(AppError::Validation(_))
+                ),
+                "{year}"
+            );
+        }
     }
 
     #[test]

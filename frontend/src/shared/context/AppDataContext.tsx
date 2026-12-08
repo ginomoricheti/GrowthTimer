@@ -64,7 +64,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
         invoke<CategoryGet[]>('get_categories'),
         invoke<ProjectGet[]>('get_projects'),
         invoke<TaskGet[]>('get_tasks'),
-        invoke<PomodoroRecordGet[]>('get_pomodoros'),
+        // Only this year's sessions: the heatmap and today's total need no more.
+        invoke<PomodoroRecordGet[]>('get_pomodoros', { year: new Date().getFullYear() }),
         invoke<ReportGet>('get_summary_report'),
       ]);
       if (request !== latestRequest.current) return; // a newer load superseded this one

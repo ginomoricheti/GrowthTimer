@@ -2,7 +2,12 @@ use crate::models::pomodoros::PomodoroDTO;
 use crate::models::tasks::TaskDTO;
 use rusqlite::{Connection, Result};
 
-pub fn get_all_pomodoros(conn: &Connection) -> Result<Vec<PomodoroDTO>> {
+/// Sessions of one calendar year. `created_at` holds local time as
+/// `YYYY-MM-DD HH:MM:SS`, so a half-open text range uses `idx_pomodoros_date`.
+pub fn get_pomodoros_of_year(conn: &Connection, year: i32) -> Result<Vec<PomodoroDTO>> {
+    let from = format!("{year:04}-01-01");
+    let to = format!("{:04}-01-01", year + 1);
+
     let mut stmt = conn.prepare(
         "
         SELECT p.id,
@@ -17,11 +22,13 @@ pub fn get_all_pomodoros(conn: &Connection) -> Result<Vec<PomodoroDTO>> {
         JOIN projects pr ON p.id_project = pr.id
         JOIN tasks t ON p.id_task = t.id
         LEFT JOIN task_totals tt ON tt.id = t.id
+        WHERE p.created_at >= ?1 AND p.created_at < ?2
+        ORDER BY p.created_at, p.id
         ",
     )?;
 
     let pomodoros = stmt
-        .query_map([], |row| {
+        .query_map([&from, &to], |row| {
             Ok(PomodoroDTO {
                 date: row.get(2)?,
                 minutes: row.get(1)?,
