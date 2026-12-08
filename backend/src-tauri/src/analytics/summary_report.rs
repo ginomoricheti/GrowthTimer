@@ -94,3 +94,67 @@ fn fetch_summary_by_task(conn: &Connection) -> Result<Vec<TaskSummaryItem>, rusq
 
     Ok(items)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::migrations;
+
+    fn migrated_db() -> Database {
+        let mut db = Database::new_in_memory().unwrap();
+        migrations::migrate(db.get_conn()).unwrap();
+        db
+    }
+
+    #[test]
+    fn totals_are_grouped_and_ordered_by_minutes() {
+        let mut db = migrated_db();
+        // Example data already holds 25 min: 'Example Project' / 'Personal' / 'Read'.
+        db.get_conn()
+            .execute_batch(
+                "
+                INSERT INTO projects (name, id_category, color) VALUES ('Guitar', 10, '#000000');
+                INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (60, 2, 3);
+                INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (15, 2, 3);
+                INSERT INTO pomodoros (minutes, id_project, id_task) VALUES (10, 2, 1);
+                ",
+            )
+            .unwrap();
+
+        let report = generate_summary_report(&mut db).unwrap();
+
+        let projects: Vec<_> = report
+            .by_project
+            .iter()
+            .map(|p| (p.project_name.as_str(), p.total_minutes, p.unique_tasks))
+            .collect();
+        assert_eq!(projects, [("Guitar", 85, 2), ("Example Project", 25, 1)]);
+
+        let categories: Vec<_> = report
+            .by_category
+            .iter()
+            .map(|c| (c.category_name.as_str(), c.total_minutes))
+            .collect();
+        assert_eq!(categories, [("Hobbies", 85), ("Personal", 25)]);
+
+        let tasks: Vec<_> = report
+            .by_task
+            .iter()
+            .map(|t| (t.task_name.as_str(), t.total_minutes, t.unique_tasks))
+            .collect();
+        // `unique_tasks` on a task row counts distinct projects (see #9).
+        assert_eq!(tasks, [("Practice", 75, 1), ("Read", 35, 2)]);
+    }
+
+    #[test]
+    fn deleted_projects_no_longer_count() {
+        let mut db = migrated_db();
+        db.get_conn().execute("DELETE FROM projects", []).unwrap();
+
+        let report = generate_summary_report(&mut db).unwrap();
+
+        assert!(report.by_project.is_empty());
+        assert!(report.by_category.is_empty());
+        assert!(report.by_task.is_empty());
+    }
+}

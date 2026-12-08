@@ -2,6 +2,7 @@
 import './HeatMap.css'
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { PomodoroRecordGet } from '@/shared/types';
+import { safeParseDate, toLocalDateStr } from '@/shared/utils/date';
 import React from 'react';
 
 interface HeatMapProps {
@@ -111,13 +112,6 @@ const HeatMap = ({ data }: HeatMapProps) => {
     return `${hours} h${hours > 1 ? 's' : ''} ${mins}m`;
   };
 
-  const toLocalDateStr = (d: Date) => {
-    const year = d.getFullYear();
-    const month = d.getMonth() + 1;
-    const day = d.getDate();
-    return `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
-  };
-
   // Generate data for all days of the year
   const generateYearData = useMemo(() => {
     // Map: 'YYYY-MM-DD' -> { date, minutes, projects: Map<project, minutes>, entries: [] }
@@ -127,48 +121,6 @@ const HeatMap = ({ data }: HeatMapProps) => {
       projects: Map<string, number>;
       entries: any[];
     }>();
-
-    const safeParseDate = (raw: any) => {
-      if (raw instanceof Date) return raw;
-
-      if (typeof raw === 'string') {
-        const trimmed = raw.trim();
-
-        // Para fechas con tiempo como "2025-08-27 17:27:30"
-        if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(trimmed)) {
-          const [datePart, timePart] = trimmed.split(' ');
-          const [year, month, day] = datePart.split('-').map(Number);
-          const [hour, minute, second] = timePart.split(':').map(Number);
-
-          // Crear fecha en zona local explícitamente
-          return new Date(year, month - 1, day, hour, minute, second);
-        }
-
-        // Para fechas solo con fecha como "2025-08-27"
-        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-          const [year, month, day] = trimmed.split('-').map(Number);
-          return new Date(year, month - 1, day);
-        }
-
-        // Fallback para otros formatos (mantener la lógica original)
-        let candidate = trimmed;
-        if (candidate.includes(' ') && !candidate.includes('T')) {
-          candidate = candidate.replace(' ', 'T');
-        }
-
-        let d = new Date(candidate);
-        if (isNaN(d.getTime())) {
-          const onlyDate = candidate.split('T')[0] || candidate.split(' ')[0];
-          const [year, month, day] = onlyDate.split('-').map(Number);
-          if (year && month && day) {
-            d = new Date(year, month - 1, day);
-          }
-        }
-        return d;
-      }
-
-      return new Date(String(raw));
-    };
 
     data.forEach(d => {
       const minutesNum = Number(d.minutes) || 0;
