@@ -2,7 +2,7 @@
 import styles from './CountdownTimer.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import EndSessionPopup from '../EndSessionPopup/EndSessionPopup';
@@ -10,6 +10,11 @@ import SettingsPopup from '../SettingsPopup/SettingsPopup';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import { CategoryGet, ProjectGet, TaskGet, PomodoroRecordGet } from '@/shared/types';
 import { usePomodoros } from "@/shared/context/PomodorosContext";
+import { toLocalDateStr } from '@/shared/utils/date';
+import { minutesWorkedOn } from '@/shared/utils/pomodoros';
+
+/** Sessions are stored in whole minutes, so shorter ones can't be saved. */
+const MIN_SESSION_SECONDS = 60;
 
 interface CountdownTimerProps {
   categories: CategoryGet[],
@@ -24,8 +29,6 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
 
   const [workTime, setWorkTime] = useState(50);
   const [breakTime, setBreakTime] = useState(10);
-
-  const [sessionStartSeconds, setSessionStartSeconds] = useState(0);
 
   const { addPomodoro } = usePomodoros();
 
@@ -67,8 +70,15 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
     }
   }, [status, isBreak]);
 
-  // Calcular el tiempo total trabajado de manera más simple
-  const totalWorkedSeconds = sessionStartSeconds + sessionWorkedSeconds;
+  // Today's total = what is already saved (so it survives restarts and always
+  // matches the history) + the session in progress.
+  const todayKey = toLocalDateStr(date);
+  const savedTodaySeconds = useMemo(
+    () => minutesWorkedOn(pomodoros, new Date()) * 60,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- todayKey makes it roll over at midnight
+    [pomodoros, todayKey]
+  );
+  const totalWorkedSeconds = savedTodaySeconds + sessionWorkedSeconds;
 
   // Formatting hours and minutes
   const hours = Math.floor(totalWorkedSeconds / 3600);
@@ -89,18 +99,16 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
     }
   };
 
-  const handleReset = () => {
-    resetTimer();
-    setSessionStartSeconds(0);
+  const handleOpenEndSession = () => {
+    if (sessionWorkedSeconds < MIN_SESSION_SECONDS) {
+      toast.warning('Work at least 1 minute before ending the session.');
+      return;
+    }
+    stop();
+    setIsPopupOpen(true);
   };
 
   const handleEndSession = async ({ project, goal, task }: any) => {
-    if (sessionWorkedSeconds <= 0) {
-      toast.error('Work time empty');
-      handleReset();
-      return;
-    }
-
     const workedMinutes = Math.floor(sessionWorkedSeconds / 60);
 
     try {
@@ -112,7 +120,6 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
       });
       toast.success('Pomodoro saved correctly.');
 
-      setSessionStartSeconds(prev => prev + sessionWorkedSeconds);
       resetTimer();
 
     } catch (error) {
@@ -151,12 +158,12 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
           >
             <FontAwesomeIcon icon={faPause} />
           </button>
-          <button className={styles.reset} onClick={handleReset}>
+          <button className={styles.reset} onClick={resetTimer}>
             <FontAwesomeIcon icon={faRotateRight} />
           </button>
         </div>
 
-        <button className={styles.offButton} onClick={() => { stop(); setIsPopupOpen(true); }}>
+        <button className={styles.offButton} onClick={handleOpenEndSession}>
           END SESSION
         </button>
 
