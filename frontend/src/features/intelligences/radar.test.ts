@@ -29,6 +29,28 @@ describe('projectLayers', () => {
   });
 });
 
+describe('projectLayers with many projects', () => {
+  const projects = [1, 2, 3, 4].map((id) => ({ id, name: `P${id}`, color: '#111111' }));
+  const rows = [row(1, 1, 40), row(2, 1, 30), row(3, 1, 20), row(3, 2, 5), row(4, 3, 10)];
+
+  it('keeps the biggest ones and adds up the rest as "Others"', () => {
+    const layers = projectLayers(total, rows, projects, 2);
+
+    expect(layers.map((layer) => layer.name)).toEqual(['P1', 'P2', 'Others']);
+    expect(layers[2]).toEqual({ id: -1, name: 'Others', color: '#9CA3AF', minutes: [20, 5, 10] });
+  });
+
+  it('keeps every layer adding up to the total', () => {
+    const layers = projectLayers(total, rows, projects, 2);
+    const sums = total.map((_, axis) => layers.reduce((sum, layer) => sum + layer.minutes[axis], 0));
+    expect(sums).toEqual([90, 5, 10]);
+  });
+
+  it('adds no "Others" when everything fits', () => {
+    expect(projectLayers(total, rows, projects, 4).map((layer) => layer.name)).not.toContain('Others');
+  });
+});
+
 describe('withAlpha', () => {
   it('adds an alpha to a hex colour and leaves other formats alone', () => {
     expect(withAlpha('#aabbcc', '33')).toBe('#aabbcc33');
