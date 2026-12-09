@@ -66,5 +66,24 @@ export const useResolvedTheme = (): ResolvedTheme =>
 /** Colours for canvas charts, which cannot read CSS variables by themselves. */
 export const chartPalette = (theme: ResolvedTheme) =>
   theme === 'dark'
-    ? { text: '#f1f3f5', muted: '#a3acb8', grid: 'rgba(255,255,255,0.08)', tooltipBg: '#2a3039', tooltipText: '#f1f3f5' }
-    : { text: '#1a2330', muted: '#5d6877', grid: 'rgba(20,30,50,0.08)', tooltipBg: '#1f2733', tooltipText: '#ffffff' };
+    ? {
+        text: '#f1f3f5',
+        muted: '#a3acb8',
+        grid: 'rgba(255,255,255,0.08)',
+        tooltipBg: '#2a3039',
+        tooltipText: '#f1f3f5',
+        /** The card the chart sits on: separates doughnut slices without a white ring. */
+        surface: '#1e232a',
+        accent: '#6b9bff',
+        categorical: ['#6b9bff', '#5bbd63', '#f5b301', '#c084fc', '#f97316', '#22d3ee', '#f472b6', '#a3acb8'],
+      }
+    : {
+        text: '#1a2330',
+        muted: '#5d6877',
+        grid: 'rgba(20,30,50,0.08)',
+        tooltipBg: '#1f2733',
+        tooltipText: '#ffffff',
+        surface: '#ffffff',
+        accent: '#2563eb',
+        categorical: ['#2563eb', '#2e7d32', '#d99a00', '#9333ea', '#ea580c', '#0891b2', '#db2777', '#64748b'],
+      };

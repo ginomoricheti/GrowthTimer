@@ -1,18 +1,51 @@
-.graphsSection {
-  display: flex;
-  align-items: center;
-  width: 100vw;
-  gap: 10px;
-  margin-right: 5%;
-}
-
-.secondaryGraphsSection {
+.dashboard {
   display: flex;
   flex-direction: column;
-  min-width: 25%;
-  gap: 70px;
+  gap: 16px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
 }
-.skeletonMain {
-  flex: 1;
-  height: 340px;
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.radar {
+  grid-column: span 5;
+}
+
+.trend {
+  grid-column: span 7;
+}
+
+.third {
+  grid-column: span 4;
+}
+
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .radar,
+  .trend,
+  .third {
+    grid-column: span 12;
+  }
+}
+
+.skeletonKpi {
+  height: 84px;
+}
+
+.skeletonPanel {
+  height: 300px;
 }

@@ -1,0 +1,12 @@
+.box {
+  position: relative;
+  height: 320px;
+}
+
+.empty {
+  margin: 0;
+  padding: 60px 12px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
