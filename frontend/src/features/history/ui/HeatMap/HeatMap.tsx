@@ -151,7 +151,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
         date: dateObj.toISOString()
       });
 
-      const projKey = (d.project ?? 'Sin proyecto') as string;
+      const projKey = (d.project ?? 'No project') as string;
       cur.projects.set(projKey, (cur.projects.get(projKey) || 0) + minutesNum);
     });
 
@@ -549,7 +549,7 @@ const HeatMap = ({ data }: HeatMapProps) => {
                     </div>
                   </div>
 
-                  {/* Opcional: detalle de entradas por día */}
+                  {/* Optional: detail of the day's entries */}
                   {modal.data.entries && modal.data.entries.length > 0 && (
                     <div style={{ marginTop: '12px' }}>
                       <strong style={{ color: '#ffffff' }}>Logs</strong>
