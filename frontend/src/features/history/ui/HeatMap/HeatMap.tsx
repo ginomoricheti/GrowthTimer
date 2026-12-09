@@ -1,617 +1,142 @@
-import './HeatMap.css'
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { PomodoroRecordGet } from '@/shared/types';
+import './HeatMap.css';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { PomodoroRecordGet } from '@/shared/types';
 import { safeParseDate, toLocalDateStr } from '@/shared/utils/date';
-import React from 'react';
+import { summarizeYear } from './aggregate';
+import { drawHeatMap } from './canvas';
+import DayDetails from './DayDetails';
+import { formatDay, formatDuration } from './format';
+import { cellPosition, findCellAt } from './layout';
+import { moveFocus } from './navigation';
 
 interface HeatMapProps {
-  data: PomodoroRecordGet[],
-}
-interface ProjectSummary {
-  project: string;
-  minutes: number;
+  data: PomodoroRecordGet[];
 }
 
-interface DaySummary {
-  date: string;
-  minutes: number;
-  projects: ProjectSummary[];
-  entries: PomodoroRecordGet[];
-  project: string;
-  x: number;
-  y: number;
-}
+/** The box stays up this long after the pointer leaves, so crossing a gap doesn't flicker it. */
+const HIDE_DELAY_MS = 100;
 
-interface TextOptions {
-  fontSize?: number;
-  color?: string;
-  align?: CanvasTextAlign;
-  baseline?: CanvasTextBaseline;
-  bold?: boolean;
-}
+const BOX_STYLE = {
+  background: '#1a1a1a',
+  borderRadius: '12px',
+  padding: '10px 10px 0 5px',
+  border: '1px solid #333333',
+  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.7)',
+} as const;
 
+/**
+ * A yearly activity heatmap. It appears when the pointer reaches the bottom of
+ * the screen or when it receives keyboard focus; arrow keys move between days
+ * and Enter opens a day's details.
+ */
 const HeatMap = ({ data }: HeatMapProps) => {
-  const [isVisible, setIsVisible] = useState(false);
+  const year = new Date().getFullYear();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [hoveredDay, setHoveredDay] = useState<DaySummary | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // State for modal
-  const [modal, setModal] = useState<{ visible: boolean; data: DaySummary | null }>({
-    visible: false,
-    data: null
-  });
+  const [isVisible, setIsVisible] = useState(false);
+  const [hoveredDate, setHoveredDate] = useState<string | null>(null);
+  const [focusedDate, setFocusedDate] = useState<string | null>(null);
+  const [hasFocus, setHasFocus] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const days = useMemo(
+    () => summarizeYear(data, year).map((day) => ({ ...day, ...cellPosition(safeParseDate(day.date)) })),
+    [data, year]
+  );
 
-  const showHeatMap = () => {
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
-      hoverTimeoutRef.current = null;
-    }
+  const highlighted = hoveredDate ?? (hasFocus ? focusedDate : null);
+  const focusedDay = hasFocus ? days.find((day) => day.date === focusedDate) : undefined;
+  const selectedDay = days.find((day) => day.date === selectedDate) ?? null;
+
+  useEffect(() => {
+    if (isVisible && canvasRef.current) drawHeatMap(canvasRef.current, days, highlighted);
+  }, [isVisible, days, highlighted]);
+
+  useEffect(() => () => clearTimeout(hideTimer.current), []);
+
+  const show = () => {
+    clearTimeout(hideTimer.current);
     setIsVisible(true);
   };
-
-  const hideHeatMap = () => {
-    hoverTimeoutRef.current = setTimeout(() => setIsVisible(false), 100);
+  const hide = () => {
+    hideTimer.current = setTimeout(() => setIsVisible(false), HIDE_DELAY_MS);
   };
 
-  // Heatmap Config - Reduced height
-  const config = {
-    box: 7,
-    spacing: 1,
-    year: new Date().getFullYear(),
-    weekDays: ["S", "M", "T", "W", "T", "F", "S"],
-    colors: [
-      'rgba(255, 255, 255, 0.03)',
-      '#2a2a2a',
-      '#1b4332',
-      '#2d5a3d',
-      '#40916c',
-      '#52b788',
-      '#74c69d'
-    ],
-    monthNames: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const dayAt = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return findCellAt(days, event.clientX - rect.left, event.clientY - rect.top);
   };
 
-  // Calculate dimensions dynamically - Reduced total height
-  const totalWidth = 12 * 7 * (config.box + config.spacing) + 15;
-  const totalHeight = 7 * (config.box + config.spacing) + 40;
-
-  // Function to get color based on minutes
-  const getColor = (minutes: number): string => {
-    if (minutes === 0) return config.colors[0];
-    const index = Math.min(Math.floor(minutes / 70) + 1, config.colors.length - 1);
-    return config.colors[index];
+  const handleFocus = () => {
+    show();
+    setHasFocus(true);
+    setFocusedDate((current) => current ?? toLocalDateStr(new Date()));
   };
 
-  // Function to format date
-  const formatDate = (date: Date | string): string => {
-    let dateObj: Date;
-
-    if (date instanceof Date) {
-      dateObj = date;
-    } else if (typeof date === 'string') {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        const [year, month, day] = date.split('-').map(Number);
-        dateObj = new Date(year, month - 1, day);
-      } else {
-        dateObj = new Date(date);
-      }
-    } else {
-      dateObj = new Date(date);
-    }
-
-    return dateObj.toLocaleDateString('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
+  const handleBlur = () => {
+    setHasFocus(false);
+    hide();
   };
 
-  // Function to format time
-  const formatTime = (minutes: number): string => {
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    if (hours === 0) return `${mins}m`;
-    if (mins === 0) return `${hours}h ${hours > 1 ? 's' : ''}`;
-    return `${hours} h${hours > 1 ? 's' : ''} ${mins}m`;
-  };
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (!focusedDate) return;
 
-  // Generate data for all days of the year
-  const generateYearData = useMemo(() => {
-    // Map: 'YYYY-MM-DD' -> { date, minutes, projects: Map<project, minutes>, entries: [] }
-    const dailySummary = new Map<string, {
-      date: string;
-      minutes: number;
-      projects: Map<string, number>;
-      entries: PomodoroRecordGet[];
-    }>();
-
-    data.forEach(d => {
-      const minutesNum = Number(d.minutes) || 0;
-      const dateObj = safeParseDate(d.date);
-      // Key YYYY-MM-DD
-      const dateStr = toLocalDateStr(dateObj);
-
-      if (!dailySummary.has(dateStr)) {
-        dailySummary.set(dateStr, {
-          date: dateStr,
-          minutes: 0,
-          projects: new Map(),
-          entries: []
-        });
-      }
-
-      const cur = dailySummary.get(dateStr)!;
-      cur.minutes += minutesNum;
-      cur.entries.push({
-        ...d,
-        minutes: minutesNum,
-        date: dateObj.toISOString()
-      });
-
-      const projKey = (d.project ?? 'No project') as string;
-      cur.projects.set(projKey, (cur.projects.get(projKey) || 0) + minutesNum);
-    });
-
-    const allDates: DaySummary[] = [];
-
-    for (let m = 0; m < 12; m++) {
-      const start = new Date(config.year, m, 1);
-      const end = new Date(config.year, m + 1, 0);
-
-      for (let dd = new Date(start); dd <= end; dd.setDate(dd.getDate() + 1)) {
-        const dateStr = toLocalDateStr(dd);
-        const entry = dailySummary.get(dateStr);
-
-        const month = dd.getMonth();
-        const firstDayOfMonth = new Date(dd.getFullYear(), month, 1).getDay();
-        const week = Math.floor((dd.getDate() + firstDayOfMonth - 1) / 7);
-        const x = 25 + month * 7 * (config.box + config.spacing) + week * (config.box + config.spacing);
-        const y = 20 + dd.getDay() * (config.box + config.spacing);
-
-        allDates.push({
-          date: dateStr,
-          minutes: entry?.minutes ?? 0,
-          // Convert projects Map -> array [{ project, minutes }]
-          projects: entry
-            ? Array.from(entry.projects.entries()).map(([project, minutes]) => ({ project, minutes }))
-            : [],
-          entries: entry?.entries ?? [],
-          project: entry?.projects && entry.projects.size === 1 ? Array.from(entry.projects.keys())[0] : '-',
-          x,
-          y
-        });
-      }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setSelectedDate(focusedDate);
+      return;
     }
 
-    return allDates;
-  }, [JSON.stringify(data), config.year, config.box, config.spacing]);
-
-  // Draw square with effects
-  const drawSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, color: string, isHovered: boolean = false) => {
-    const radius = 1;
-
-    // Shadow for hover
-    if (isHovered) {
-      ctx.shadowColor = 'rgba(255, 255, 255, 0.3)';
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 0;
-    } else {
-      ctx.shadowColor = 'transparent';
-      ctx.shadowBlur = 0;
-    }
-
-    // Square with rounded corners
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(x, y, config.box, config.box, radius);
-    ctx.fill();
-
-    // Subtle border
-    if (isHovered) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+    const next = moveFocus(focusedDate, event.key, year);
+    if (next) {
+      event.preventDefault();
+      setFocusedDate(next);
     }
   };
-
-  // Draw text with better rendering
-  const drawText = (ctx: CanvasRenderingContext2D, text: string, x: number, y: number, options: TextOptions = {}) => {
-    const {
-      fontSize = 10,
-      color = '#8b949e',
-      align = 'left',
-      baseline = 'top',
-      bold = false
-    } = options;
-
-    ctx.fillStyle = color;
-    ctx.font = `${bold ? 'bold ' : ''}${fontSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif`;
-    ctx.textAlign = align;
-    ctx.textBaseline = baseline;
-    ctx.fillText(text, x, y);
-  };
-
-  // Draw heatmap on canvas
-  const drawHeatMap = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Configure canvas for high resolution
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = totalWidth * dpr;
-    canvas.height = totalHeight * dpr;
-    canvas.style.width = `${totalWidth}px`;
-    canvas.style.height = `${totalHeight}px`;
-    ctx.scale(dpr, dpr);
-
-    // Clear canvas with soft background
-    ctx.fillStyle = '#1a1a1a';
-    ctx.fillRect(0, 0, totalWidth, totalHeight);
-
-    // Antialiasing
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-
-    // Draw weekday labels
-    config.weekDays.forEach((day, i) => {
-      drawText(ctx, day.substr(0, 3), 15, 20 + i * (config.box + config.spacing) + config.box / 2, {
-        fontSize: 7,
-        color: '#888888',
-        align: 'right',
-        baseline: 'middle'
-      });
-    });
-
-    // Draw month labels
-    config.monthNames.forEach((month, i) => {
-      drawText(ctx, month, 25 + i * 7 * (config.box + config.spacing) + 22, 8, {
-        fontSize: 10,
-        color: '#ffffff',
-        align: 'center',
-        bold: true
-      });
-    });
-
-    // Draw heatmap squares
-    const yearData = generateYearData;
-
-    yearData.forEach(day => {
-      const isHovered = hoveredDay?.date === day.date;
-      drawSquare(ctx, day.x, day.y, getColor(day.minutes), isHovered);
-    });
-
-    // Draw improved legend
-    const legendData = [0, 70, 140, 210, 280, 420];
-    const legendY = totalHeight - 14;
-    const legendStartX = (totalWidth / 2) - 30;
-
-    drawText(ctx, "Less", legendStartX - 25, legendY + config.box / 2, {
-      fontSize: 8,
-      color: '#888888',
-      align: 'right',
-      baseline: 'middle'
-    });
-
-    // Legend squares
-    legendData.forEach((value, i) => {
-      drawSquare(ctx, legendStartX + i * (config.box + config.spacing), legendY, getColor(value));
-    });
-
-    drawText(ctx, "More", legendStartX + legendData.length * (config.box + config.spacing) + 5, legendY + config.box / 2, {
-      fontSize: 8,
-      color: '#888888',
-      align: 'left',
-      baseline: 'middle'
-    });
-
-  }, [generateYearData, hoveredDay, totalWidth, totalHeight]);
-
-  // Handle click
-  const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-
-    const yearData = generateYearData;
-
-    const clickedDay = yearData.find(day =>
-      clickX >= day.x && clickX <= day.x + config.box &&
-      clickY >= day.y && clickY <= day.y + config.box
-    );
-
-    if (clickedDay) {
-      setModal({
-        visible: true,
-        data: clickedDay
-      });
-    }
-  }, [generateYearData]);
-
-  // Enhanced hover handling
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const yearData = generateYearData;
-    const newHoveredDay = yearData.find(day =>
-      x >= day.x && x <= day.x + config.box &&
-      y >= day.y && y <= day.y + config.box
-    ) ?? null;
-
-    if (newHoveredDay !== hoveredDay) {
-      setHoveredDay(newHoveredDay);
-
-      if (newHoveredDay) {
-        canvas.style.cursor = 'pointer';
-      } else {
-        canvas.style.cursor = 'default';
-      }
-    }
-  }, [generateYearData, hoveredDay]);
-
-  const handleMouseLeave = useCallback(() => {
-    setHoveredDay(null);
-    if (canvasRef.current) {
-      canvasRef.current.style.cursor = 'default';
-    }
-    hideHeatMap();
-  }, []);
-
-  // Close modal
-  const closeModal = () => {
-    setModal({ visible: false, data: null });
-  };
-
-  // Redraw when hover changes
-  useEffect(() => {
-    if (isVisible) {
-      drawHeatMap();
-    }
-  }, [isVisible, drawHeatMap, hoveredDay, data]);
-
-  useEffect(() => {
-    return () => {
-      if (hoverTimeoutRef.current) {
-        clearTimeout(hoverTimeoutRef.current);
-      }
-    };
-  }, []);
 
   return (
     <>
-      <div
-        className='hoverHistoryZone'
-        onMouseEnter={showHeatMap}
-        onMouseLeave={hideHeatMap}
-      />
+      <div className="hoverHistoryZone" onMouseEnter={show} onMouseLeave={hide} />
 
       <div
         id="orderHeatMapBox"
         className={isVisible ? 'visible' : ''}
-        onMouseEnter={showHeatMap}
-        onMouseLeave={handleMouseLeave}
-        style={{
-          background: '#1a1a1a',
-          borderRadius: '12px',
-          padding: '10px 10px 0 5px',
-          border: '1px solid #333333',
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.7)'
+        onMouseEnter={show}
+        onMouseLeave={() => {
+          setHoveredDate(null);
+          hide();
         }}
+        style={BOX_STYLE}
       >
         <canvas
           ref={canvasRef}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
-          onClick={handleClick}
-          style={{
-            display: 'block',
-            borderRadius: '8px'
+          tabIndex={0}
+          role="application"
+          aria-label={`Activity heatmap for ${year}. Use the arrow keys to move between days and Enter to see a day's details.`}
+          onMouseMove={(event) => setHoveredDate(dayAt(event)?.date ?? null)}
+          onMouseLeave={() => setHoveredDate(null)}
+          onClick={(event) => {
+            const day = dayAt(event);
+            if (day) setSelectedDate(day.date);
           }}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
+          style={{ display: 'block', borderRadius: '8px', cursor: hoveredDate ? 'pointer' : 'default' }}
         />
       </div>
 
-      {/* Informational modal */}
-      {modal.visible && modal.data && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            backgroundColor: 'rgba(0, 0, 0, 0.7)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 10000
-          }}
-          onClick={closeModal}
-        >
-          <div
-            style={{
-              background: '#2a2a2a',
-              borderRadius: '16px',
-              padding: '32px',
-              border: '1px solid #444444',
-              boxShadow: '0 20px 80px rgba(0, 0, 0, 0.9)',
-              color: '#ffffff',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif',
-              minWidth: '400px',
-              maxWidth: '500px'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '24px'
-            }}>
-              <h2 style={{
-                margin: 0,
-                color: '#ffffff',
-                fontSize: '20px',
-                fontWeight: 'bold'
-              }}>
-                Daily Activity
-              </h2>
-              <button
-                onClick={closeModal}
-                aria-label="Close"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#888888',
-                  cursor: 'pointer',
-                  fontSize: '24px',
-                  padding: '4px',
-                  borderRadius: '6px',
-                  transition: 'all 0.2s ease'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#444444';
-                  e.currentTarget.style.color = '#ffffff';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'none';
-                  e.currentTarget.style.color = '#888888';
-                }}
-              >
-                ×
-              </button>
-            </div>
+      {/* Read out by screen readers whenever the focused day changes. */}
+      <p className="sr-only" role="status">
+        {focusedDay
+          ? `${formatDay(focusedDay.date)}: ${focusedDay.minutes > 0 ? formatDuration(focusedDay.minutes) : 'no activity'}`
+          : ''}
+      </p>
 
-            {/* Content */}
-            <div style={{ lineHeight: '1.6' }}>
-              <div style={{
-                background: '#1a1a1a',
-                padding: '16px',
-                borderRadius: '8px',
-                marginBottom: '20px',
-                border: '1px solid #333333'
-              }}>
-                <h3 style={{
-                  margin: '0 0 8px 0',
-                  color: '#53ae5e',
-                  fontSize: '16px'
-                }}>
-                  {formatDate(modal.data.date)}
-                </h3>
-                <div style={{
-                  color: '#888888',
-                  fontSize: '14px'
-                }}>
-                  {formatDate(modal.data.date)}
-                </div>
-              </div>
-
-              {modal.data.minutes > 0 ? (
-                <div>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    marginBottom: '12px'
-                  }}>
-                    <span style={{ fontSize: '18px', fontWeight: 'bold', color: '#53ae5e' }}>
-                      {formatTime(modal.data.minutes)}
-                    </span>
-                  </div>
-
-                  <div style={{ marginBottom: '12px' }}>
-                    <strong style={{ color: '#ffffff' }}>Projects:</strong>
-                    <div style={{ marginTop: '8px' }}>
-                      {modal.data.projects && modal.data.projects.length > 0 ? (
-                        modal.data.projects.map((p) => (
-                          <div key={p.project} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                            <span style={{ color: '#ffffff' }}>{p.project}</span>
-                            <span style={{ color: '#888888' }}>{formatTime(p.minutes)}</span>
-                          </div>
-                        ))
-                      ) : (
-                        <div style={{ color: '#888888' }}>No project data</div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Optional: detail of the day's entries */}
-                  {modal.data.entries && modal.data.entries.length > 0 && (
-                    <div style={{ marginTop: '12px' }}>
-                      <strong style={{ color: '#ffffff' }}>Logs</strong>
-                      <div style={{
-                        marginTop: '8px',
-                        maxHeight: '140px',
-                        overflowY: 'auto',
-                        scrollbarWidth: 'none', /* Firefox */
-                        msOverflowStyle: 'none', /* IE/Edge */
-                      }}>
-                        {modal.data.entries.map((e, i) => (
-                          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #2a2a2a' }}>
-                            <div>
-                              <div style={{ color: '#ffffff', fontSize: '13px' }}>{e.task?.name ?? '—'}
-                                <span style={{ marginLeft: '10px', color: '#888888', fontSize: '12px' }}>{new Date(e.date).toLocaleTimeString()}</span>
-                              </div>
-                            </div>
-                            <div style={{ color: '#888888', alignSelf: 'center' }}>{formatTime(e.minutes)}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div style={{ marginTop: '20px' }}>
-                    <strong style={{ color: '#ffffff' }}>Resume</strong>
-                    <div style={{ color: '#888888', marginTop: '6px' }}>
-                      Main project:{' '}
-                      <span style={{ color: '#ffffff' }}>
-                        {modal.data.projects && modal.data.projects.length > 0
-                          ? modal.data.projects.reduce((a, b) => (b.minutes > a.minutes ? b : a)).project
-                          : '—'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ textAlign: 'center', padding: '40px 20px', color: '#888888' }}>
-                  <div style={{ fontSize: '48px', marginBottom: '16px' }}>😴</div>
-                  <div style={{ fontSize: '16px', marginBottom: '8px' }}>No activity recorded</div>
-                  <div style={{ fontSize: '14px', color: '#666666' }}>No productivity data for this day</div>
-                </div>
-              )}
-
-            </div>
-
-            {/* Footer */}
-            <div style={{
-              marginTop: '24px',
-              paddingTop: '16px',
-              borderTop: '1px solid #333333',
-              fontSize: '12px',
-              color: '#666666',
-              textAlign: 'center'
-            }}>
-              Click outside this window to close
-            </div>
-          </div>
-        </div>
-      )}
+      <DayDetails day={selectedDay} onClose={() => setSelectedDate(null)} />
     </>
   );
 };
 
-export default React.memo(HeatMap);
+export default HeatMap;
