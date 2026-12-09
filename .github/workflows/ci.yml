@@ -29,10 +29,14 @@ jobs:
       - run: npm run build
 
   backend:
-    name: Backend (fmt, clippy, test)
-    # The backend uses the `windows` crate unconditionally (sleep prevention,
-    # error dialog), so it only builds on Windows.
-    runs-on: windows-latest
+    name: Backend (${{ matrix.os }})
+    # Windows is the shipped target (sleep prevention and the error box are
+    # real there); Linux checks that the crate stays portable and is faster.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: backend/src-tauri
@@ -49,6 +53,11 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Install the Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
