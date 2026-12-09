@@ -32,16 +32,22 @@
 }
 
 .timerDisplay {
+  display: inline-flex;
+  align-items: center;
   padding: 20px;
   margin-left: 68px;
   margin-right: 20px;
-}
-
-.timerDisplay span {
+  /* The rolling digits are sized in em, so the size is set once, here. */
   font-family: "Montserrat Variable", sans-serif;
   font-size: 120px;
   font-weight: 700;
-  margin-bottom: -1px;
+  line-height: 1;
+}
+
+.colon {
+  display: inline-block;
+  padding: 0 0.04em;
+  line-height: 1;
 }
 
 .timerButtons {
@@ -49,9 +55,12 @@
   flex-direction: column;
 }
 
+/* Every state change of the controls is a CSS transition, so pressing again
+   while one is running retargets it from where it is instead of jumping. */
 .start,
 .stop,
 .reset {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   color: #f9f9f9;
   border: none;
   border-radius: 100px;
@@ -59,7 +68,26 @@
   margin: 5px;
   font-size: 12px;
   cursor: pointer;
-  transition: all 250ms ease-in;
+  transition:
+    transform 320ms var(--spring),
+    background-color 250ms ease,
+    opacity 250ms ease,
+    padding 250ms ease;
+}
+
+.start:hover,
+.stop:hover,
+.reset:hover {
+  transform: scale(1.08);
+}
+
+/* Anticipation: the button squashes under the press, then springs past its
+   size (stretch) when released. */
+.start:active,
+.stop:active,
+.reset:active {
+  transform: scale(1.12, 0.84);
+  transition-duration: 90ms;
 }
 
 .start{
@@ -82,7 +110,11 @@
   color: #f9f9f9;
   background-color: transparent;
   pointer-events: none;
-  transition: all 250ms ease-in;
+  transition:
+    transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 250ms ease,
+    opacity 250ms ease,
+    padding 250ms ease;
 }
 
 .inactiveButton:hover {
@@ -125,4 +157,21 @@
   font-size: 20px;
   bottom: 1.5%;
   right: 0.5%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .start,
+  .stop,
+  .reset,
+  .inactiveButton {
+    transition: background-color 250ms ease;
+  }
+
+  .start:hover,
+  .stop:hover,
+  .reset:hover,
+  .start:active,
+  .stop:active,
+  .reset:active {
+    transform: none;
+  }
 }

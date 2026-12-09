@@ -17,6 +17,7 @@ import ConfirmDialog from '@/shared/ui/ConfirmDialog';
 import { getErrorMessage } from '@/shared/utils/errors';
 import EndSessionPopup, { EndSessionData } from '../EndSessionPopup/EndSessionPopup';
 import SettingsPopup from '../SettingsPopup/SettingsPopup';
+import RollingDigits from '../RollingDigits/RollingDigits';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import { PomodoroRecordGet } from '@/shared/types';
 import { usePomodoros } from "@/shared/context/AppDataContext";
@@ -198,9 +199,9 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           role="timer"
           aria-label={`${minutesLeft} minutes ${secondsLeft} seconds left`}
         >
-          <span aria-hidden="true">{String(minutesLeft).padStart(2, '0')}</span>
-          <span aria-hidden="true">:</span>
-          <span aria-hidden="true">{String(secondsLeft).padStart(2, '0')}</span>
+          <RollingDigits value={minutesLeft} />
+          <span className={styles.colon} aria-hidden="true">:</span>
+          <RollingDigits value={secondsLeft} />
         </div>
 
         <div className={styles.timerButtons}>

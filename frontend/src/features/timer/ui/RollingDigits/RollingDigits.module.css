@@ -1,0 +1,35 @@
+.group {
+  display: inline-flex;
+}
+
+/* One cell is exactly 1em tall; the window shows a single cell. */
+.digit {
+  display: inline-block;
+  height: 1em;
+  line-height: 1;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  /* A spring-like curve that slightly overshoots; a new tick mid-slide just retargets it. */
+  transition: transform 380ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  will-change: transform;
+}
+
+.cell {
+  display: block;
+  height: 1em;
+  line-height: 1;
+  /* The digit font is tabular, so every cell has the same width. */
+  min-width: 0.62em;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip {
+    transition: none;
+  }
+}
