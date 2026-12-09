@@ -5,13 +5,16 @@ React frontend), so the setup is short.
 
 ## Requirements
 
-- **Windows.** The backend uses the Windows API (sleep prevention, error
-  dialogs), so it only builds there. CI builds and tests it on `windows-latest`.
+- **Windows, Linux or macOS.** Windows is the shipped target (sleep prevention
+  and the startup error box use the Windows API); elsewhere those two calls are
+  no-ops, so you can develop and run the tests on any of them. CI runs the
+  backend on Windows and Linux.
 - [Node.js](https://nodejs.org/) 22 (what CI uses) and npm.
-- [Rust](https://rustup.rs/) 1.77.2 or newer, with the MSVC toolchain
-  ("Desktop development with C++" from the Visual Studio Build Tools, which
-  includes the Windows SDK) and the WebView2 runtime. See the
-  [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+- [Rust](https://rustup.rs/) 1.77.2 or newer. See the
+  [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS:
+  on Windows the MSVC toolchain and the WebView2 runtime; on Linux
+  `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`,
+  `librsvg2-dev` and `libsoup-3.0-dev`.
 
 ## Getting started
 
@@ -34,7 +37,7 @@ see the load-error banner.
 
 | Path | What lives there |
 | --- | --- |
-| `frontend/src/features/*` | Screens by feature (timer, history, graphs, sidebar, slider) |
+| `frontend/src/features/*` | Screens by feature (timer, history, graphs, intelligences, sidebar, slider) |
 | `frontend/src/shared/*` | The data provider (`AppDataContext`), types, utilities, shared UI |
 | `backend/src-tauri/src/commands` | Tauri commands: thin, they only lock the DB and call a service |
 | `backend/src-tauri/src/services` | Validation and business rules |
@@ -56,6 +59,9 @@ cargo clippy
 cargo test
 ```
 
+The backend tests need the built frontend once (`npm run build` in `frontend/`),
+because `tauri::generate_context!` embeds it at compile time.
+
 Add or update tests with your change. Backend tests use an in-memory database;
 frontend tests use Vitest and Testing Library.
 
@@ -63,10 +69,15 @@ frontend tests use Vitest and Testing Library.
 
 - **Language:** code, comments, UI text, commit messages and issues are written
   in **English**.
-- **Commits:** `TYPE - Short summary`, where `TYPE` is `FEAT`, `FIX`, `DOCS`,
-  `TEST`, `REFACTOR` or `CHORE` (see `git log`). Explain the *why* in the body.
-  Reference the issue (`Closes #12`).
-- **Branches:** work from `dev`; `main` holds released code.
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/):
+  `<type>(<scope>): <summary>` with `type` one of `feat`, `fix`, `perf`,
+  `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `style`. The **release
+  version is computed from them** (`feat` → minor, `fix`/`perf` → patch,
+  `feat!:` → breaking), and a pull request fails CI if a subject does not
+  parse. Explain the *why* in the body and reference the issue (`Closes #12`).
+- **Branches:** work from `dev` and open pull requests into it; `main` holds
+  released code. Merge `dev` into `main` with a **merge commit** (not a squash)
+  so every commit counts for the version.
 - **Database changes:** never edit a migration that has shipped. Append a new
   `NNN_name.sql` under `backend/src-tauri/src/db/migrations` and register it in
   `db/migrations.rs`. Each runs in a transaction and the app backs up the
@@ -78,9 +89,11 @@ frontend tests use Vitest and Testing Library.
 
 ## Releasing
 
-See the top of [CHANGELOG.md](CHANGELOG.md): the version lives in
-`backend/src-tauri/Cargo.toml` only, and the release workflow refuses a tag
-that does not match it.
+You don't. Merging into `main` runs the release workflow, which picks the
+version from the commits, updates `Cargo.toml`, `Cargo.lock` and the changelog,
+tags it and publishes the installer. Details and recovery steps in
+[docs/RELEASING.md](docs/RELEASING.md); how the code fits together in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Reporting bugs and ideas
 

@@ -1,27 +1,81 @@
 name: Release
 
+# Every push to main is a release candidate. The version comes from the commits
+# since the last tag (Conventional Commits, see .github/scripts/release.py):
+#   feat -> minor, fix/perf -> patch, breaking -> major (minor while 0.x),
+#   anything else (docs, chore, ci, test, refactor...) -> no release.
+# Nothing is edited by hand: this workflow bumps the version, writes the
+# changelog, tags, builds the installer and publishes the GitHub release.
+
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+
+# One release at a time, and never cancel one halfway through.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: windows-latest
+  version:
+    name: Decide the version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      released: ${{ steps.plan.outputs.released }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
-      # The app version lives only in backend/src-tauri/Cargo.toml (tauri.conf.json
-      # falls back to it). To release: bump it, commit, then tag v<that version>.
-      - name: Check the tag matches the app version
-        shell: bash
+        with:
+          fetch-depth: 0 # the history and the tags are the input
+
+      - name: Test the release script
+        run: python3 -m unittest discover -s .github/scripts -q
+
+      - name: Plan the release
+        id: plan
+        run: python3 .github/scripts/release.py --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      - name: Commit the version and tag it
+        id: commit
+        if: steps.plan.outputs.released == 'true'
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' backend/src-tauri/Cargo.toml | head -1)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match the Cargo.toml version v$version"
-            exit 1
-          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/src-tauri/Cargo.toml backend/src-tauri/Cargo.lock CHANGELOG.md
+          git commit -m "chore(release): ${{ steps.plan.outputs.tag }} [skip ci]"
+          git tag -a "${{ steps.plan.outputs.tag }}" -m "Growth Timer ${{ steps.plan.outputs.tag }}"
+          git push --atomic origin HEAD:main "${{ steps.plan.outputs.tag }}"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.released == 'true'
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+
+  build:
+    name: Build and publish (Windows)
+    needs: version
+    if: needs.version.outputs.released == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      # The commit that carries the new version, not the one that was pushed.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -42,8 +96,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: backend
-          tagName: ${{ github.ref_name }}
-          releaseName: Growth Timer ${{ github.ref_name }}
-          releaseDraft: true
+          tagName: ${{ needs.version.outputs.tag }}
+          releaseName: Growth Timer ${{ needs.version.outputs.tag }}
+          releaseDraft: false
           # Version-less asset names, so download links don't change per release.
           assetNamePattern: GrowthTimer_[platform]_[arch][setup][ext]
+      - name: Write the release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "${{ needs.version.outputs.tag }}" --notes-file "$RUNNER_TEMP/release-notes.md"

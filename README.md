@@ -13,7 +13,7 @@
 
 GrowthTimer helps you structure your focus time, set measurable goals, and visualize progress — perfect for developers, students, and professionals working toward certifications or skill mastery.
 
-It is a Windows desktop app. Everything stays on your computer: there is no account and no network access is needed.
+The installer is for Windows; the code also builds and tests on Linux and macOS (see [CONTRIBUTING.md](CONTRIBUTING.md)). Everything stays on your computer: there is no account and no network access is needed.
 
 ---
 
@@ -22,7 +22,9 @@ It is a Windows desktop app. Everything stays on your computer: there is no acco
 * **Pomodoro Timer** – Customizable work/break lengths, which are remembered between launches. Start/pause with `Space`, reset with `R`.
 * **Custom Goals** – Define optional targets (e.g., *"1000 hours of Java practice"*) and attach a session to one when you finish it.
 * **Projects and categories** – Organize sessions by project, each with a category and a color.
-* **Visual Progress** – Charts by project, category and task, plus a yearly activity heatmap.
+* **Dashboard** – KPIs, time per day/week/month and by project, charts by category and task, and a yearly activity heatmap, in light or dark theme (follows your system, or pick one).
+* **Period filter and comparison** – Look at all time, this year, this quarter, this month or any past quarter, and compare it with the previous period.
+* **Intelligences radar** – Each project splits its time over up to three of Gardner's multiple intelligences; the radar draws every project inside the total. It is a way to see *how you split your time*, not a measure of ability.
 * **Detailed Tracking** – Every finished session is recorded with its project, task and goal.
 * **Export and backup** – Export your sessions to CSV/JSON, back up the database and restore it.
 * **Doesn't lose work** – Closing the window with an unsaved session asks first, and if the app ever dies unexpectedly it offers to save those minutes on the next launch.
@@ -105,7 +107,7 @@ new location automatically the first time a newer version runs.
 ### **Frontend**
 
 * React 19 + TypeScript, built with Vite
-* Tailwind CSS 4 and Headless UI
+* CSS Modules with design tokens (light/dark), Tailwind CSS 4 utilities and Headless UI
 * Chart.js (charts) and react-select (selectors)
 * FontAwesome (icons), React Toastify (notifications)
 
@@ -117,14 +119,16 @@ new location automatically the first time a newer version runs.
 ### **Quality**
 
 * Vitest + Testing Library (frontend), Rust unit tests on an in-memory database
-* ESLint, `cargo fmt` and `clippy`; GitHub Actions runs them on every push
+* ESLint, `cargo fmt` and `clippy`; GitHub Actions runs them on every push, on Linux and Windows
+* Releases are automatic: merging into `main` picks the version from the commits, updates the changelog and publishes the installer ([docs/RELEASING.md](docs/RELEASING.md))
 
 ---
 
 ## **Contributing**
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the setup,
-conventions and checks, and see [CHANGELOG.md](CHANGELOG.md) for what changed.
+conventions and checks, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the
+code is organised, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ---
 

@@ -3,10 +3,10 @@
 All notable changes to Growth Timer. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-The app version lives in `backend/src-tauri/Cargo.toml` only (`tauri.conf.json`
-falls back to it). To release: bump it, move the **Unreleased** notes under the
-new version here, commit, then push the tag `v<version>`; the release workflow
-refuses a tag that does not match.
+Releases are automatic: every push to `main` is versioned from its
+Conventional Commits, and this file is updated by the release workflow. Notes
+written by hand under **Unreleased** are used as the release notes; with none,
+they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
@@ -33,6 +33,8 @@ refuses a tag that does not match.
   fixed number of queries.
 
 ### Changed
+- The backend builds and tests on Linux and macOS too; sleep prevention and the
+  native error box are Windows-only and degrade to no-ops elsewhere.
 - A session's goal must belong to the session's project (checked when creating
   and when editing a session).
 - Backend commands return typed errors and validate their input.
@@ -43,6 +45,14 @@ refuses a tag that does not match.
 - Removed unused dependencies and dead code.
 
 ### Added
+- A dashboard on the summary page: KPIs, an intelligences radar (Gardner) that
+  draws each project inside the total, daily/weekly/monthly time, and time by
+  project, in the app's new light and dark themes (system or manual).
+- Each project splits its time over up to three of Gardner's intelligences
+  (weights add up to 100, with defaults per category); changing the weights
+  recalculates the whole history.
+- A period filter (all time, this year, this quarter, this month, or a picked
+  quarter) that can compare every metric with the previous period.
 - Fix mistakes from the app: edit a project (name, category, colour) or a goal
   (title, target), archive a project to hide it without losing its history, and
   edit or delete a single session from the heatmap's day details. Deleting a
