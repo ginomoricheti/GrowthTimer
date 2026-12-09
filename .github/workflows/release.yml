@@ -32,7 +32,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       sha: ${{ steps.commit.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the history and the tags are the input
 
@@ -84,7 +84,7 @@ jobs:
       contents: write
     steps:
       # The commit that carries the new version, not the one that was pushed.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.version.outputs.sha }}
           persist-credentials: false
