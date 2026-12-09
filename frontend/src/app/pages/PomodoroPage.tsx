@@ -15,11 +15,13 @@ import ProjectDetail from "@/features/slider/ui/ProjectDetail/ProjectDetail";
 import LoadStatus from "@/shared/ui/LoadStatus";
 import { staggerStyle } from "@/shared/ui/stagger";
 import { withViewTransition } from "@/shared/utils/viewTransition";
+import useFlingScroll from "@/shared/hooks/useFlingScroll";
 
 import { useProjects, usePomodoros, useReports } from "@/shared/context/AppDataContext";
 
 const PomodoroPage = () => {
   const [showSecondPage, setShowSecondPage] = useState(false);
+  const flingRef = useFlingScroll();
 
   const { activeProjects: projects, projects: allProjects } = useProjects();
 
@@ -81,7 +83,7 @@ const PomodoroPage = () => {
               ))}
             </SkeletonGroup>
           ) : (
-          <div className={styles.projectsSection} key={summaryVisits}>
+          <div className={styles.projectsSection} key={summaryVisits} ref={flingRef}>
             {projects.map((el, index) => (
               <div className={`${styles.item} stagger-item`} style={staggerStyle(index)} key={el.id}>
                 <Card

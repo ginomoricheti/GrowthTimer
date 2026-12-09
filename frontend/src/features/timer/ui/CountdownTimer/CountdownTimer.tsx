@@ -201,11 +201,11 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     <>
       <div className={styles.timerBox}>
         <h3 className={styles.dateTitle}>
-          {`${day} ${dayOfMonth} of ${nameMont}`} | {ctime}
+          {`${day} ${dayOfMonth} of ${nameMont}`} | <span key={ctime} className={styles.fadeIn}>{ctime}</span>
         </h3>
 
         <p className={styles.phaseLabel} role="status">
-          {phaseLabel}
+          <span key={phaseLabel} className={styles.fadeIn}>{phaseLabel}</span>
         </p>
 
         <div
@@ -318,7 +318,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           // Until the saved sessions arrive the total would read a wrong "0h 0m".
           <Skeleton width={48} height={14} className={styles.skeletonInline} />
         ) : (
-          <span>{formattedWorkedTime}</span>
+          <span key={formattedWorkedTime} className={styles.fadeIn}>{formattedWorkedTime}</span>
         )}
       </h4>
 

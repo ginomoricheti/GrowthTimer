@@ -61,18 +61,33 @@
 .stop,
 .reset {
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+  /* Fitts's law: the primary controls are big targets (48px at least). */
+  min-width: 48px;
+  min-height: 48px;
   color: #f9f9f9;
   border: none;
   border-radius: 100px;
-  padding: 10px 10px;
+  padding: 12px;
   margin: 5px;
-  font-size: 12px;
+  font-size: 16px;
   cursor: pointer;
   transition:
     transform 320ms var(--spring),
     background-color 250ms ease,
     opacity 250ms ease,
     padding 250ms ease;
+}
+
+/* The clickable area reaches past the visible button, so near misses still hit. */
+.start::after,
+.stop::after,
+.reset::after,
+.offButton::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
 }
 
 .start:hover,
@@ -103,10 +118,13 @@
 }
 
 .inactiveButton {
+  /* Same size as the live buttons, so swapping start and pause moves nothing. */
+  min-width: 48px;
+  min-height: 48px;
   border-radius: 100px;
-  padding: 10px 20px;
+  padding: 12px;
   margin: 5px;
-  font-size: 12px;
+  font-size: 16px;
   color: #f9f9f9;
   background-color: transparent;
   pointer-events: none;
@@ -124,9 +142,10 @@
 
 .offButton {
   position: absolute;
-  bottom: -10px;
-  padding: 10px 20px;
-  font-size: 12px;
+  bottom: -18px;
+  min-height: 48px;
+  padding: 14px 32px;
+  font-size: 13px;
   font-weight: 600;
   color: #242424;
   background: #f9f9f9;
@@ -152,11 +171,16 @@
 }
 
 .settingsButton {
+  /* A corner of the window: the pointer can't overshoot it, so it is as easy as a target gets. */
   position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border-radius: 0;
   background: none;
-  font-size: 20px;
-  bottom: 1.5%;
-  right: 0.5%;
+  font-size: 22px;
 }
 @media (prefers-reduced-motion: reduce) {
   .start,
@@ -222,4 +246,25 @@
 .skeletonInline {
   display: inline-block;
   vertical-align: middle;
+}
+
+/* Change blindness: what changes outside the timer (clock, day total, phase)
+   fades in gently instead of snapping, so it never pulls the eye off the work. */
+.fadeIn {
+  animation: gentle-fade 900ms ease-out;
+}
+
+@keyframes gentle-fade {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fadeIn {
+    animation: none;
+  }
 }

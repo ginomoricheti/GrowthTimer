@@ -27,10 +27,15 @@
 }
 
 .navButton {
+  /* Fitts's law: a tall strip on the very edge of the window. The pointer can't
+     overshoot an edge, so it is easy to reach however fast it moves. */
   position: absolute;
+  top: 30%;
+  display: flex;
   justify-content: center;
   align-items: center;
-  height: 10vh;
+  width: 64px;
+  height: 40%;
   font-size: 1rem;
   background: none;
   color: #f9f9f9;
@@ -61,6 +66,12 @@
   padding:40px 0;
   overflow-x: auto;
   overflow-y: hidden;
+  /* Cards settle on a card boundary, smoothly, and the list does not drag the page along at its ends. */
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 20px;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+  cursor: grab;
   /* scrollbar-gutter: stable both-edges; */
 }
 
@@ -73,10 +84,36 @@
   padding: 0 15px;
 }
 
+.projectsSection[data-dragging='true'] {
+  /* While dragging by hand the list follows the pointer exactly; snapping resumes when it is let go. */
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  cursor: grabbing;
+  user-select: none;
+}
+
 .item {
+  scroll-snap-align: start;
+  /* --pull is the elastic stretch at the ends of the list (see useFlingScroll). */
+  translate: var(--pull, 0px) 0;
+  transition: translate 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 10px;
   border-radius: 16px;
+}
+
+.projectsSection[data-dragging='true'] .item {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .projectsSection {
+    scroll-behavior: auto;
+  }
+
+  .item {
+    transition: none;
+  }
 }

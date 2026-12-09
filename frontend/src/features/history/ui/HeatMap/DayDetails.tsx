@@ -15,7 +15,7 @@ const DayDetails = ({ day, onClose }: DayDetailsProps) => (
   <Dialog open={day !== null} onClose={onClose} className="relative z-[10000]">
     <div className="fixed inset-0 bg-black/70" aria-hidden="true" />
     <div className="fixed inset-0 flex items-center justify-center p-4">
-      <AnchoredPanel className="max-h-[90vh] w-full min-w-[320px] max-w-lg overflow-y-auto rounded-2xl border border-[#444] bg-[#2a2a2a] p-8 text-white shadow-2xl">
+      <AnchoredPanel className="max-h-[90vh] w-full min-w-[320px] max-w-lg snap-y snap-proximity overflow-y-auto overscroll-contain scroll-smooth rounded-2xl border border-[#444] bg-[#2a2a2a] p-8 text-white shadow-2xl">
         <div className="mb-6 flex items-center justify-between">
           <Dialog.Title className="text-xl font-bold">Daily activity</Dialog.Title>
           <button

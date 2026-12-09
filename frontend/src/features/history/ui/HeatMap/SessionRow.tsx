@@ -37,7 +37,7 @@ const SessionRow = ({ entry, index = 0 }: { entry: DayEntry; index?: number }) =
 
   return (
     <li
-      className="stagger-item flex items-center justify-between gap-2 border-b border-[#333] py-1.5 text-sm"
+      className="stagger-item snap-start scroll-mt-16 flex items-center justify-between gap-2 border-b border-[#333] py-1.5 text-sm"
       style={staggerStyle(index)}
     >
       <span>
