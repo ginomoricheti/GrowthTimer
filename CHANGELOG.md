@@ -10,6 +10,8 @@ they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
 ### Fixed
 - The database now lives in the OS app-data folder (not next to the `.exe`),
   and the app no longer silently falls back to an in-memory database.
