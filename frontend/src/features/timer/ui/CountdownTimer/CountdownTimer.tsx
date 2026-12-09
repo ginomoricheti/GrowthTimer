@@ -1,10 +1,20 @@
 import styles from './CountdownTimer.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import useTimerShortcuts from '../../hooks/useTimerShortcuts';
+import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
+import {
+  clearPendingSession,
+  loadPendingSession,
+  loadSettings,
+  savePendingSession,
+  saveSettings,
+} from '../../storage';
+import ConfirmDialog from '@/shared/ui/ConfirmDialog';
+import { getErrorMessage } from '@/shared/utils/errors';
 import EndSessionPopup, { EndSessionData } from '../EndSessionPopup/EndSessionPopup';
 import SettingsPopup from '../SettingsPopup/SettingsPopup';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
@@ -24,8 +34,15 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState(false);
 
-  const [workTime, setWorkTime] = useState(50);
-  const [breakTime, setBreakTime] = useState(10);
+  const [{ workTime, breakTime }, setSettings] = useState(loadSettings);
+
+  // Work that a previous run left unsaved (crash, killed process): offered again
+  // before anything else, since the new timer starts from zero.
+  const [recovered, setRecovered] = useState(() => {
+    const pending = loadPendingSession();
+    return pending && pending.workedSeconds >= MIN_SESSION_SECONDS ? pending : null;
+  });
+  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
 
   const { addPomodoro } = usePomodoros();
 
@@ -58,6 +75,22 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   } = usePomodoroTimer({ workTime, breakTime });
 
   useTimerShortcuts({ isActive, start, stop, reset: resetTimer });
+
+  // Keep the session in progress on disk, so a crash does not lose it.
+  const hadWork = useRef(false);
+  useEffect(() => {
+    if (sessionWorkedSeconds > 0) {
+      savePendingSession(sessionWorkedSeconds);
+      hadWork.current = true;
+    } else if (hadWork.current) {
+      clearPendingSession();
+      hadWork.current = false;
+    }
+  }, [sessionWorkedSeconds]);
+
+  // Closing the window must not silently throw away a session that can be saved.
+  const hasUnsavedWork = sessionWorkedSeconds >= MIN_SESSION_SECONDS;
+  useCloseGuard(hasUnsavedWork, () => setIsCloseConfirmOpen(true));
 
   // Colour is not the only signal of the phase: it is also written out (and
   // announced to screen readers when it changes).
@@ -92,8 +125,9 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const formattedWorkedTime = `${hours}h ${minutes}m`;
 
   const handleSettingsSave = (newWorkTime: number, newBreakTime: number) => {
-    setWorkTime(newWorkTime);
-    setBreakTime(newBreakTime);
+    const settings = { workTime: newWorkTime, breakTime: newBreakTime };
+    setSettings(settings);
+    saveSettings(settings);
 
     if (isActive) {
       stop();
@@ -115,7 +149,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   };
 
   const handleEndSession = async ({ project, goal, task }: EndSessionData) => {
-    const workedMinutes = Math.floor(sessionWorkedSeconds / 60);
+    const workedMinutes = Math.floor((recovered?.workedSeconds ?? sessionWorkedSeconds) / 60);
 
     // A failure propagates to the popup, which shows it and stays open; the
     // session is only reset once it has really been saved.
@@ -127,8 +161,26 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     });
     toast.success('Pomodoro saved correctly.');
 
+    if (recovered) {
+      clearPendingSession();
+      setRecovered(null);
+    }
     resetTimer();
   };
+
+  const handleCloseWithoutSaving = async () => {
+    clearPendingSession();
+    try {
+      await closeWindow();
+    } catch (error) {
+      // Still here: the session goes on, so keep protecting it.
+      savePendingSession(sessionWorkedSeconds);
+      setIsCloseConfirmOpen(false);
+      toast.error(`Could not close the window: ${getErrorMessage(error)}`);
+    }
+  };
+
+  const unsavedMinutes = Math.floor((recovered?.workedSeconds ?? sessionWorkedSeconds) / 60);
 
   return (
     <>
@@ -188,6 +240,42 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           isOpen={isPopupOpen}
           onClose={() => setIsPopupOpen(false)}
           onConfirm={handleEndSession}
+        />
+
+        <ConfirmDialog
+          isOpen={isCloseConfirmOpen}
+          title="Close Growth Timer?"
+          message={`You have ${unsavedMinutes} minutes of work that has not been saved.`}
+          onDismiss={() => setIsCloseConfirmOpen(false)}
+          actions={[
+            {
+              label: 'Save session',
+              tone: 'primary',
+              onClick: () => {
+                setIsCloseConfirmOpen(false);
+                handleOpenEndSession();
+              },
+            },
+            { label: 'Keep working', onClick: () => setIsCloseConfirmOpen(false) },
+            { label: 'Close without saving', tone: 'danger', onClick: () => void handleCloseWithoutSaving() },
+          ]}
+        />
+
+        <ConfirmDialog
+          isOpen={recovered !== null && !isPopupOpen}
+          title="Unsaved session found"
+          message={`Growth Timer closed unexpectedly with ${unsavedMinutes} minutes of work that was never saved. Do you want to save it now?`}
+          actions={[
+            { label: 'Save it', tone: 'primary', onClick: () => setIsPopupOpen(true) },
+            {
+              label: 'Discard',
+              tone: 'danger',
+              onClick: () => {
+                clearPendingSession();
+                setRecovered(null);
+              },
+            },
+          ]}
         />
 
         <SettingsPopup

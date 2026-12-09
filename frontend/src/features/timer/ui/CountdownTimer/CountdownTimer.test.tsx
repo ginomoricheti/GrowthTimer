@@ -1,0 +1,175 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import CountdownTimer from './CountdownTimer';
+import usePomodoroTimer from '../../hooks/usePomodoroTimer';
+import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
+
+const timer = vi.hoisted(() => ({ workedSeconds: 0 }));
+const addPomodoro = vi.hoisted(() => vi.fn());
+
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() } }));
+vi.mock('@/shared/context/AppDataContext', () => ({ usePomodoros: () => ({ addPomodoro }) }));
+vi.mock('../../../history/ui/HeatMap/HeatMap', () => ({ default: () => null }));
+vi.mock('../../hooks/useCloseGuard', () => ({ default: vi.fn(), closeWindow: vi.fn() }));
+vi.mock('../../hooks/usePomodoroTimer', () => ({
+  default: vi.fn(() => ({
+    timeLeft: 3000,
+    isBreak: false,
+    isActive: false,
+    status: 'idle',
+    start: vi.fn(),
+    stop: vi.fn(),
+    reset: vi.fn(),
+    workedSeconds: timer.workedSeconds,
+  })),
+}));
+
+// The real popups are covered by their own tests; here only how the timer drives them.
+type PopupProps = { isOpen: boolean; onConfirm: (data: unknown) => Promise<void> };
+vi.mock('../EndSessionPopup/EndSessionPopup', () => ({
+  default: ({ isOpen, onConfirm }: PopupProps) =>
+    isOpen ? (
+      <button onClick={() => void onConfirm({ project: { id: 1 }, goal: null, task: 2 })}>confirm end session</button>
+    ) : null,
+}));
+vi.mock('../SettingsPopup/SettingsPopup', () => ({
+  default: ({ onSave }: { onSave: (work: number, rest: number) => void }) => (
+    <button onClick={() => onSave(30, 7)}>save settings</button>
+  ),
+}));
+
+const pending = (workedSeconds: number) =>
+  localStorage.setItem('growthtimer.pendingSession', JSON.stringify({ workedSeconds, savedAt: 1 }));
+const lastGuard = () => vi.mocked(useCloseGuard).mock.calls.at(-1)!;
+
+describe('CountdownTimer persistence', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    timer.workedSeconds = 0;
+    addPomodoro.mockReset().mockResolvedValue(undefined);
+    vi.mocked(usePomodoroTimer).mockClear();
+    vi.mocked(useCloseGuard).mockClear();
+    vi.mocked(closeWindow).mockReset().mockResolvedValue(undefined);
+  });
+
+  describe('settings', () => {
+    it('starts from the saved settings', () => {
+      localStorage.setItem('growthtimer.settings', JSON.stringify({ workTime: 25, breakTime: 5 }));
+
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(usePomodoroTimer).toHaveBeenCalledWith({ workTime: 25, breakTime: 5 });
+    });
+
+    it('remembers new settings for the next launch', async () => {
+      render(<CountdownTimer pomodoros={[]} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'save settings' }));
+
+      expect(JSON.parse(localStorage.getItem('growthtimer.settings')!)).toEqual({ workTime: 30, breakTime: 7 });
+    });
+  });
+
+  describe('session in progress', () => {
+    it('is kept on disk while there is work, and removed once the timer is reset', () => {
+      timer.workedSeconds = 90;
+      const { rerender } = render(<CountdownTimer pomodoros={[]} />);
+      expect(JSON.parse(localStorage.getItem('growthtimer.pendingSession')!)).toMatchObject({ workedSeconds: 90 });
+
+      timer.workedSeconds = 0;
+      rerender(<CountdownTimer pomodoros={[]} />);
+
+      expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull();
+    });
+
+    it('guards the window close only when a saveable session exists', () => {
+      timer.workedSeconds = 59;
+      const { rerender } = render(<CountdownTimer pomodoros={[]} />);
+      expect(lastGuard()[0]).toBe(false);
+
+      timer.workedSeconds = 60;
+      rerender(<CountdownTimer pomodoros={[]} />);
+      expect(lastGuard()[0]).toBe(true);
+    });
+
+    it('asks before closing, and keeps working if told so', async () => {
+      timer.workedSeconds = 600;
+      render(<CountdownTimer pomodoros={[]} />);
+
+      lastGuard()[1]();
+      expect(await screen.findByRole('dialog', { name: 'Close Growth Timer?' })).toHaveTextContent('10 minutes');
+      await userEvent.click(screen.getByRole('button', { name: 'Keep working' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(closeWindow).not.toHaveBeenCalled();
+    });
+
+    it('closes for real, forgetting the session, when told to close without saving', async () => {
+      timer.workedSeconds = 600;
+      render(<CountdownTimer pomodoros={[]} />);
+      lastGuard()[1]();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Close without saving' }));
+
+      await waitFor(() => expect(closeWindow).toHaveBeenCalledTimes(1));
+      expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull();
+    });
+
+    it('keeps protecting the session if the window could not be closed', async () => {
+      timer.workedSeconds = 600;
+      vi.mocked(closeWindow).mockRejectedValueOnce(new Error('denied'));
+      render(<CountdownTimer pomodoros={[]} />);
+      lastGuard()[1]();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Close without saving' }));
+
+      await waitFor(() =>
+        expect(JSON.parse(localStorage.getItem('growthtimer.pendingSession')!)).toMatchObject({ workedSeconds: 600 })
+      );
+    });
+  });
+
+  describe('unsaved session from a previous run', () => {
+    it('is offered before anything else', async () => {
+      pending(1800);
+
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(await screen.findByRole('dialog', { name: 'Unsaved session found' })).toHaveTextContent('30 minutes');
+    });
+
+    it('is ignored when it is too short to be saved', () => {
+      pending(30);
+
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('can be discarded', async () => {
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull();
+      expect(addPomodoro).not.toHaveBeenCalled();
+    });
+
+    it('is saved with its own minutes, not with the new empty timer', async () => {
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Save it' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+
+      await waitFor(() =>
+        expect(addPomodoro).toHaveBeenCalledWith({ minutes: 30, idProject: 1, idTask: 2, idGoal: undefined })
+      );
+      await waitFor(() => expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+});
