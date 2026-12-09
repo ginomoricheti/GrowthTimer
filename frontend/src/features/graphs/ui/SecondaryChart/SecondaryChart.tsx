@@ -2,7 +2,7 @@ import { CategorySummaryItemGet, TaskSummaryItemGet } from "@/shared/types";
 import { Doughnut } from "react-chartjs-2";
 import styles from "./SecondaryChart.module.css";
 import { chartPalette, useResolvedTheme } from "@/shared/theme/theme";
-import { percentOf } from "../../stats";
+import { percentOf } from "../../activity";
 
 import {
   Chart as ChartJS,

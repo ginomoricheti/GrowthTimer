@@ -50,4 +50,15 @@ describe('SkillRadar', () => {
     render(<SkillRadar total={[item(1, 'Linguistic', 0)]} projects={[]} />);
     expect(screen.getByText(/Log a session/)).toBeInTheDocument();
   });
+
+  it('adds the previous period as a muted polygon, aligned by intelligence, when comparing', () => {
+    const total = [item(1, 'Linguistic', 120), item(2, 'Spatial', 60)];
+    const before = [item(2, 'Spatial', 30), item(1, 'Linguistic', 90)];
+
+    render(<SkillRadar total={total} projects={[]} previous={before} previousLabel="November 2026" />);
+
+    const { datasets } = radar.props!.data;
+    expect(datasets.map((d) => d.label)).toEqual(['All projects', 'November 2026']);
+    expect(datasets[1].data).toEqual([90, 30]);
+  });
 });

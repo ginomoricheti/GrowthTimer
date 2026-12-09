@@ -27,3 +27,26 @@
   font-size: 0.75rem;
   color: var(--text-muted);
 }
+
+.change {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.versus {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.up {
+  color: var(--positive);
+}
+
+.down {
+  color: var(--danger);
+}
+
+.flat {
+  color: var(--text-muted);
+}

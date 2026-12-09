@@ -2,30 +2,32 @@ import { Bar } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip, Legend } from 'chart.js';
 import { chartPalette, useResolvedTheme } from '@/shared/theme/theme';
 import { formatDuration } from '@/shared/utils/duration';
-import type { WeeklySeries } from '../../stats';
-import styles from './WeeklyChart.module.css';
+import styles from './ProjectTimeChart.module.css';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
-type WeeklyChartProps = {
-  data: WeeklySeries;
+type ProjectTimeChartProps = {
+  /** One label per bucket (day, week or month). */
+  labels: string[];
+  /** Minutes per bucket for each project that had work in the period, biggest first. */
+  projects: { id: number; name: string; minutes: number[] }[];
   /** Colour of each project by id; the ones without one take a neutral grey. */
   colors: Map<number, string | null | undefined>;
 };
 
 const FALLBACK_COLOR = '#9CA3AF';
 
-/** Time per week, stacked by project. */
-const WeeklyChart = ({ data, colors }: WeeklyChartProps) => {
+/** Time per bucket, stacked by project. */
+const ProjectTimeChart = ({ labels, projects, colors }: ProjectTimeChartProps) => {
   const palette = chartPalette(useResolvedTheme());
 
-  if (data.projects.length === 0) {
-    return <p className={styles.empty}>No sessions in these weeks yet.</p>;
+  if (projects.length === 0) {
+    return <p className={styles.empty}>No sessions in this period yet.</p>;
   }
 
   const chartData = {
-    labels: data.labels,
-    datasets: data.projects.map((project) => ({
+    labels,
+    datasets: projects.map((project) => ({
       label: project.name,
       data: project.minutes,
       backgroundColor: colors.get(project.id) ?? FALLBACK_COLOR,
@@ -69,4 +71,4 @@ const WeeklyChart = ({ data, colors }: WeeklyChartProps) => {
   );
 };
 
-export default WeeklyChart;
+export default ProjectTimeChart;

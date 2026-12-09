@@ -13,6 +13,9 @@ type SkillRadarProps = {
   total: IntelligenceSummaryItem[];
   /** One polygon per project, in the colour it was created with. */
   projects: RadarProject[];
+  /** The previous period's total, drawn as a muted dashed polygon to compare with; omit when not comparing. */
+  previous?: IntelligenceSummaryItem[];
+  previousLabel?: string;
 };
 
 /**
@@ -20,7 +23,7 @@ type SkillRadarProps = {
  * each project is drawn inside it in its own colour, so you can see which
  * project feeds which intelligence. Everything shares one scale.
  */
-const SkillRadar = ({ total, projects }: SkillRadarProps) => {
+const SkillRadar = ({ total, projects, previous, previousLabel = 'Previous period' }: SkillRadarProps) => {
   const palette = chartPalette(useResolvedTheme());
 
   if (total.every((item) => item.minutes === 0)) {
@@ -40,6 +43,20 @@ const SkillRadar = ({ total, projects }: SkillRadarProps) => {
         pointRadius: 2,
         pointBackgroundColor: palette.text,
       },
+      ...(previous
+        ? [
+            {
+              label: previousLabel,
+              // Aligned by intelligence id, in case the order ever differs.
+              data: total.map((item) => previous.find((other) => other.id === item.id)?.minutes ?? 0),
+              borderColor: palette.muted,
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              borderDash: [2, 3],
+              pointRadius: 0,
+            },
+          ]
+        : []),
       ...projects.map((project) => ({
         label: project.name,
         data: project.minutes,
