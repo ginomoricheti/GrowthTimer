@@ -7,9 +7,12 @@ import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
 
 const timer = vi.hoisted(() => ({ workedSeconds: 0 }));
 const addPomodoro = vi.hoisted(() => vi.fn());
+const data = vi.hoisted(() => ({ loading: false }));
 
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() } }));
-vi.mock('@/shared/context/AppDataContext', () => ({ usePomodoros: () => ({ addPomodoro }) }));
+vi.mock('@/shared/context/AppDataContext', () => ({
+  usePomodoros: () => ({ addPomodoro, loading: data.loading }),
+}));
 vi.mock('../../../history/ui/HeatMap/HeatMap', () => ({ default: () => null }));
 vi.mock('../../hooks/useCloseGuard', () => ({ default: vi.fn(), closeWindow: vi.fn() }));
 vi.mock('../../hooks/usePomodoroTimer', () => ({
@@ -63,6 +66,7 @@ describe('CountdownTimer persistence', () => {
   beforeEach(() => {
     localStorage.clear();
     timer.workedSeconds = 0;
+    data.loading = false;
     addPomodoro.mockReset().mockResolvedValue(undefined);
     vi.mocked(usePomodoroTimer).mockClear();
     vi.mocked(useCloseGuard).mockClear();
@@ -221,6 +225,21 @@ describe('CountdownTimer persistence', () => {
 
       await waitFor(() => expect(addPomodoro).toHaveBeenCalled());
       expect(screen.queryByText('Session saved')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('while the saved sessions load', () => {
+    it('does not show a wrong "0h 0m" for the day', () => {
+      data.loading = true;
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(screen.queryByText('0h 0m')).not.toBeInTheDocument();
+    });
+
+    it('shows the day total once they have loaded', () => {
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(screen.getByText('0h 0m')).toBeInTheDocument();
     });
   });
 });

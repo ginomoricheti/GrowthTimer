@@ -1,16 +1,8 @@
 import { useAppData } from '@/shared/context/AppDataContext';
 
-/** Tells the user while the data loads and when loading it failed. */
+/** Tells the user when loading the data failed. (While it loads, skeletons stand in for the content.) */
 const LoadStatus = () => {
-  const { loading, error, refresh } = useAppData();
-
-  if (loading) {
-    return (
-      <div role="status" className="fixed inset-x-0 top-0 z-50 bg-gray-700 px-4 py-2 text-center text-sm text-white">
-        Loading your data…
-      </div>
-    );
-  }
+  const { error, refresh } = useAppData();
 
   if (error === null) return null;
 

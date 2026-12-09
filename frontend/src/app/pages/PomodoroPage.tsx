@@ -5,6 +5,10 @@ import styles from "./PomodoroPage.module.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faAnglesLeft, faAnglesRight } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/features/slider/ui/Card/Card";
+import CardSkeleton from "@/features/slider/ui/Card/CardSkeleton";
+import GraphsSkeleton from "@/features/graphs/GraphsSkeleton";
+import BusyBar from "@/shared/ui/BusyBar";
+import { SkeletonGroup } from "@/shared/ui/Skeleton";
 import { Graphs } from "@/features/graphs/Graphs";
 import CustomSidebar from "@/features/sidebar/ui/CustomSidebar/CustomSidebar";
 import ProjectDetail from "@/features/slider/ui/ProjectDetail/ProjectDetail";
@@ -42,11 +46,13 @@ const PomodoroPage = () => {
     void withViewTransition(() => setExpandedId(null)).then(() => setOriginId(null));
   };
   const { pomodoros } = usePomodoros();
-  const { summary } = useReports();
+  const { summary, loading, refreshing } = useReports();
 
   return (
     <div className={styles.viewport}>
       <LoadStatus />
+      {/* Reloading after the first load shows a subtle bar, and only when it takes a while. */}
+      <BusyBar label={refreshing && !loading ? "Updating your summary…" : null} />
       <div
         className={styles.slider}
         style={{
@@ -68,6 +74,13 @@ const PomodoroPage = () => {
 
         {/* Second view (Resume) */}
         <div className={styles.page}>
+          {loading ? (
+            <SkeletonGroup label="Loading your projects" className={styles.projectsSection}>
+              {[0, 1, 2].map((slot) => (
+                <div className={styles.item} key={slot}><CardSkeleton /></div>
+              ))}
+            </SkeletonGroup>
+          ) : (
           <div className={styles.projectsSection} key={summaryVisits}>
             {projects.map((el, index) => (
               <div className={`${styles.item} stagger-item`} style={staggerStyle(index)} key={el.id}>
@@ -79,8 +92,15 @@ const PomodoroPage = () => {
               </div>
             ))}
           </div>
-          <div className={styles.chartsSection}> 
-            <Graphs data={summary}/>
+          )}
+          <div className={styles.chartsSection}>
+            {loading ? (
+              <SkeletonGroup label="Loading your charts">
+                <GraphsSkeleton />
+              </SkeletonGroup>
+            ) : (
+              <Graphs data={summary} />
+            )}
           </div>
           {expandedProject && (
             <ProjectDetail project={expandedProject} onClose={closeProject} viewTransitionName="project-card" />

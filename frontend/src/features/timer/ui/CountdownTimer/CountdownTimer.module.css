@@ -218,3 +218,8 @@
 :global(:root[data-timer='break']) .settingsButton:focus-visible {
   opacity: 1;
 }
+
+.skeletonInline {
+  display: inline-block;
+  vertical-align: middle;
+}

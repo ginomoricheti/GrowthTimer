@@ -9,11 +9,11 @@ vi.mock('@/shared/context/AppDataContext', () => ({ useAppData: () => appData })
 describe('LoadStatus', () => {
   beforeEach(() => Object.assign(appData, { loading: false, error: null, refresh: vi.fn() }));
 
-  it('says so while the data is loading', () => {
+  it('stays out of the way while the data loads (the skeletons show the wait)', () => {
     appData.loading = true;
-    render(<LoadStatus />);
+    const { container } = render(<LoadStatus />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Loading');
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('shows nothing once loaded successfully', () => {

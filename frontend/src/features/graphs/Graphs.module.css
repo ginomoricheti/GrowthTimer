@@ -12,3 +12,7 @@
   min-width: 25%;
   gap: 70px;
 }
+.skeletonMain {
+  flex: 1;
+  height: 340px;
+}

@@ -132,7 +132,7 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
                 }
               }}
             >
-              Confirm
+              {submitting ? 'Saving…' : 'Confirm'}
             </button>
           </div>
         </AnchoredPanel>

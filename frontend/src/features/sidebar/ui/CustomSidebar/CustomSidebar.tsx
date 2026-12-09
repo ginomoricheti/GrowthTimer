@@ -9,6 +9,7 @@ import DeletePopup from "../SidebarMenuItem/DeletePopup/DeletePopup";
 import EditGoalPopup from "../SidebarMenuItem/EditGoalPopup/EditGoalPopup";
 import EditProjectPopup from "../SidebarMenuItem/EditProjectPopup/EditProjectPopup";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
+import BusyBar from "@/shared/ui/BusyBar";
 import useDataTransfer from "../../hooks/useDataTransfer";
 import { faGithub, faReddit } from '@fortawesome/free-brands-svg-icons';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -100,6 +101,8 @@ const CustomSidebar = () => {
           <FontAwesomeIcon icon={faReddit} />
         </button>
       </div>
+
+      <BusyBar label={data.busy} />
 
       <CreateProjectPopup isOpen={popup === 'createProject'} onClose={closePopup} />
       <EditProjectPopup isOpen={popup === 'editProject'} onClose={closePopup} />

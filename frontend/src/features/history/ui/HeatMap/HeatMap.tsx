@@ -8,9 +8,12 @@ import DayDetails from './DayDetails';
 import { formatDay, formatDuration } from './format';
 import { cellPosition, findCellAt } from './layout';
 import { moveFocus } from './navigation';
+import { Skeleton } from '@/shared/ui/Skeleton';
 
 interface HeatMapProps {
   data: PomodoroRecordGet[];
+  /** The sessions are still being loaded: the grid would be empty for a wrong reason. */
+  loading?: boolean;
 }
 
 /** The box stays up this long after the pointer leaves, so crossing a gap doesn't flicker it. */
@@ -29,7 +32,7 @@ const BOX_STYLE = {
  * the screen or when it receives keyboard focus; arrow keys move between days
  * and Enter opens a day's details.
  */
-const HeatMap = ({ data }: HeatMapProps) => {
+const HeatMap = ({ data, loading = false }: HeatMapProps) => {
   const year = new Date().getFullYear();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -125,6 +128,12 @@ const HeatMap = ({ data }: HeatMapProps) => {
           onKeyDown={handleKeyDown}
           style={{ display: 'block', borderRadius: '8px', cursor: hoveredDate ? 'pointer' : 'default' }}
         />
+        {loading && (
+          <div style={{ position: 'absolute', inset: '10px 10px 0 5px' }} role="status" aria-busy="true">
+            <span className="sr-only">Loading your sessions</span>
+            <Skeleton height="100%" radius={8} />
+          </div>
+        )}
       </div>
 
       {/* Read out by screen readers whenever the focused day changes. */}

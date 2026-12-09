@@ -14,6 +14,7 @@ import {
   saveSettings,
 } from '../../storage';
 import ConfirmDialog from '@/shared/ui/ConfirmDialog';
+import { Skeleton } from '@/shared/ui/Skeleton';
 import { getErrorMessage } from '@/shared/utils/errors';
 import EndSessionPopup, { EndSessionData } from '../EndSessionPopup/EndSessionPopup';
 import SettingsPopup from '../SettingsPopup/SettingsPopup';
@@ -48,7 +49,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
   const [completion, setCompletion] = useState<SessionCompletion | null>(null);
 
-  const { addPomodoro } = usePomodoros();
+  const { addPomodoro, loading } = usePomodoros();
 
   const date = new Date();
   const day = date.toLocaleDateString('en-US', { weekday: 'long' });
@@ -312,10 +313,16 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       </button>
 
       <h4 className={styles.currentTimeDetails}>
-        You've worked for <span>{formattedWorkedTime}</span>
+        You've worked for{' '}
+        {loading ? (
+          // Until the saved sessions arrive the total would read a wrong "0h 0m".
+          <Skeleton width={48} height={14} className={styles.skeletonInline} />
+        ) : (
+          <span>{formattedWorkedTime}</span>
+        )}
       </h4>
 
-      <HeatMap data={pomodoros} />
+      <HeatMap data={pomodoros} loading={loading} />
     </>
   );
 };

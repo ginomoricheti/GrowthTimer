@@ -119,4 +119,56 @@ describe('useDataTransfer', () => {
       expect(toast.error).toHaveBeenCalledWith('That file is not a Growth Timer backup.');
     });
   });
+
+  describe('busy', () => {
+    it('is idle until something runs', () => {
+      const { result } = renderHook(() => useDataTransfer());
+      expect(result.current.busy).toBeNull();
+    });
+
+    it('says what is being done while the backend works, and is idle again afterwards', async () => {
+      let finish: (path: string) => void = () => {};
+      vi.mocked(invoke).mockReturnValue(new Promise<string>((resolve) => (finish = resolve)));
+      const { result } = renderHook(() => useDataTransfer());
+
+      let running!: Promise<void>;
+      act(() => {
+        running = result.current.exportSessions('csv');
+      });
+      expect(result.current.busy).toBe('Exporting sessions…');
+
+      await act(async () => {
+        finish('C:\\sessions.csv');
+        await running;
+      });
+      expect(result.current.busy).toBeNull();
+    });
+
+    it('is idle again after a failure or a cancelled dialog', async () => {
+      vi.mocked(invoke).mockRejectedValue({ kind: 'internal', message: 'boom' });
+      const { result } = renderHook(() => useDataTransfer());
+
+      await act(() => result.current.backupDatabase());
+
+      expect(result.current.busy).toBeNull();
+    });
+
+    it('covers the restore as well', async () => {
+      let finish: (outcome: null) => void = () => {};
+      restoreDatabase.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      const { result } = renderHook(() => useDataTransfer());
+
+      let running!: Promise<void>;
+      act(() => {
+        running = result.current.restore();
+      });
+      expect(result.current.busy).toBe('Restoring your backup…');
+
+      await act(async () => {
+        finish(null);
+        await running;
+      });
+      expect(result.current.busy).toBeNull();
+    });
+  });
 });

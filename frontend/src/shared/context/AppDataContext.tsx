@@ -27,6 +27,48 @@ type AppData = {
   summary: ReportGet;
 };
 
+type DataKey = keyof AppData;
+const ALL_KEYS: readonly DataKey[] = ['categories', 'projects', 'tasks', 'pomodoros', 'summary'];
+
+/** A command that takes longer than this makes the interface feel slow (Doherty threshold). */
+const SLOW_IPC_MS = 400;
+
+/** `invoke` that warns when the backend takes longer than the interactivity budget. */
+const call = async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+  const started = performance.now();
+  try {
+    return await (args === undefined ? invoke<T>(command) : invoke<T>(command, args));
+  } finally {
+    const elapsed = performance.now() - started;
+    if (elapsed > SLOW_IPC_MS) {
+      console.warn(`[ipc] ${command} took ${Math.round(elapsed)}ms (budget ${SLOW_IPC_MS}ms)`);
+    }
+  }
+};
+
+// One query per dataset, so each can be reloaded on its own.
+const loaders: { [K in DataKey]: () => Promise<AppData[K]> } = {
+  categories: () => call<CategoryGet[]>('get_categories'),
+  projects: () => call<ProjectGet[]>('get_projects'),
+  tasks: () => call<TaskGet[]>('get_tasks'),
+  // Only this year's sessions: the heatmap and today's total need no more.
+  pomodoros: () => call<PomodoroRecordGet[]>('get_pomodoros', { year: new Date().getFullYear() }),
+  summary: () => call<ReportGet>('get_summary_report'),
+};
+
+/**
+ * What each mutation can change, so that only that is reloaded: renaming a
+ * goal does not need the tasks, creating a task does not need the projects.
+ * A session moves the totals of everything.
+ */
+const AFFECTS = {
+  project: ['projects', 'pomodoros', 'summary'],
+  goal: ['projects'],
+  goalDelete: ['projects', 'pomodoros'],
+  task: ['tasks'],
+  everything: ALL_KEYS,
+} as const satisfies Record<string, readonly DataKey[]>;
+
 const emptyData: AppData = {
   categories: [],
   projects: [],
@@ -38,9 +80,12 @@ const emptyData: AppData = {
 type AppDataContextType = AppData & {
   /** True until the first load finishes. */
   loading: boolean;
-  /** Message of the last failed load, or null. The previous data stays visible. */
+  /** True while data is being reloaded after the first load. */
+  refreshing: boolean;
+  /** Message of a failed load, or null. The previous data stays visible. */
   error: string | null;
-  refresh: () => Promise<void>;
+  /** Reloads everything, or only the given datasets. */
+  refresh: (only?: readonly DataKey[]) => Promise<void>;
   // Mutations reject with the backend error (see getErrorMessage); the data is
   // reloaded after each successful one.
   createProject: (project: ProjectPost) => Promise<ProjectGet>;
@@ -64,39 +109,60 @@ const AppDataContext = createContext<AppDataContextType | undefined>(undefined);
 export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [data, setData] = useState<AppData>(emptyData);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const latestRequest = useRef(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<DataKey, string>>>({});
+  // Per dataset, so a newer answer is never overwritten by an older one that arrives late.
+  const latestRequest = useRef<Record<DataKey, number>>({ categories: 0, projects: 0, tasks: 0, pomodoros: 0, summary: 0 });
+  const attempted = useRef(new Set<DataKey>());
+  const inFlight = useRef(0);
 
-  const refresh = useCallback(async () => {
-    const request = ++latestRequest.current;
-    try {
-      const [categories, projects, tasks, pomodoros, summary] = await Promise.all([
-        invoke<CategoryGet[]>('get_categories'),
-        invoke<ProjectGet[]>('get_projects'),
-        invoke<TaskGet[]>('get_tasks'),
-        // Only this year's sessions: the heatmap and today's total need no more.
-        invoke<PomodoroRecordGet[]>('get_pomodoros', { year: new Date().getFullYear() }),
-        invoke<ReportGet>('get_summary_report'),
-      ]);
-      if (request !== latestRequest.current) return; // a newer load superseded this one
-      setData({ categories, projects, tasks, pomodoros, summary });
-      setError(null);
-    } catch (e) {
-      if (request !== latestRequest.current) return;
-      setError(getErrorMessage(e));
-    } finally {
-      if (request === latestRequest.current) setLoading(false);
-    }
+  const refresh = useCallback(async (only: readonly DataKey[] = ALL_KEYS) => {
+    inFlight.current += 1;
+    setRefreshing(true);
+    const requests = only.map((key) => ++latestRequest.current[key]);
+
+    // Each dataset is its own query, run together; one failing does not discard the others.
+    const results = await Promise.allSettled(only.map((key) => loaders[key]()));
+
+    const loaded: Partial<AppData> = {};
+    const failures: Partial<Record<DataKey, string | null>> = {};
+    only.forEach((key, index) => {
+      if (requests[index] !== latestRequest.current[key]) return; // a newer load superseded this one
+      const result = results[index];
+      attempted.current.add(key);
+      if (result.status === 'fulfilled') {
+        (loaded as Record<DataKey, unknown>)[key] = result.value;
+        failures[key] = null;
+      } else {
+        failures[key] = getErrorMessage(result.reason);
+      }
+    });
+
+    if (Object.keys(loaded).length > 0) setData((current) => ({ ...current, ...loaded }));
+    setErrors((current) => {
+      const next = { ...current };
+      for (const [key, message] of Object.entries(failures) as [DataKey, string | null][]) {
+        if (message === null) delete next[key];
+        else next[key] = message;
+      }
+      return next;
+    });
+    if (attempted.current.size === ALL_KEYS.length) setLoading(false);
+
+    inFlight.current -= 1;
+    if (inFlight.current === 0) setRefreshing(false);
   }, []);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
+  const error = Object.values(errors)[0] ?? null;
+
   const mutate = useCallback(
-    async <T,>(command: string, args: Record<string, unknown>): Promise<T> => {
-      const result = await invoke<T>(command, args);
-      await refresh();
+    async <T,>(command: string, args: Record<string, unknown>, affects: readonly DataKey[]): Promise<T> => {
+      const result = await call<T>(command, args);
+      await refresh(affects);
       return result;
     },
     [refresh]
@@ -106,22 +172,24 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
     () => ({
       ...data,
       loading,
+      refreshing,
       error,
       refresh,
-      createProject: (project) => mutate<ProjectGet>('create_project', { project }),
-      updateProject: (project) => mutate<void>('update_project', { project }),
-      setProjectArchived: (projectId, archived) => mutate<void>('set_project_archived', { projectId, archived }),
-      deleteProject: (projectId) => mutate<void>('delete_project', { projectId }),
-      createGoal: (goal) => mutate<GoalGet>('create_goal', { goal }),
-      updateGoal: (goal) => mutate<void>('update_goal', { goal }),
-      deleteGoal: (goalId) => mutate<void>('delete_goal', { goalId }),
-      createTask: (task) => mutate<TaskGet>('create_task', { task }),
-      addPomodoro: (pomodoro) => mutate<void>('create_pomodoro', { pomodoro }),
-      updatePomodoro: (pomodoro) => mutate<void>('update_pomodoro', { pomodoro }),
-      deletePomodoro: (pomodoroId) => mutate<void>('delete_pomodoro', { pomodoroId }),
-      restoreDatabase: () => mutate<RestoreOutcome | null>('restore_database', {}),
+      createProject: (project) => mutate<ProjectGet>('create_project', { project }, AFFECTS.project),
+      updateProject: (project) => mutate<void>('update_project', { project }, AFFECTS.project),
+      setProjectArchived: (projectId, archived) =>
+        mutate<void>('set_project_archived', { projectId, archived }, AFFECTS.project),
+      deleteProject: (projectId) => mutate<void>('delete_project', { projectId }, AFFECTS.everything),
+      createGoal: (goal) => mutate<GoalGet>('create_goal', { goal }, AFFECTS.goal),
+      updateGoal: (goal) => mutate<void>('update_goal', { goal }, AFFECTS.goal),
+      deleteGoal: (goalId) => mutate<void>('delete_goal', { goalId }, AFFECTS.goalDelete),
+      createTask: (task) => mutate<TaskGet>('create_task', { task }, AFFECTS.task),
+      addPomodoro: (pomodoro) => mutate<void>('create_pomodoro', { pomodoro }, AFFECTS.everything),
+      updatePomodoro: (pomodoro) => mutate<void>('update_pomodoro', { pomodoro }, AFFECTS.everything),
+      deletePomodoro: (pomodoroId) => mutate<void>('delete_pomodoro', { pomodoroId }, AFFECTS.everything),
+      restoreDatabase: () => mutate<RestoreOutcome | null>('restore_database', {}, AFFECTS.everything),
     }),
-    [data, loading, error, refresh, mutate]
+    [data, loading, refreshing, error, refresh, mutate]
   );
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
@@ -157,8 +225,11 @@ export const useTasks = () => {
 };
 
 export const usePomodoros = () => {
-  const { pomodoros, addPomodoro, updatePomodoro, deletePomodoro } = useAppData();
-  return { pomodoros, addPomodoro, updatePomodoro, deletePomodoro };
+  const { pomodoros, loading, addPomodoro, updatePomodoro, deletePomodoro } = useAppData();
+  return { pomodoros, loading, addPomodoro, updatePomodoro, deletePomodoro };
 };
 
-export const useReports = () => ({ summary: useAppData().summary });
+export const useReports = () => {
+  const { summary, loading, refreshing } = useAppData();
+  return { summary, loading, refreshing };
+};
