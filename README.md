@@ -48,6 +48,8 @@ Ideal for:
 
 Download the installer from the [latest release](https://github.com/ginomoricheti/GrowthTimer/releases/latest) and run it.
 
+**Windows:** the installer is not signed yet, so SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**. Each release lists the SHA-256 of every file so you can verify your download.
+
 **macOS:** the app is not signed yet, so the first time right-click it and choose **Open** (or run `xattr -cr "/Applications/Growth Timer.app"`).
 
 **Linux:**
