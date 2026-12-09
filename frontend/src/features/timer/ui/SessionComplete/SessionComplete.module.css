@@ -1,0 +1,135 @@
+.card {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: min(420px, calc(100vw - 32px));
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+  transform: translateX(-50%);
+  animation: rise 380ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--positive);
+  color: #fff;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.headline {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.detail {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.track {
+  height: 8px;
+  margin: 10px 0 4px;
+  overflow: hidden;
+  border-radius: 100px;
+  background: var(--surface-2);
+}
+
+.fill {
+  height: 100%;
+  border-radius: 100px;
+  background: var(--positive);
+  transition: width 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.close {
+  flex: none;
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.close:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* A milestone is the peak: bigger, with a pop and a glow, but still out of the way. */
+.milestone {
+  padding: 20px 22px;
+  background: var(--gold-surface);
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 16px 48px rgba(245, 179, 1, 0.45);
+}
+
+.milestone .icon {
+  width: 48px;
+  height: 48px;
+  background: var(--gold);
+  font-size: 1.4rem;
+  animation: pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) 200ms backwards;
+}
+
+.milestone .headline {
+  font-size: 1.3rem;
+}
+
+.milestone .fill {
+  background: var(--gold);
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.4) rotate(-20deg);
+  }
+  60% {
+    transform: scale(1.35) rotate(8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .milestone .icon {
+    animation: none;
+  }
+
+  .fill {
+    transition: none;
+  }
+}

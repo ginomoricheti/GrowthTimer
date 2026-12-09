@@ -1,0 +1,136 @@
+name: Release
+
+# Every push to main is a release candidate. The version comes from the commits
+# since the last tag (Conventional Commits, see .github/scripts/release.py):
+#   feat -> minor, fix/perf -> patch, breaking -> major (minor while 0.x),
+#   anything else (docs, chore, ci, test, refactor...) -> no release.
+# Nothing is edited by hand: this workflow bumps the version, writes the
+# changelog, tags, builds the installers (Windows, and Linux AppImage + deb)
+# and publishes the GitHub release.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One release at a time, and never cancel one halfway through.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Decide the version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      released: ${{ steps.plan.outputs.released }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the history and the tags are the input
+
+      - name: Test the release script
+        run: python3 -m unittest discover -s .github/scripts -q
+
+      - name: Plan the release
+        id: plan
+        run: python3 .github/scripts/release.py --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      - name: Commit the version and tag it
+        id: commit
+        if: steps.plan.outputs.released == 'true'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/src-tauri/Cargo.toml backend/src-tauri/Cargo.lock CHANGELOG.md
+          git commit -m "chore(release): $TAG [skip ci]"
+          git tag -a "$TAG" -m "Growth Timer $TAG"
+          git push --atomic origin HEAD:main "$TAG"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.released == 'true'
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+
+  build:
+    name: Build installer (${{ matrix.name }})
+    needs: version
+    if: needs.version.outputs.released == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            args: ""
+          # 22.04 on purpose: an AppImage runs on systems with a glibc at least
+          # as new as the one it was built on, so build on an older one.
+          - name: Linux
+            os: ubuntu-22.04
+            args: --bundles appimage,deb
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      # The commit that carries the new version, not the one that was pushed.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+          persist-credentials: false
+      - name: Install the Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend/src-tauri
+      - name: Install dependencies
+        run: |
+          npm ci --prefix frontend
+          npm ci --prefix backend
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: backend
+          tagName: ${{ needs.version.outputs.tag }}
+          releaseName: Growth Timer ${{ needs.version.outputs.tag }}
+          releaseDraft: false
+          args: ${{ matrix.args }}
+          # Version-less asset names, so download links don't change per release.
+          assetNamePattern: GrowthTimer_[platform]_[arch][setup][ext]
+
+  notes:
+    name: Write the release notes
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md

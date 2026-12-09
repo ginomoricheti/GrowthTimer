@@ -1,0 +1,26 @@
+.group {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.option {
+  padding: 6px 16px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.option:hover {
+  background: var(--border);
+}
+
+.active,
+.active:hover {
+  background: var(--control);
+  color: var(--on-control);
+}

@@ -1,21 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::{
-    categories::CategoryDTO,
-    goals::GoalDTO,
-    pomodoros::PomodoroDTO
-};
-
-#[derive(Debug)]
-pub struct ProjectEntity {
-    pub id: i32,
-    pub name: String,
-    pub id_category: i32,
-    pub color: String,
-    pub total_time_minutes: i32,
-    pub created_at: String,
-    pub updated_at: String,
-}
+use crate::models::goals::GoalDTO;
+use crate::models::intelligences::IntelligenceWeight;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,37 +9,36 @@ pub struct ProjectCreate {
     pub name: String,
     pub id_category: i32,
     pub color: String,
+    /// Left out, the project starts with the defaults of its category.
+    #[serde(default)]
+    pub intelligences: Option<Vec<IntelligenceWeight>>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectUpdate {
+    pub id: i32,
+    pub name: String,
+    pub id_category: i32,
+    pub color: String,
+    /// Left out, the project keeps the intelligences it has.
+    #[serde(default)]
+    pub intelligences: Option<Vec<IntelligenceWeight>>,
+}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectDTO {
     pub id: i32,
     pub name: String,
+    pub id_category: i32,
     pub category_name: String,
+    pub archived: bool,
     pub goals: Vec<GoalDTO>,
-    pub pomodoro_records: Vec<PomodoroDTO>,
+    /// The intelligences this skill works, the main one first.
+    pub intelligences: Vec<IntelligenceWeight>,
     pub total_time_minutes: i32,
     pub created_at: String,
     pub updated_at: String,
-    pub color: String,
+    pub color: Option<String>,
 }
-
-impl From<(ProjectEntity, String, Vec<GoalDTO>, Vec<PomodoroDTO>)> for ProjectDTO {
-    fn from(data: (ProjectEntity, String, Vec<GoalDTO>, Vec<PomodoroDTO>)) -> Self {
-        let (entity, category, goals, pomodoros) = data;
-        Self {
-            id: entity.id,
-            name: entity.name,
-            category_name: category,
-            goals,
-            pomodoro_records: pomodoros,
-            total_time_minutes: entity.total_time_minutes,
-            created_at: entity.created_at,
-            updated_at: entity.updated_at,
-            color: entity.color,
-        }
-    }
-}
-

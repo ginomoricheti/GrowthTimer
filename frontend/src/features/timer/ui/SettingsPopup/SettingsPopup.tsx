@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import styles from './SettingsPopup.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTimes, faCheck } from '@fortawesome/free-solid-svg-icons';
-import { IconProp } from "@fortawesome/fontawesome-svg-core";
+import { toast } from 'react-toastify';
+import { SETTINGS_LIMITS, isValidSettings } from '../../storage';
+import ThemeSelector from '@/shared/theme/ThemeSelector';
 
 interface SettingsPopupProps {
   isOpen: boolean;
@@ -23,10 +25,15 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
   const [breakTime, setBreakTime] = useState(currentBreakTime);
 
   const handleSave = () => {
-    if (workTime > 0 && breakTime > 0) {
-      onSave(workTime, breakTime);
-      onClose();
+    if (!isValidSettings({ workTime, breakTime })) {
+      toast.warning(
+        `Use whole minutes: work ${SETTINGS_LIMITS.workTime.min}-${SETTINGS_LIMITS.workTime.max}, ` +
+          `break ${SETTINGS_LIMITS.breakTime.min}-${SETTINGS_LIMITS.breakTime.max}.`
+      );
+      return;
     }
+    onSave(workTime, breakTime);
+    onClose();
   };
 
   const handleCancel = () => {
@@ -46,11 +53,11 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
 
   return (
     <div className={styles.overlay}>
-      <div className={styles.popup}>
+      <div className={styles.popup} role="dialog" aria-modal="true" aria-label="Timer settings">
         <div className={styles.header}>
           <h2>Timer settings</h2>
-          <button className={styles.closeButton} onClick={handleCancel}>
-            <FontAwesomeIcon icon={faTimes as unknown as IconProp} />
+          <button className={styles.closeButton} onClick={handleCancel} aria-label="Close settings">
+            <FontAwesomeIcon icon={faTimes} />
           </button>
         </div>
 
@@ -63,8 +70,8 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
               <input
                 type="number"
                 id="workTime"
-                min="1"
-                max="120"
+                min={SETTINGS_LIMITS.workTime.min}
+                max={SETTINGS_LIMITS.workTime.max}
                 value={workTime}
                 onChange={(e) => setWorkTime(Number(e.target.value))}
                 className={styles.input}
@@ -76,13 +83,18 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
               <input
                 type="number"
                 id="breakTime"
-                min="1"
-                max="60"
+                min={SETTINGS_LIMITS.breakTime.min}
+                max={SETTINGS_LIMITS.breakTime.max}
                 value={breakTime}
                 onChange={(e) => setBreakTime(Number(e.target.value))}
                 className={styles.input}
               />
             </div>
+          </div>
+
+          <div className={styles.section}>
+            <h3>Appearance</h3>
+            <ThemeSelector />
           </div>
 
           <div className={styles.section}>
@@ -120,7 +132,7 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
             onClick={handleSave}
             disabled={workTime <= 0 || breakTime <= 0}
           >
-            <FontAwesomeIcon icon={faCheck as unknown as IconProp} />
+            <FontAwesomeIcon icon={faCheck} />
             Save
           </button>
         </div>

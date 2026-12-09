@@ -1,0 +1,70 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  color: var(--text);
+  text-align: left;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.caption {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.select {
+  padding: 6px 28px 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.select option:disabled {
+  color: var(--text-muted);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 7px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.toggle input {
+  accent-color: var(--accent);
+}
+
+.disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.summary {
+  margin: 0;
+  padding-bottom: 7px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.versus {
+  font-weight: 400;
+  color: var(--text-muted);
+}

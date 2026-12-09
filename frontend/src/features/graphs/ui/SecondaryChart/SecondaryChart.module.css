@@ -1,7 +1,12 @@
-.secondaryChartBox {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: blue;
-  max-height: 250px;
+.box {
+  position: relative;
+  height: 260px;
+}
+
+.empty {
+  margin: 0;
+  padding: 40px 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }

@@ -1,8 +1,13 @@
-use rusqlite::{Connection, Result};
-use crate::models::pomodoros::{PomodoroEntity, PomodoroDTO};
+use crate::models::pomodoros::PomodoroDTO;
 use crate::models::tasks::TaskDTO;
+use rusqlite::{Connection, Result};
 
-pub fn get_all_pomodoros(conn: &Connection) -> Result<Vec<PomodoroDTO>> {
+/// Sessions of one calendar year. `created_at` holds local time as
+/// `YYYY-MM-DD HH:MM:SS`, so a half-open text range uses `idx_pomodoros_date`.
+pub fn get_pomodoros_of_year(conn: &Connection, year: i32) -> Result<Vec<PomodoroDTO>> {
+    let from = format!("{year:04}-01-01");
+    let to = format!("{:04}-01-01", year + 1);
+
     let mut stmt = conn.prepare(
         "
         SELECT p.id,
@@ -12,33 +17,36 @@ pub fn get_all_pomodoros(conn: &Connection) -> Result<Vec<PomodoroDTO>> {
                t.id,
                t.name,
                t.color,
-               t.total_time_minutes
+               COALESCE(tt.total_minutes, 0),
+               p.id_project,
+               p.id_goal
         FROM pomodoros p
         JOIN projects pr ON p.id_project = pr.id
         JOIN tasks t ON p.id_task = t.id
-        "
+        LEFT JOIN task_totals tt ON tt.id = t.id
+        WHERE p.created_at >= ?1 AND p.created_at < ?2
+        ORDER BY p.created_at, p.id
+        ",
     )?;
 
-    let pomodoros = stmt.query_map([], |row| {
-        let entity = PomodoroEntity {
-            id: row.get(0)?,
-            minutes: row.get(1)?,
-            id_project: 0,
-            id_goal: 0,
-            id_task: row.get(4)?,
-            created_at: row.get(2)?,
-        };
-
-        let task = TaskDTO {
-            id: row.get(4)?,
-            name: row.get(5)?,
-            color: row.get(6)?,
-            total_time_minutes: row.get(7)?,
-        };
-
-        Ok(PomodoroDTO::from_entity(entity, row.get(3)?, task))
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    let pomodoros = stmt
+        .query_map([&from, &to], |row| {
+            Ok(PomodoroDTO {
+                id: row.get(0)?,
+                date: row.get(2)?,
+                minutes: row.get(1)?,
+                project_id: row.get(8)?,
+                project: row.get(3)?,
+                goal_id: row.get(9)?,
+                task: TaskDTO {
+                    id: row.get(4)?,
+                    name: row.get(5)?,
+                    color: row.get(6)?,
+                    total_time_minutes: row.get(7)?,
+                },
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
     Ok(pomodoros)
 }

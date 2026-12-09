@@ -1,0 +1,154 @@
+use crate::error::AppError;
+
+const MAX_NAME_LEN: usize = 255;
+/// A single session can't be longer than a day.
+pub const MAX_SESSION_MINUTES: i32 = 24 * 60;
+
+/// Trimmed, non-empty text that fits the `VARCHAR(255)` columns.
+pub fn name(field: &str, value: &str) -> Result<String, AppError> {
+    let trimmed = value.trim();
+
+    if trimmed.is_empty() {
+        return Err(AppError::Validation(format!("{field} cannot be empty.")));
+    }
+    if trimmed.chars().count() > MAX_NAME_LEN {
+        return Err(AppError::Validation(format!(
+            "{field} cannot be longer than {MAX_NAME_LEN} characters."
+        )));
+    }
+
+    Ok(trimmed.to_string())
+}
+
+/// An id or amount that must be greater than zero.
+pub fn positive(field: &str, value: i32) -> Result<i32, AppError> {
+    if value <= 0 {
+        return Err(AppError::Validation(format!(
+            "{field} must be greater than zero."
+        )));
+    }
+    Ok(value)
+}
+
+/// `#RRGGBB`, the format the colour columns (`VARCHAR(7)`) and the UI use.
+pub fn hex_color(value: &str) -> Result<String, AppError> {
+    let valid = value.len() == 7
+        && value.starts_with('#')
+        && value[1..].chars().all(|c| c.is_ascii_hexdigit());
+
+    if !valid {
+        return Err(AppError::Validation(
+            "Color must look like #RRGGBB (for example #10B981).".into(),
+        ));
+    }
+    Ok(value.to_string())
+}
+
+/// A calendar date as `YYYY-MM-DD`, the format the timestamp columns sort by.
+pub fn date(value: &str) -> Result<String, AppError> {
+    let bytes = value.as_bytes();
+    let shaped = bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit());
+    let in_range = shaped
+        && matches!(value[5..7].parse::<u32>(), Ok(1..=12))
+        && matches!(value[8..10].parse::<u32>(), Ok(1..=31));
+
+    if !in_range {
+        return Err(AppError::Validation(
+            "Date must look like YYYY-MM-DD (for example 2026-01-31).".into(),
+        ));
+    }
+    Ok(value.to_string())
+}
+
+/// A period as its first and last day, both included. Either end can be left
+/// open (`None`); a closed one must be a real date, and the start cannot come
+/// after the end.
+pub fn period(
+    from: Option<&str>,
+    to: Option<&str>,
+) -> Result<(Option<String>, Option<String>), AppError> {
+    let from = from.map(date).transpose()?;
+    let to = to.map(date).transpose()?;
+    if let (Some(start), Some(end)) = (&from, &to) {
+        // `YYYY-MM-DD` sorts like the calendar.
+        if start > end {
+            return Err(AppError::Validation(
+                "The period cannot start after it ends.".into(),
+            ));
+        }
+    }
+    Ok((from, to))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_period_may_be_open_but_not_backwards() {
+        assert_eq!(period(None, None).unwrap(), (None, None));
+        assert_eq!(
+            period(Some("2026-01-01"), None).unwrap(),
+            (Some("2026-01-01".into()), None)
+        );
+        assert!(period(Some("2026-01-01"), Some("2026-01-01")).is_ok());
+        assert!(period(Some("2026-02-01"), Some("2026-01-31")).is_err());
+        assert!(period(Some("soon"), None).is_err());
+        assert!(period(None, Some("2026-13-01")).is_err());
+    }
+
+    #[test]
+    fn dates_must_be_yyyy_mm_dd() {
+        assert_eq!(date("2026-01-31").unwrap(), "2026-01-31");
+        for bad in [
+            "",
+            "2026-1-3",
+            "2026/01/31",
+            "2026-13-01",
+            "2026-00-10",
+            "2026-01-32",
+            "20260131",
+            "abcd-ef-gh",
+            "2026-01-31 10:00",
+        ] {
+            assert!(date(bad).is_err(), "{bad} should be rejected");
+        }
+    }
+
+    #[test]
+    fn names_are_trimmed_and_must_not_be_empty() {
+        assert_eq!(name("Name", "  Java  ").unwrap(), "Java");
+        assert!(name("Name", "").is_err());
+        assert!(name("Name", "   \t").is_err());
+    }
+
+    #[test]
+    fn names_have_a_maximum_length() {
+        assert!(name("Name", &"a".repeat(255)).is_ok());
+        assert!(name("Name", &"a".repeat(256)).is_err());
+    }
+
+    #[test]
+    fn amounts_must_be_positive() {
+        assert_eq!(positive("Minutes", 1).unwrap(), 1);
+        assert!(positive("Minutes", 0).is_err());
+        assert!(positive("Minutes", -5).is_err());
+    }
+
+    #[test]
+    fn colors_must_be_hex_rrggbb() {
+        assert!(hex_color("#10B981").is_ok());
+        assert!(hex_color("#10b981").is_ok());
+        for invalid in [
+            "10B981", "#10B98", "#10B9811", "#GGGGGG", "red", "", "#1é2345",
+        ] {
+            assert!(hex_color(invalid).is_err(), "{invalid} should be rejected");
+        }
+    }
+}

@@ -22,17 +22,32 @@
   top: 0;
 }
 
+.phaseLabel {
+  position: absolute;
+  top: 26px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+
 .timerDisplay {
+  display: inline-flex;
+  align-items: center;
   padding: 20px;
   margin-left: 68px;
   margin-right: 20px;
-}
-
-.timerDisplay span {
-  font-family: "Montserrat", sans-serif;
+  /* The rolling digits are sized in em, so the size is set once, here. */
+  font-family: "Montserrat Variable", sans-serif;
   font-size: 120px;
   font-weight: 700;
-  margin-bottom: -1px;
+  line-height: 1;
+}
+
+.colon {
+  display: inline-block;
+  padding: 0 0.04em;
+  line-height: 1;
 }
 
 .timerButtons {
@@ -40,21 +55,58 @@
   flex-direction: column;
 }
 
+/* Every state change of the controls is a CSS transition, so pressing again
+   while one is running retargets it from where it is instead of jumping. */
 .start,
 .stop,
 .reset {
-  color: #f9f9f9;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+  /* Fitts's law: the primary controls are big targets (48px at least). */
+  min-width: 48px;
+  min-height: 48px;
+  color: var(--on-control);
   border: none;
   border-radius: 100px;
-  padding: 10px 10px;
+  padding: 12px;
   margin: 5px;
-  font-size: 12px;
+  font-size: 16px;
   cursor: pointer;
-  transition: all 250ms ease-in;
+  transition:
+    transform 320ms var(--spring),
+    background-color 250ms ease,
+    opacity 250ms ease,
+    padding 250ms ease;
+}
+
+/* The clickable area reaches past the visible button, so near misses still hit. */
+.start::after,
+.stop::after,
+.reset::after,
+.offButton::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+}
+
+.start:hover,
+.stop:hover,
+.reset:hover {
+  transform: scale(1.08);
+}
+
+/* Anticipation: the button squashes under the press, then springs past its
+   size (stretch) when released. */
+.start:active,
+.stop:active,
+.reset:active {
+  transform: scale(1.12, 0.84);
+  transition-duration: 90ms;
 }
 
 .start{
-  background-color: #53ae5e;
+  background-color: #2e7d32;
 }
 
 .stop{
@@ -62,18 +114,25 @@
 }
 
 .reset{
-  background-color: #242424;
+  background-color: var(--control);
 }
 
 .inactiveButton {
+  /* Same size as the live buttons, so swapping start and pause moves nothing. */
+  min-width: 48px;
+  min-height: 48px;
   border-radius: 100px;
-  padding: 10px 20px;
+  padding: 12px;
   margin: 5px;
-  font-size: 12px;
-  color: #f9f9f9;
+  font-size: 16px;
+  color: inherit;
   background-color: transparent;
   pointer-events: none;
-  transition: all 250ms ease-in;
+  transition:
+    transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 250ms ease,
+    opacity 250ms ease,
+    padding 250ms ease;
 }
 
 .inactiveButton:hover {
@@ -83,12 +142,14 @@
 
 .offButton {
   position: absolute;
-  bottom: -10px;
-  padding: 10px 20px;
-  font-size: 12px;
+  bottom: -18px;
+  min-height: 48px;
+  padding: 14px 32px;
+  font-size: 13px;
   font-weight: 600;
-  color: #242424;
-  background: #f9f9f9;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   border: 0;
   border-radius: 100px;
   cursor: pointer;
@@ -96,7 +157,7 @@
 }
 
 .offButton:hover {
-  background: #CDCDCD;
+  background: var(--surface-2);
 }
 
 .currentTimeDetails {
@@ -111,9 +172,101 @@
 }
 
 .settingsButton {
+  /* A corner of the window: the pointer can't overshoot it, so it is as easy as a target gets. */
   position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border-radius: 0;
   background: none;
-  font-size: 20px;
-  bottom: 1.5%;
-  right: 0.5%;
+  color: inherit;
+  font-size: 22px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .start,
+  .stop,
+  .reset,
+  .inactiveButton {
+    transition: background-color 250ms ease;
+  }
+
+  .start:hover,
+  .stop:hover,
+  .reset:hover,
+  .start:active,
+  .stop:active,
+  .reset:active {
+    transform: none;
+  }
+}
+
+/* Von Restorff: while the timer runs, the one control that matters (pause) is
+   the only thing that stands out; everything secondary recedes until it is
+   hovered or focused. index.css sets data-timer on the page. */
+:global(:root[data-timer='work']) .stop,
+:global(:root[data-timer='break']) .stop {
+  padding: 16px 16px;
+  font-size: 16px;
+  background-color: #fff;
+  color: #d90f26;
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.9),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+:global(:root[data-timer='work']) .reset,
+:global(:root[data-timer='break']) .reset,
+:global(:root[data-timer='work']) .offButton,
+:global(:root[data-timer='break']) .offButton,
+:global(:root[data-timer='work']) .settingsButton,
+:global(:root[data-timer='break']) .settingsButton,
+:global(:root[data-timer='work']) .dateTitle,
+:global(:root[data-timer='break']) .dateTitle,
+:global(:root[data-timer='work']) .currentTimeDetails,
+:global(:root[data-timer='break']) .currentTimeDetails {
+  opacity: 0.45;
+  transition: opacity 400ms ease;
+}
+
+:global(:root[data-timer='work']) .reset:hover,
+:global(:root[data-timer='break']) .reset:hover,
+:global(:root[data-timer='work']) .reset:focus-visible,
+:global(:root[data-timer='break']) .reset:focus-visible,
+:global(:root[data-timer='work']) .offButton:hover,
+:global(:root[data-timer='break']) .offButton:hover,
+:global(:root[data-timer='work']) .offButton:focus-visible,
+:global(:root[data-timer='break']) .offButton:focus-visible,
+:global(:root[data-timer='work']) .settingsButton:hover,
+:global(:root[data-timer='break']) .settingsButton:hover,
+:global(:root[data-timer='work']) .settingsButton:focus-visible,
+:global(:root[data-timer='break']) .settingsButton:focus-visible {
+  opacity: 1;
+}
+
+.skeletonInline {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* Change blindness: what changes outside the timer (clock, day total, phase)
+   fades in gently instead of snapping, so it never pulls the eye off the work. */
+.fadeIn {
+  animation: gentle-fade 900ms ease-out;
+}
+
+@keyframes gentle-fade {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fadeIn {
+    animation: none;
+  }
 }

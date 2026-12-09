@@ -13,10 +13,10 @@
 }
 
 .popup {
-  background: #2e2e2e;
-  color: white;
+  background: var(--surface);
+  color: var(--text);
   border-radius: 16px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-2);
   width: 90%;
   max-width: 500px;
   max-height: 90vh;
@@ -43,12 +43,12 @@
   justify-content: space-between;
   align-items: center;
   padding: 20px 24px 16px;
-  border-bottom: 1px solid #4a4a4a;
+  border-bottom: 1px solid var(--border);
 }
 
 .header h2 {
   margin: 0;
-  color: white;
+  color: var(--text);
   font-size: 1.5rem;
   font-weight: 600;
 }
@@ -57,7 +57,7 @@
   background: none;
   border: none;
   font-size: 1.2rem;
-  color: #d1d5db;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 8px;
   border-radius: 6px;
@@ -65,8 +65,8 @@
 }
 
 .closeButton:hover {
-  background-color: #4a4a4a;
-  color: white;
+  background-color: var(--border);
+  color: var(--text);
 }
 
 .content {
@@ -86,7 +86,7 @@
 
 .section h3 {
   margin: 0 0 16px 0;
-  color: #f9f9f9;
+  color: var(--text);
   font-size: 1.1rem;
   font-weight: 600;
 }
@@ -98,7 +98,7 @@
 .inputGroup label {
   display: block;
   margin-bottom: 8px;
-  color: #f9f9f9;
+  color: var(--text);
   font-weight: 500;
   font-size: 0.9rem;
 }
@@ -106,7 +106,7 @@
 .input {
   width: 100%;
   padding: 12px 16px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--text-muted);
   border-radius: 8px;
   font-size: 1rem;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -114,8 +114,8 @@
 
 .input:focus {
   outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .presets {
@@ -126,57 +126,57 @@
 
 .presetButton {
   padding: 16px;
-  background: #3a3a3a;
-  border: 2px solid #4a4a4a;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
   text-align: left;
-  color: white;
+  color: var(--text);
 }
 
 .presetButton:hover {
-  background: #4a4a4a;
-  border-color: #5a5a5a;
+  background: var(--border);
+  border-color: var(--text-muted);
 }
 
 .activePreset {
-  background: #4a4a4a !important;
-  border-color: white !important;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1);
+  background: var(--border) !important;
+  border-color: var(--text) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent);
 }
 
 .presetName {
   font-weight: 600;
-  color: white;
+  color: var(--text);
   margin-bottom: 4px;
 }
 
 .presetTime {
-  color: #d1d5db;
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
 .preview {
-  background: #3a3a3a;
+  background: var(--surface-2);
   padding: 16px;
   border-radius: 8px;
-  border: 1px solid #4a4a4a;
+  border: 1px solid var(--border);
 }
 
 .preview h4 {
   margin: 0 0 12px 0;
-  color: white;
+  color: var(--text);
   font-size: 1rem;
 }
 
 .preview p {
   margin: 8px 0;
-  color: #d1d5db;
+  color: var(--text-muted);
 }
 
 .preview strong {
-  color: white;
+  color: var(--text);
 }
 
 .footer {
@@ -184,25 +184,25 @@
   justify-content: flex-end;
   gap: 12px;
   padding: 20px 24px;
-  border-top: 1px solid #4a4a4a;
-  background: #2e2e2e;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
   border-radius: 0 0 16px 16px;
 }
 
 .cancelButton {
   padding: 10px 20px;
-  background: #4a4a4a;
-  border: 1px solid #5a5a5a;
+  background: var(--border);
+  border: 1px solid var(--text-muted);
   border-radius: 6px;
-  color: white;
+  color: var(--text);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .cancelButton:hover {
-  background: #5a5a5a;
-  border: 2px solid #d1d5db;
+  background: var(--text-muted);
+  border: 2px solid var(--text-muted);
 }
 
 .saveButton {
@@ -220,12 +220,12 @@
 }
 
 .saveButton:hover:not(:disabled) {
-  background: #d1d5db;
+  background: var(--text-muted);
 }
 
 .saveButton:disabled {
-  background: #4a4a4a;
-  color: #9ca3af;
+  background: var(--border);
+  color: var(--text-muted);
   cursor: not-allowed;
 }
 

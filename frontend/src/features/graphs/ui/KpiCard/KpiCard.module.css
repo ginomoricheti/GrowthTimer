@@ -1,0 +1,52 @@
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  color: var(--text);
+  text-align: left;
+}
+
+.label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.value {
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.change {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.versus {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.up {
+  color: var(--positive);
+}
+
+.down {
+  color: var(--danger);
+}
+
+.flat {
+  color: var(--text-muted);
+}

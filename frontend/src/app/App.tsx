@@ -1,14 +1,10 @@
 import './App.css'
-import { PrimeReactProvider } from 'primereact/api';
-import { ToastContainer } from 'react-toastify';
+import { ToastContainer, toast } from 'react-toastify';
 import PomodoroPage from './pages/PomodoroPage';
-import { ProjectsProvider } from '@/shared/context/ProjectsContext';
-import { CategoriesProvider } from '@/shared/context/CategoriesContext';
-import { TasksProvider } from '@/shared/context/TasksContext';
-import { PomodorosProvider } from '@/shared/context/PomodorosContext';
-import { ReportsProvider } from '@/shared/context/ReportsContext';
+import { AppDataProvider } from '@/shared/context/AppDataContext';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect } from 'react';
+import { getErrorMessage } from '@/shared/utils/errors';
 
 function App() {
 
@@ -21,7 +17,7 @@ function App() {
           const isFullscreen = await appWindow.isFullscreen();
           await appWindow.setFullscreen(!isFullscreen);
         } catch (error) {
-          console.error('Error al cambiar modo pantalla completa:', error);
+          toast.error(`Could not toggle full screen: ${getErrorMessage(error)}`);
         }
       }
     };
@@ -31,31 +27,21 @@ function App() {
   }, []);
 
   return (
-    <PrimeReactProvider value={{ ripple: true, inputStyle: 'outlined' }}>
-      <ProjectsProvider>
-          <CategoriesProvider>
-            <TasksProvider>
-              <PomodorosProvider>
-                <ReportsProvider>
-                  <PomodoroPage />
-                  <ToastContainer 
-                    position="top-right" 
-                    autoClose={3000} 
-                    hideProgressBar={false} 
-                    newestOnTop={false} 
-                    closeOnClick 
-                    rtl={false} 
-                    pauseOnFocusLoss 
-                    draggable 
-                    pauseOnHover 
-                    theme='colored'
-                  />
-                </ReportsProvider>
-              </PomodorosProvider>
-            </TasksProvider>
-          </CategoriesProvider>
-      </ProjectsProvider>
-    </PrimeReactProvider>
+    <AppDataProvider>
+      <PomodoroPage />
+      <ToastContainer
+        position="top-right"
+        autoClose={3000}
+        hideProgressBar={false}
+        newestOnTop={false}
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+        theme='colored'
+      />
+    </AppDataProvider>
   );
 }
 

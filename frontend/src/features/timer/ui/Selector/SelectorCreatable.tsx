@@ -1,9 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useMemo } from 'react';
 import CreatableSelect from 'react-select/creatable';
-import Select from 'react-select';
+import Select, { type ActionMeta, type Props, type SingleValue, type StylesConfig } from 'react-select';
 
-type OptionType = {
+export type OptionType = {
   value: number;
   label: string;
   color?: string;
@@ -14,9 +13,22 @@ type SelectorCreatableProps<T> = {
   items: T[];
   valueId?: number;
   onChange: (selectedId: number, createdLabel?: string) => void;
-  mapItem?: (item: T) => OptionType;
+  /** Should keep the same identity between renders (define it outside the component). */
+  mapItem: (item: T) => OptionType;
   creatable?: boolean;
   isDisabled?: boolean;
+};
+
+const customStyles: StylesConfig<OptionType, false> = {
+  control: (base) => ({ ...base, backgroundColor: 'var(--surface-2)', color: 'var(--text)', borderColor: 'var(--border)' }),
+  singleValue: (base) => ({ ...base, color: 'var(--text)' }),
+  menu: (base) => ({ ...base, backgroundColor: 'var(--surface)', border: '1px solid var(--border)', zIndex: 9999 }),
+  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+  option: (base, { isFocused }) => ({
+    ...base,
+    backgroundColor: isFocused ? 'var(--surface-2)' : 'var(--surface)',
+    color: 'var(--text)',
+  }),
 };
 
 function SelectorCreatable<T>({
@@ -28,30 +40,15 @@ function SelectorCreatable<T>({
   creatable = true,
   isDisabled = false,
 }: SelectorCreatableProps<T>) {
-  const options: OptionType[] = useMemo(
-    () =>
-      items.map(item =>
-        mapItem
-          ? mapItem(item)
-          : { value: (item as any).id, label: (item as any).name, color: (item as any).color }
-      ),
-    [items, mapItem]
-  );
+  const options: OptionType[] = useMemo(() => items.map(mapItem), [items, mapItem]);
 
   const [selectedOption, setSelectedOption] = useState<OptionType | null>(
     () => options.find(opt => opt.value === valueId) || null
   );
 
   useEffect(() => {
-    const newOptions = items.map(item =>
-      mapItem
-        ? mapItem(item)
-        : { value: (item as any).id, label: (item as any).name, color: (item as any).color }
-    );
-
-    const found = newOptions.find(opt => opt.value === valueId) || null;
-    setSelectedOption(found);
-  }, [items, valueId, mapItem]);
+    setSelectedOption(options.find(opt => opt.value === valueId) || null);
+  }, [options, valueId]);
 
   useEffect(() => {
     if (selectedOption) {
@@ -63,7 +60,7 @@ function SelectorCreatable<T>({
     }
   }, [options, selectedOption, onChange]);
 
-  const handleChange = (newValue: any, actionMeta: any) => {
+  const handleChange = (newValue: SingleValue<OptionType>, actionMeta: ActionMeta<OptionType>) => {
     if (!newValue) {
       setSelectedOption(null);
       onChange(0);
@@ -79,35 +76,24 @@ function SelectorCreatable<T>({
     }
   };
 
-  const customStyles = {
-    control: (styles: any) => ({ ...styles, backgroundColor: '#1f1f1f', color: 'white' }),
-    singleValue: (styles: any) => ({ ...styles, color: 'white' }),
-    menu: (styles: any) => ({ ...styles, backgroundColor: '#2e2e2e', zIndex: 9999 }),
-    menuPortal: (styles: any) => ({ ...styles, zIndex: 9999 }),
-    option: (styles: any, { isFocused }: any) => ({
-      ...styles,
-      backgroundColor: isFocused ? '#3a3a3a' : '#2e2e2e',
-      color: 'white',
-    }),
+  const selectProps: Props<OptionType, false> = {
+    isDisabled,
+    isClearable: true,
+    options,
+    value: selectedOption,
+    onChange: handleChange,
+    styles: customStyles,
+    menuPortalTarget: document.body,
   };
-
-  const SelectComponent = creatable ? CreatableSelect : Select;
 
   return (
     <div>
       <label className="block mb-1 text-sm font-medium text-white">{label}</label>
-      <SelectComponent
-        isDisabled={isDisabled}
-        isClearable
-        options={options}
-        value={selectedOption}
-        onChange={handleChange}
-        styles={customStyles}
-        placeholder={creatable
-          ? `Select or create ${label.toLowerCase()}`
-          : `Select ${label.toLowerCase()}`}
-        menuPortalTarget={document.body}
-      />
+      {creatable ? (
+        <CreatableSelect {...selectProps} placeholder={`Select or create ${label.toLowerCase()}`} />
+      ) : (
+        <Select {...selectProps} placeholder={`Select ${label.toLowerCase()}`} />
+      )}
     </div>
   );
 }

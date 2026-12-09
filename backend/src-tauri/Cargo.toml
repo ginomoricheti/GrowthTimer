@@ -1,12 +1,13 @@
 [package]
-name = "app"
-version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
-license = ""
-repository = ""
+name = "growth-timer"
+version = "0.4.0"
+description = "A timer tracker app"
+authors = ["Gino Morichetti"]
+license = "MIT"
+repository = "https://github.com/ginomoricheti/GrowthTimer"
 edition = "2021"
 rust-version = "1.77.2"
+
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -23,9 +24,17 @@ serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 tauri = { version = "2.6.2", features = [] }
 tauri-plugin-log = "2"
-rusqlite = { version = "0.37.0", features = ["bundled"] }
-polars = { version = "0.50.0", features = ["lazy", "parquet", "csv", "json"] }
+rusqlite = { version = "0.37.0", features = ["bundled", "backup"] }
+csv = "1"
+tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2.4.0"
+
+# Only Windows needs it (sleep prevention, native error box); see utils/system.rs.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61.3", features = ["Win32_System_Power", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tempfile = "3"
 
 [profile.dev]
 # Configuración para desarrollo con mejor debugging

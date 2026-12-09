@@ -1,38 +1,471 @@
 use crate::db::pomodoro_queries;
 use crate::db::Database;
-use rusqlite::{Result, params};
-use crate::models::pomodoros::{PomodoroDTO, PomodoroCreate};
+use crate::error::AppError;
+use crate::models::pomodoros::{PomodoroCreate, PomodoroDTO, PomodoroUpdate};
+use crate::services::validation;
+use rusqlite::{params, Connection, OptionalExtension};
 
-pub fn fetch_all_pomodoros(db: &mut Database) -> Result<Vec<PomodoroDTO>, String> {
-  let conn = db.get_conn();
-  pomodoro_queries::get_all_pomodoros(conn).map_err(|e| e.to_string())
+/// Years the app accepts. Keeps the text range used by the query well-formed.
+const SUPPORTED_YEARS: std::ops::RangeInclusive<i32> = 1970..=2999;
+
+pub fn fetch_pomodoros_of_year(db: &mut Database, year: i32) -> Result<Vec<PomodoroDTO>, AppError> {
+    if !SUPPORTED_YEARS.contains(&year) {
+        return Err(AppError::Validation(format!(
+            "Year must be between {} and {}.",
+            SUPPORTED_YEARS.start(),
+            SUPPORTED_YEARS.end()
+        )));
+    }
+    Ok(pomodoro_queries::get_pomodoros_of_year(
+        db.get_conn(),
+        year,
+    )?)
 }
 
-pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(), rusqlite::Error> {
-  let conn = db.get_conn();
-  conn.execute(
-    "
-    INSERT INTO pomodoros (minutes, id_project, id_task, id_goal)
-    VALUES (?1, ?2, ?3, ?4)
-    ",
-    params![
-      pomodoro.minutes,
-      pomodoro.id_project,
-      pomodoro.id_task,
-      pomodoro.id_goal,
-    ],
-  )?;
-  
-  Ok(())
+/// What a saved session holds, checked.
+struct Session {
+    minutes: i32,
+    id_project: i32,
+    id_task: i32,
+    id_goal: Option<i32>,
 }
 
-pub fn delete_pomodoro(db: &mut Database, pomodoro_id: i32 ) -> Result<(), rusqlite::Error> {
-  let conn = db.get_conn();
+/// The rules for creating and for editing a session are the same.
+fn validate_session(
+    conn: &Connection,
+    minutes: i32,
+    id_project: i32,
+    id_task: i32,
+    id_goal: Option<i32>,
+) -> Result<Session, AppError> {
+    let minutes = validation::positive("Minutes", minutes)?;
+    if minutes > validation::MAX_SESSION_MINUTES {
+        return Err(AppError::Validation(format!(
+            "A session cannot be longer than {} minutes.",
+            validation::MAX_SESSION_MINUTES
+        )));
+    }
+    let id_project = validation::positive("Project", id_project)?;
+    let id_task = validation::positive("Task", id_task)?;
+    let id_goal = id_goal
+        .map(|id| validation::positive("Goal", id))
+        .transpose()?;
 
-  conn.execute(
-    "DELETE FROM pomodoros WHERE id = ?1",
-    params![pomodoro_id],
-  )?;
+    // A goal counts the sessions of its own project only.
+    if let Some(goal) = id_goal {
+        let goal_project: Option<i32> = conn
+            .query_row(
+                "SELECT id_project FROM goals WHERE id = ?1",
+                [goal],
+                |row| row.get(0),
+            )
+            .optional()?;
+        // An unknown goal is left to the foreign key, which reports it.
+        if goal_project.is_some_and(|project| project != id_project) {
+            return Err(AppError::Validation(
+                "That goal belongs to a different project.".into(),
+            ));
+        }
+    }
 
-  Ok(())
+    Ok(Session {
+        minutes,
+        id_project,
+        id_task,
+        id_goal,
+    })
+}
+
+pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(), AppError> {
+    let conn = db.get_conn();
+    let session = validate_session(
+        conn,
+        pomodoro.minutes,
+        pomodoro.id_project,
+        pomodoro.id_task,
+        pomodoro.id_goal,
+    )?;
+
+    conn.execute(
+        "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal) VALUES (?1, ?2, ?3, ?4)",
+        params![
+            session.minutes,
+            session.id_project,
+            session.id_task,
+            session.id_goal
+        ],
+    )?;
+
+    Ok(())
+}
+
+/// Fixes a wrongly logged session. Its date does not change.
+pub fn update_pomodoro(db: &mut Database, pomodoro: &PomodoroUpdate) -> Result<(), AppError> {
+    let id = validation::positive("Session", pomodoro.id)?;
+    let conn = db.get_conn();
+    let session = validate_session(
+        conn,
+        pomodoro.minutes,
+        pomodoro.id_project,
+        pomodoro.id_task,
+        pomodoro.id_goal,
+    )?;
+
+    let changed = conn.execute(
+        "UPDATE pomodoros SET minutes = ?1, id_project = ?2, id_task = ?3, id_goal = ?4 WHERE id = ?5",
+        params![
+            session.minutes,
+            session.id_project,
+            session.id_task,
+            session.id_goal,
+            id
+        ],
+    )?;
+
+    if changed == 0 {
+        return Err(AppError::Validation(
+            "That session no longer exists. Refresh and try again.".into(),
+        ));
+    }
+    Ok(())
+}
+
+pub fn delete_pomodoro(db: &mut Database, pomodoro_id: i32) -> Result<(), AppError> {
+    db.get_conn()
+        .execute("DELETE FROM pomodoros WHERE id = ?1", params![pomodoro_id])?;
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::migrations;
+
+    fn migrated_db() -> Database {
+        let mut db = Database::new_in_memory().unwrap();
+        migrations::migrate(db.get_conn()).unwrap();
+        db
+    }
+
+    fn session(
+        minutes: i32,
+        id_project: i32,
+        id_goal: Option<i32>,
+        id_task: i32,
+    ) -> PomodoroCreate {
+        PomodoroCreate {
+            minutes,
+            id_project,
+            id_goal,
+            id_task,
+        }
+    }
+
+    fn count(db: &mut Database) -> usize {
+        db.get_conn()
+            .query_row("SELECT COUNT(*) FROM pomodoros", [], |row| row.get(0))
+            .unwrap()
+    }
+
+    fn minutes_in(db: &mut Database, year: i32) -> Vec<i32> {
+        fetch_pomodoros_of_year(db, year)
+            .unwrap()
+            .iter()
+            .map(|p| p.minutes)
+            .collect()
+    }
+
+    #[test]
+    fn only_the_requested_year_is_returned_including_its_edges() {
+        let mut db = migrated_db();
+        db.get_conn()
+            .execute_batch(
+                "
+                DELETE FROM pomodoros;
+                INSERT INTO pomodoros (minutes, id_project, id_task, created_at) VALUES (1, 1, 1, '2024-12-31 23:59:59');
+                INSERT INTO pomodoros (minutes, id_project, id_task, created_at) VALUES (2, 1, 1, '2025-01-01 00:00:00');
+                INSERT INTO pomodoros (minutes, id_project, id_task, created_at) VALUES (3, 1, 1, '2025-12-31 23:59:59');
+                INSERT INTO pomodoros (minutes, id_project, id_task, created_at) VALUES (4, 1, 1, '2026-01-01 00:00:00');
+                ",
+            )
+            .unwrap();
+
+        assert_eq!(minutes_in(&mut db, 2024), [1]);
+        assert_eq!(minutes_in(&mut db, 2025), [2, 3]);
+        assert_eq!(minutes_in(&mut db, 2026), [4]);
+        assert_eq!(minutes_in(&mut db, 2027), Vec::<i32>::new());
+    }
+
+    #[test]
+    fn rejects_years_outside_the_supported_range() {
+        let mut db = migrated_db();
+
+        for year in [0, 1969, 3000, -5] {
+            assert!(
+                matches!(
+                    fetch_pomodoros_of_year(&mut db, year),
+                    Err(AppError::Validation(_))
+                ),
+                "{year}"
+            );
+        }
+    }
+
+    #[test]
+    fn saves_a_valid_session() {
+        let mut db = migrated_db();
+        let before = count(&mut db);
+
+        insert_pomodoro(&mut db, &session(45, 1, Some(1), 2)).unwrap();
+
+        assert_eq!(count(&mut db), before + 1);
+    }
+
+    #[test]
+    fn a_session_without_a_goal_is_saved_with_a_null_goal() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(&mut db, &session(30, 1, None, 1)).unwrap();
+
+        let goal: Option<i32> = db
+            .get_conn()
+            .query_row(
+                "SELECT id_goal FROM pomodoros ORDER BY id DESC LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(goal, None);
+    }
+
+    #[test]
+    fn a_goal_given_must_still_be_valid() {
+        let mut db = migrated_db();
+
+        assert!(matches!(
+            insert_pomodoro(&mut db, &session(30, 1, Some(0), 1)),
+            Err(AppError::Validation(_))
+        ));
+    }
+
+    #[test]
+    fn rejects_impossible_durations() {
+        let mut db = migrated_db();
+        let before = count(&mut db);
+
+        for minutes in [0, -5, validation::MAX_SESSION_MINUTES + 1] {
+            let result = insert_pomodoro(&mut db, &session(minutes, 1, Some(1), 1));
+            assert!(
+                matches!(result, Err(AppError::Validation(_))),
+                "{minutes} min"
+            );
+        }
+
+        assert_eq!(count(&mut db), before);
+    }
+
+    #[test]
+    fn rejects_non_positive_ids_such_as_the_creatable_selector_placeholder() {
+        let mut db = migrated_db();
+
+        assert!(matches!(
+            insert_pomodoro(&mut db, &session(30, 1, Some(1), -1)),
+            Err(AppError::Validation(_))
+        ));
+        assert!(matches!(
+            insert_pomodoro(&mut db, &session(30, 0, Some(1), 1)),
+            Err(AppError::Validation(_))
+        ));
+    }
+
+    #[test]
+    fn unknown_references_are_validation_errors_not_silent_inserts() {
+        let mut db = migrated_db();
+        let before = count(&mut db);
+
+        for (project, goal, task) in [(999, 1, 1), (1, 999, 1), (1, 1, 999)] {
+            let result = insert_pomodoro(&mut db, &session(30, project, Some(goal), task));
+            assert!(matches!(result, Err(AppError::Validation(_))));
+        }
+
+        assert_eq!(count(&mut db), before);
+    }
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+    use crate::db::migrations;
+
+    fn migrated_db() -> Database {
+        let mut db = Database::new_in_memory().unwrap();
+        migrations::migrate(db.get_conn()).unwrap();
+        db
+    }
+
+    /// Adds a second project with its own goal, plus a session of 30 minutes in project 1.
+    fn two_projects(db: &mut Database) -> i32 {
+        let conn = db.get_conn();
+        conn.execute_batch(
+            "
+            INSERT INTO projects (name, id_category, color) VALUES ('Second', 2, '#000000');
+            INSERT INTO goals (title, id_project, target_minutes) VALUES ('Second goal', 2, 60);
+            INSERT INTO pomodoros (minutes, id_project, id_goal, id_task) VALUES (30, 1, 1, 1);
+            ",
+        )
+        .unwrap();
+        conn.last_insert_rowid() as i32
+    }
+
+    fn row(db: &mut Database, id: i32) -> (i32, i32, i32, Option<i32>) {
+        db.get_conn()
+            .query_row(
+                "SELECT minutes, id_project, id_task, id_goal FROM pomodoros WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap()
+    }
+
+    fn edit(
+        id: i32,
+        minutes: i32,
+        id_project: i32,
+        id_goal: Option<i32>,
+        id_task: i32,
+    ) -> PomodoroUpdate {
+        PomodoroUpdate {
+            id,
+            minutes,
+            id_project,
+            id_goal,
+            id_task,
+        }
+    }
+
+    #[test]
+    fn fixes_the_minutes_project_task_and_goal_of_a_session() {
+        let mut db = migrated_db();
+        let id = two_projects(&mut db);
+
+        update_pomodoro(&mut db, &edit(id, 45, 2, Some(2), 3)).unwrap();
+
+        assert_eq!(row(&mut db, id), (45, 2, 3, Some(2)));
+    }
+
+    #[test]
+    fn a_session_can_lose_its_goal() {
+        let mut db = migrated_db();
+        let id = two_projects(&mut db);
+
+        update_pomodoro(&mut db, &edit(id, 30, 1, None, 1)).unwrap();
+
+        assert_eq!(row(&mut db, id).3, None);
+    }
+
+    #[test]
+    fn keeps_the_date_of_the_session() {
+        let mut db = migrated_db();
+        let id = two_projects(&mut db);
+        let date = |db: &mut Database| -> String {
+            db.get_conn()
+                .query_row(
+                    "SELECT created_at FROM pomodoros WHERE id = ?1",
+                    [id],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        let before = date(&mut db);
+
+        update_pomodoro(&mut db, &edit(id, 10, 1, None, 1)).unwrap();
+
+        assert_eq!(date(&mut db), before);
+    }
+
+    #[test]
+    fn totals_follow_the_edit() {
+        let mut db = migrated_db();
+        let id = two_projects(&mut db);
+        let project_total = |db: &mut Database, project: i32| -> i64 {
+            db.get_conn()
+                .query_row(
+                    "SELECT COALESCE((SELECT total_minutes FROM project_totals WHERE id = ?1), 0)",
+                    [project],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        let in_first = project_total(&mut db, 1);
+
+        update_pomodoro(&mut db, &edit(id, 30, 2, Some(2), 1)).unwrap();
+
+        assert_eq!(project_total(&mut db, 1), in_first - 30);
+        assert_eq!(project_total(&mut db, 2), 30);
+    }
+
+    #[test]
+    fn rejects_the_same_invalid_values_as_creating_one() {
+        let mut db = migrated_db();
+        let id = two_projects(&mut db);
+
+        for bad in [
+            edit(id, 0, 1, None, 1),
+            edit(id, validation::MAX_SESSION_MINUTES + 1, 1, None, 1),
+            edit(id, 30, 0, None, 1),
+            edit(id, 30, 1, None, -1),
+            edit(id, 30, 1, Some(0), 1),
+            edit(0, 30, 1, None, 1),
+            edit(id, 30, 999, None, 1), // unknown project
+            edit(id, 30, 1, None, 999), // unknown task
+        ] {
+            assert!(matches!(
+                update_pomodoro(&mut db, &bad),
+                Err(AppError::Validation(_))
+            ));
+        }
+        assert_eq!(row(&mut db, id), (30, 1, 1, Some(1)));
+    }
+
+    #[test]
+    fn a_goal_must_belong_to_the_sessions_project() {
+        let mut db = migrated_db();
+        let id = two_projects(&mut db);
+
+        // Goal 2 is project 2's.
+        let result = update_pomodoro(&mut db, &edit(id, 30, 1, Some(2), 1));
+
+        assert!(matches!(result, Err(AppError::Validation(m)) if m.contains("different project")));
+        assert_eq!(row(&mut db, id).3, Some(1));
+    }
+
+    #[test]
+    fn the_same_rule_applies_when_creating_a_session() {
+        let mut db = migrated_db();
+        two_projects(&mut db);
+
+        let result = insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                minutes: 20,
+                id_project: 1,
+                id_goal: Some(2),
+                id_task: 1,
+            },
+        );
+
+        assert!(matches!(result, Err(AppError::Validation(m)) if m.contains("different project")));
+    }
+
+    #[test]
+    fn editing_a_session_that_was_deleted_says_so() {
+        let mut db = migrated_db();
+        let id = two_projects(&mut db);
+        delete_pomodoro(&mut db, id).unwrap();
+
+        let result = update_pomodoro(&mut db, &edit(id, 30, 1, None, 1));
+
+        assert!(matches!(result, Err(AppError::Validation(m)) if m.contains("no longer exists")));
+    }
 }

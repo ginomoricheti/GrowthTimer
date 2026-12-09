@@ -1,30 +1,60 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import CountdownTimer from "../../features/timer/ui/CountdownTimer/CountdownTimer";
 import styles from "./PomodoroPage.module.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faAnglesLeft, faAnglesRight } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/features/slider/ui/Card/Card";
+import CardSkeleton from "@/features/slider/ui/Card/CardSkeleton";
+import GraphsSkeleton from "@/features/graphs/GraphsSkeleton";
+import BusyBar from "@/shared/ui/BusyBar";
+import { SkeletonGroup } from "@/shared/ui/Skeleton";
 import { Graphs } from "@/features/graphs/Graphs";
 import CustomSidebar from "@/features/sidebar/ui/CustomSidebar/CustomSidebar";
-import { IconProp } from "@fortawesome/fontawesome-svg-core";
+import ProjectDetail from "@/features/slider/ui/ProjectDetail/ProjectDetail";
+import LoadStatus from "@/shared/ui/LoadStatus";
+import { staggerStyle } from "@/shared/ui/stagger";
+import { withViewTransition } from "@/shared/utils/viewTransition";
+import useFlingScroll from "@/shared/hooks/useFlingScroll";
 
-import { useProjects } from "@/shared/context/ProjectsContext";
-import { useCategories } from "@/shared/context/CategoriesContext";
-import { useTasks } from "@/shared/context/TasksContext";
-import { usePomodoros } from "@/shared/context/PomodorosContext";
-import { useReports } from "@/shared/context/ReportsContext";
+import { useProjects, usePomodoros, useReports } from "@/shared/context/AppDataContext";
 
 const PomodoroPage = () => {
   const [showSecondPage, setShowSecondPage] = useState(false);
+  const flingRef = useFlingScroll();
 
-  const { projects } = useProjects();
-  const { categories } = useCategories();
-  const { tasks } = useTasks();
+  const { activeProjects: projects, projects: allProjects } = useProjects();
+
+  // The goal list plays its entrance again every time the page slides into view.
+  const [summaryVisits, setSummaryVisits] = useState(0);
+  const showSummary = () => {
+    setSummaryVisits((visits) => visits + 1);
+    setShowSecondPage(true);
+  };
+
+  // The card that opens into the detail view and the view itself share a
+  // view-transition-name, so the browser morphs one into the other. A name can
+  // only exist once at a time: the card has it while it is the origin of a
+  // transition that is not showing the detail, the detail has it while shown.
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [originId, setOriginId] = useState<number | null>(null);
+  const expandedProject = allProjects.find((project) => project.id === expandedId);
+
+  const openProject = (projectId: number) => {
+    flushSync(() => setOriginId(projectId)); // the old state needs the card named
+    void withViewTransition(() => setExpandedId(projectId));
+  };
+  const closeProject = () => {
+    void withViewTransition(() => setExpandedId(null)).then(() => setOriginId(null));
+  };
   const { pomodoros } = usePomodoros();
-  const { summary } = useReports();
+  const { summary, loading, refreshing } = useReports();
 
   return (
     <div className={styles.viewport}>
+      <LoadStatus />
+      {/* Reloading after the first load shows a subtle bar, and only when it takes a while. */}
+      <BusyBar label={refreshing && !loading ? "Updating your summary…" : null} />
       <div
         className={styles.slider}
         style={{
@@ -34,29 +64,61 @@ const PomodoroPage = () => {
         <CustomSidebar />
         {/* First view (Pomodoro) */}
         <div className={styles.page}>
-          <CountdownTimer
-            categories = {categories}
-            tasks = {tasks}
-            projects = {projects}
-            pomodoros = {pomodoros}
-          />
-          <button onClick={() => setShowSecondPage(true)} className={`${styles.navButton} ${styles.rightButton}`}>
-            <FontAwesomeIcon icon={faAnglesRight as unknown as IconProp} />
+          <CountdownTimer pomodoros={pomodoros} />
+          <button
+            onClick={showSummary}
+            className={`${styles.navButton} ${styles.rightButton}`}
+            aria-label="Show summary"
+          >
+            <FontAwesomeIcon icon={faAnglesRight} />
           </button>
         </div>
 
         {/* Second view (Resume) */}
         <div className={styles.page}>
-          <div className={styles.projectsSection}>
-            {projects.map((el) => (
-              <div className={styles.item} key={el.id}><Card projectId={Number(el.id)} /></div>
-            ))}
+          {/* One column for the project cards and the dashboard, so they line up and scroll together. */}
+          <div className={styles.summaryScroll}>
+            <div className={styles.summary}>
+              <section aria-label="Your projects">
+                <h2 className={styles.sectionTitle}>Projects</h2>
+                {loading ? (
+                  <SkeletonGroup label="Loading your projects" className={styles.projectsSection}>
+                    {[0, 1, 2].map((slot) => (
+                      <div className={styles.item} key={slot}><CardSkeleton /></div>
+                    ))}
+                  </SkeletonGroup>
+                ) : (
+                  <div className={styles.projectsSection} key={summaryVisits} ref={flingRef}>
+                    {projects.map((el, index) => (
+                      <div className={`${styles.item} stagger-item`} style={staggerStyle(index)} key={el.id}>
+                        <Card
+                          projectId={Number(el.id)}
+                          onOpen={openProject}
+                          viewTransitionName={originId === el.id && expandedId === null ? 'project-card' : undefined}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+              {loading ? (
+                <SkeletonGroup label="Loading your charts">
+                  <GraphsSkeleton />
+                </SkeletonGroup>
+              ) : (
+                <Graphs data={summary} />
+              )}
+            </div>
           </div>
-          <div className={styles.chartsSection}> 
-            <Graphs data={summary}/>
-          </div>
-          <button onClick={() => setShowSecondPage(false)} className={`${styles.navButton} ${styles.leftButton}`}>
-            <FontAwesomeIcon icon={faAnglesLeft as unknown as IconProp} />
+          {expandedProject && (
+            <ProjectDetail project={expandedProject} onClose={closeProject} viewTransitionName="project-card" />
+          )}
+          <button
+            onClick={() => setShowSecondPage(false)}
+            className={`${styles.navButton} ${styles.leftButton}`}
+            aria-label="Back to the timer"
+          >
+            <FontAwesomeIcon icon={faAnglesLeft} />
           </button>
         </div>
       </div>

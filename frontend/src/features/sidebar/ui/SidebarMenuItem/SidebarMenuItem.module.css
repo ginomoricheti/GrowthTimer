@@ -6,13 +6,35 @@
 .menuButton {
   display: flex;
   align-items: center;
+  width: 100%;
   padding: 8px;
   cursor: pointer;
   user-select: none;
+  /* a <button>: undo the global button look */
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.collapsed {
+  /* Folded: only the icon, centred in the 30px the rail leaves. */
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.menuButton svg {
+  flex-shrink: 0;
+}
+
+.subItem {
+  padding-left: 25px;
 }
 
 .menuButton:hover {
-  background-color: #414141;
+  background-color: color-mix(in srgb, var(--on-control) 12%, transparent);
 }
 
 .menuLabel {

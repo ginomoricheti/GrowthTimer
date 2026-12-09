@@ -1,121 +1,100 @@
-import "./CreateProjectPopup.css"
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
-import { useProjects } from '@/shared/context/ProjectsContext';
-import { useCategories } from '@/shared/context/CategoriesContext';
+import { toast } from 'react-toastify';
+import { getErrorMessage } from '@/shared/utils/errors';
+import { useCategories, useIntelligenceCatalog, useProjects } from '@/shared/context/AppDataContext';
+import ProjectFields, { DEFAULT_PROJECT_COLOR } from '../ProjectFields/ProjectFields';
+import { defaultsFor } from '@/features/intelligences/weights';
+import type { IntelligenceWeight } from '@/shared/types';
+import AnchoredPanel from '@/shared/ui/AnchoredPanel';
+import dialog from '@/shared/ui/dialog.module.css';
 
 const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
   const { createProject } = useProjects();
   const { categories } = useCategories();
-  
-  const [name, setName] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number>(0);
-  const [color, setColor] = useState('#3b82f6');
+  const { intelligences: catalog, categoryDefaults } = useIntelligenceCatalog();
 
-  const predefinedColors = [
-    '#3b82f6', '#ef4444', '#10b981', '#f59e0b', 
-    '#8b5cf6', '#f97316', '#ec4899', '#06b6d4',
-    '#84cc16', '#6366f1', '#ef4444', '#14b8a6'
-  ];
+  const [name, setName] = useState('');
+  // Until the user picks one, the first category applies (it may load after the dialog mounts).
+  const [pickedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const selectedCategoryId = pickedCategoryId ?? categories[0]?.id ?? 0;
+  const [color, setColor] = useState(DEFAULT_PROJECT_COLOR);
+  // Null until the user edits them: then the category's defaults apply and follow the category.
+  const [customWeights, setCustomWeights] = useState<IntelligenceWeight[] | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const suggested = defaultsFor(categoryDefaults, selectedCategoryId);
+  const weights = customWeights ?? suggested;
+  const categoryName = categories.find((category) => category.id === selectedCategoryId)?.name;
 
   useEffect(() => {
     if (!isOpen) {
       setName('');
-      setSelectedCategoryId(categories.length > 0 ? categories[0].id : 0);
-      setColor('#3b82f6');
+      setSelectedCategoryId(null);
+      setColor(DEFAULT_PROJECT_COLOR);
+      setCustomWeights(null);
     }
-  }, [isOpen, categories]);
+  }, [isOpen]);
 
   const handleConfirm = async () => {
-    await createProject({
-      name,
-      idCategory: selectedCategoryId,
-      color,
-    });
-    onClose();
+    setSubmitting(true);
+    try {
+      await createProject({
+        name,
+        idCategory: selectedCategoryId,
+        color,
+        intelligences: weights.length > 0 ? weights : undefined,
+      });
+      onClose();
+    } catch (error) {
+      // Keep the dialog open so nothing the user typed is lost.
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex items-center justify-center p-4">
-        <Dialog.Panel className="relative bg-[#2e2e2e] text-white p-6 rounded-2xl shadow-lg w-full max-w-md space-y-6">
-          <Dialog.Title className="text-xl font-semibold">Create Project</Dialog.Title>
+      <div className={dialog.overlay} />
+      <div className={dialog.wrap}>
+        <AnchoredPanel className={`${dialog.panel} ${dialog.scroll}`}>
+          <Dialog.Title className={dialog.title}>Create Project</Dialog.Title>
 
-          <div>
-            <label className="block mb-1 text-sm font-medium text-white">Project Name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Enter project name..."
-              className="w-full rounded p-2 bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-300"
-            />
-          </div>
+          <ProjectFields
+            name={name}
+            categoryId={selectedCategoryId}
+            color={color}
+            categories={categories}
+            intelligences={{
+              catalog,
+              value: weights,
+              suggested,
+              suggestedLabel: categoryName,
+              onChange: setCustomWeights,
+            }}
+            disabled={submitting}
+            onNameChange={setName}
+            onCategoryChange={setSelectedCategoryId}
+            onColorChange={setColor}
+          />
 
-          <div>
-            <label className="block mb-1 text-sm font-medium text-white">Category</label>
-            <select
-              value={selectedCategoryId}
-              onChange={(e) => setSelectedCategoryId(Number(e.target.value))}
-              className="w-full rounded p-2 bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-gray-300"
-            >
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id} className="bg-gray-700 text-white">
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block mb-2 text-sm font-medium text-white">Project Color (for the graph section)</label>
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <input
-                  id="inputColor"
-                  type="color"
-                  value={color}
-                  onChange={(e) => setColor(e.target.value)}
-                  className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer"
-                />
-                <span className="text-sm text-gray-300">Custom color: {color} </span>
-              </div>
-              <div className="grid grid-cols-6 gap-2">
-                {predefinedColors.map((presetColor) => (
-                  <button
-                    key={presetColor}
-                    type="button"
-                    onClick={() => setColor(presetColor)}
-                    className={`w-8 h-8 rounded-full border-2 transition-all hover:scale-110 appearance-none outline-none ${
-                      color === presetColor 
-                        ? 'border-white shadow-lg scale-110' 
-                        : 'border-gray-600 hover:border-gray-400'
-                    }`}
-                    style={{ backgroundColor: presetColor }}
-                    title={presetColor}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-          {/* Botones */}
-          <div className="flex justify-end gap-4 mt-4">
+          <div className={dialog.actions}>
             <button
-              className="px-4 py-2 bg-gray-600 rounded text-white hover:bg-gray-500"
+              className={dialog.btn}
               onClick={onClose}
             >
               Cancel
             </button>
             <button
-              className="px-4 py-2 bg-white rounded text-white cursor-pointer hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
-              disabled={!name.trim() || !selectedCategoryId}
+              className={`${dialog.btn} ${dialog.primary}`}
+              disabled={!name.trim() || !selectedCategoryId || submitting}
               onClick={handleConfirm}
             >
               Confirm
             </button>
           </div>
-        </Dialog.Panel>
+        </AnchoredPanel>
       </div>
     </Dialog>
   );

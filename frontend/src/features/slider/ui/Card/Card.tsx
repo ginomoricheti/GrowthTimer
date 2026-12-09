@@ -1,20 +1,31 @@
-import { useProjects } from "@/shared/context/ProjectsContext";
+import { useProjects } from "@/shared/context/AppDataContext";
+import { activeGoal } from "@/shared/utils/goals";
 import styles from './Card.module.css';
 
 type CardProps = {
   projectId: number;
+  /** Opens the project's detail view. */
+  onOpen?: (projectId: number) => void;
+  /** Set while this card is the one morphing into (or out of) the detail view. */
+  viewTransitionName?: string;
 };
 
-const Card = ({ projectId }: CardProps) => {
+const Card = ({ projectId, onOpen, viewTransitionName }: CardProps) => {
   const { projects } = useProjects();
 
   const data = projects.find(p => p.id === projectId);
   if (!data) return null;
 
   const hours = Math.floor(data.totalTimeMinutes / 60);
-  const minutes = data.totalTimeMinutes % 60;
 
-  const currentGoal = data.goals?.find(goal => !goal.isCompleted);
+  const currentGoal = activeGoal(data.goals);
+
+  const truncateText = (text: string, maxLenght: number) => {
+    if (text.length > maxLenght) {
+      return text.slice(0, 6) + "...";
+    }
+    return text;
+  }
 
   let goalInfo = null;
   if (currentGoal) {
@@ -24,30 +35,38 @@ const Card = ({ projectId }: CardProps) => {
 
     goalInfo = (
       <>
-        <p>
-          <span>Actual Goal:</span> {currentGoal.title}
-        </p>
-        <p>
-          <span>Remaining Time:</span> {remainingHours}h {remainingMins}m
-        </p>
+        <div className={styles.activeGoal}>
+          <p>
+            <span>Actual Goal:</span> {truncateText(currentGoal.title, 12)}
+          </p>
+          <p>
+            <span>Remaining:</span> {remainingHours}h {remainingMins}m
+          </p>
+        </div>
       </>
     );
   } else {
-    goalInfo = 
-    <>
-      <p><span>Actual Goal:</span> No available goals</p>
-    </>
+    goalInfo =
+      <>
+        <p><span>Actual Goal:</span> No available goals</p>
+      </>
   }
 
   return (
-    <div className={styles.cardBox}>
-      <h3>{data.name}</h3>
+    <button
+      type="button"
+      className={styles.cardBox}
+      style={{ viewTransitionName }}
+      onClick={() => onOpen?.(projectId)}
+      aria-label={`Open ${data.name} details`}
+      data-project-card={projectId}
+    >
+      <p className={styles.time}><span>{hours}h</span></p>
+      <h3>{truncateText(data.name, 15)}</h3>
       <div className={styles.details}>
-        <p><span>Type:</span> {data.categoryName}</p>
-        <p><span>Total time:</span> {hours}h {minutes}m</p>
         {goalInfo}
       </div>
-    </div>
+    </button>
   );
 };
 

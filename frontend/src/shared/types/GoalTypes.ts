@@ -13,3 +13,9 @@ export interface GoalPost {
   idProject: number;
   targetMinutes: number;
 }
+
+export interface GoalPut {
+  id: number;
+  title: string;
+  targetMinutes: number;
+}

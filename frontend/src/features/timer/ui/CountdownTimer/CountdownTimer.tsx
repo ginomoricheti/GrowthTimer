@@ -1,32 +1,55 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import styles from './CountdownTimer.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
-import EndSessionPopup from '../EndSessionPopup/EndSessionPopup';
+import useTimerShortcuts from '../../hooks/useTimerShortcuts';
+import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
+import {
+  clearPendingSession,
+  loadPendingSession,
+  loadSettings,
+  savePendingSession,
+  saveSettings,
+} from '../../storage';
+import ConfirmDialog from '@/shared/ui/ConfirmDialog';
+import { Skeleton } from '@/shared/ui/Skeleton';
+import { getErrorMessage } from '@/shared/utils/errors';
+import EndSessionPopup, { EndSessionData } from '../EndSessionPopup/EndSessionPopup';
 import SettingsPopup from '../SettingsPopup/SettingsPopup';
+import RollingDigits from '../RollingDigits/RollingDigits';
+import SessionComplete from '../SessionComplete/SessionComplete';
+import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionCompletion';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
-import { CategoryGet, ProjectGet, TaskGet, PomodoroRecordGet } from '@/shared/types';
-import { IconProp } from "@fortawesome/fontawesome-svg-core";
-import { invoke } from '@tauri-apps/api/core';
+import { PomodoroRecordGet } from '@/shared/types';
+import { usePomodoros } from "@/shared/context/AppDataContext";
+import { toLocalDateStr } from '@/shared/utils/date';
+import { minutesWorkedOn } from '@/shared/utils/pomodoros';
+
+/** Sessions are stored in whole minutes, so shorter ones can't be saved. */
+const MIN_SESSION_SECONDS = 60;
 
 interface CountdownTimerProps {
-  categories: CategoryGet[],
-  tasks: TaskGet[],
-  projects: ProjectGet[],
   pomodoros: PomodoroRecordGet[],
 }
 
-const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTimerProps) => {
+const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState(false);
 
-  const [workTime, setWorkTime] = useState(50);
-  const [breakTime, setBreakTime] = useState(10);
+  const [{ workTime, breakTime }, setSettings] = useState(loadSettings);
 
-  const [sessionStartSeconds, setSessionStartSeconds] = useState(0);
+  // Work that a previous run left unsaved (crash, killed process): offered again
+  // before anything else, since the new timer starts from zero.
+  const [recovered, setRecovered] = useState(() => {
+    const pending = loadPendingSession();
+    return pending && pending.workedSeconds >= MIN_SESSION_SECONDS ? pending : null;
+  });
+  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
+  const [completion, setCompletion] = useState<SessionCompletion | null>(null);
+
+  const { addPomodoro, loading } = usePomodoros();
 
   const date = new Date();
   const day = date.toLocaleDateString('en-US', { weekday: 'long' });
@@ -48,20 +71,58 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
   const {
     timeLeft,
     isActive,
+    isBreak,
+    status,
     start,
     stop,
     reset: resetTimer,
     workedSeconds: sessionWorkedSeconds,
-  } = usePomodoroTimer({
-    workTime,
-    breakTime,
-    onModeChange: (breakMode) => {
-      document.documentElement.style.backgroundColor = breakMode ? '#4287f5' : '#53ae5e';
-    }
-  });
+  } = usePomodoroTimer({ workTime, breakTime });
 
-  // Calcular el tiempo total trabajado de manera más simple
-  const totalWorkedSeconds = sessionStartSeconds + sessionWorkedSeconds;
+  useTimerShortcuts({ isActive, start, stop, reset: resetTimer });
+
+  // Keep the session in progress on disk, so a crash does not lose it.
+  const hadWork = useRef(false);
+  useEffect(() => {
+    if (sessionWorkedSeconds > 0) {
+      savePendingSession(sessionWorkedSeconds);
+      hadWork.current = true;
+    } else if (hadWork.current) {
+      clearPendingSession();
+      hadWork.current = false;
+    }
+  }, [sessionWorkedSeconds]);
+
+  // Closing the window must not silently throw away a session that can be saved.
+  const hasUnsavedWork = sessionWorkedSeconds >= MIN_SESSION_SECONDS;
+  useCloseGuard(hasUnsavedWork, () => setIsCloseConfirmOpen(true));
+
+  // Colour is not the only signal of the phase: it is also written out (and
+  // announced to screen readers when it changes).
+  const phaseLabel =
+    status === 'idle' ? 'Ready' : status === 'paused' ? 'Paused' : isBreak ? 'Break' : 'Work';
+  const minutesLeft = Math.floor(timeLeft / 60);
+  const secondsLeft = timeLeft % 60;
+
+  // The page background follows the timer through CSS (see index.css).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (status === 'idle') {
+      delete root.dataset.timer;
+    } else {
+      root.dataset.timer = status === 'paused' ? 'paused' : isBreak ? 'break' : 'work';
+    }
+  }, [status, isBreak]);
+
+  // Today's total = what is already saved (so it survives restarts and always
+  // matches the history) + the session in progress.
+  const todayKey = toLocalDateStr(date);
+  const savedTodaySeconds = useMemo(
+    () => minutesWorkedOn(pomodoros, new Date()) * 60,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- todayKey makes it roll over at midnight
+    [pomodoros, todayKey]
+  );
+  const totalWorkedSeconds = savedTodaySeconds + sessionWorkedSeconds;
 
   // Formatting hours and minutes
   const hours = Math.floor(totalWorkedSeconds / 3600);
@@ -69,9 +130,10 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
   const formattedWorkedTime = `${hours}h ${minutes}m`;
 
   const handleSettingsSave = (newWorkTime: number, newBreakTime: number) => {
-    setWorkTime(newWorkTime);
-    setBreakTime(newBreakTime);
-    
+    const settings = { workTime: newWorkTime, breakTime: newBreakTime };
+    setSettings(settings);
+    saveSettings(settings);
+
     if (isActive) {
       stop();
       resetTimer();
@@ -82,53 +144,78 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
     }
   };
 
-  const handleReset = () => {
-    resetTimer();
-    setSessionStartSeconds(0);
-  };
-
-  const handleEndSession = async ({ project, goal, task }: any) => {
-    if (sessionWorkedSeconds <= 0) {
-      toast.error('Work time empty');
-      handleReset();
+  const handleOpenEndSession = () => {
+    if (sessionWorkedSeconds < MIN_SESSION_SECONDS) {
+      toast.warning('Work at least 1 minute before ending the session.');
       return;
     }
-
-    const workedMinutes = Math.floor(sessionWorkedSeconds / 60);
-
-    try {
-      await invoke('create_pomodoro', {
-        pomodoro: {
-          minutes: workedMinutes,
-          idProject: project.id,
-          idTask: Number(task),
-          idGoal: goal.id,
-        }
-      });
-      toast.success('Pomodoro saved correctly.');
-      
-      setSessionStartSeconds(prev => prev + sessionWorkedSeconds);
-      resetTimer();
-
-    } catch (error) {
-      console.error('Error making pomodoro:', error);
-      toast.error('Error saving pomodoro');
-    }
-
-    setIsPopupOpen(false);
+    stop();
+    setIsPopupOpen(true);
   };
+
+  const handleEndSession = async ({ project, goal, task }: EndSessionData) => {
+    const workedMinutes = Math.floor((recovered?.workedSeconds ?? sessionWorkedSeconds) / 60);
+
+    // A failure propagates to the popup, which shows it and stays open; the
+    // session is only reset once it has really been saved.
+    await addPomodoro({
+      minutes: workedMinutes,
+      idProject: project.id,
+      idTask: Number(task),
+      idGoal: goal?.id,
+    });
+    setCompletion(
+      buildCompletion({
+        minutes: workedMinutes,
+        projectName: project.name,
+        goal: goal && {
+          title: goal.title,
+          completedMinutes: goal.completedMinutes,
+          targetMinutes: goal.targetMinutes,
+        },
+      })
+    );
+
+    if (recovered) {
+      clearPendingSession();
+      setRecovered(null);
+    }
+    resetTimer();
+  };
+
+  const handleCloseWithoutSaving = async () => {
+    clearPendingSession();
+    try {
+      await closeWindow();
+    } catch (error) {
+      // Still here: the session goes on, so keep protecting it.
+      savePendingSession(sessionWorkedSeconds);
+      setIsCloseConfirmOpen(false);
+      toast.error(`Could not close the window: ${getErrorMessage(error)}`);
+    }
+  };
+
+  const unsavedMinutes = Math.floor((recovered?.workedSeconds ?? sessionWorkedSeconds) / 60);
 
   return (
     <>
       <div className={styles.timerBox}>
         <h3 className={styles.dateTitle}>
-          {`${day} ${dayOfMonth} of ${nameMont}`} | {ctime}
+          {`${day} ${dayOfMonth} of ${nameMont}`} | <span key={ctime} className={styles.fadeIn}>{ctime}</span>
         </h3>
 
-        <div className={styles.timerDisplay}>
-          <span>{String(Math.floor(timeLeft / 60)).padStart(2, '0')}</span>
-          <span>:</span>
-          <span>{String(timeLeft % 60).padStart(2, '0')}</span>
+        <p className={styles.phaseLabel} role="status">
+          <span key={phaseLabel} className={styles.fadeIn}>{phaseLabel}</span>
+        </p>
+
+        <div
+          className={styles.timerDisplay}
+          role="timer"
+          aria-label={`${minutesLeft} minutes ${secondsLeft} seconds left`}
+        >
+          <RollingDigits value={minutesLeft} />
+          <span className={styles.colon} aria-hidden="true">:</span>
+          <RollingDigits value={secondsLeft} />
         </div>
 
         <div className={styles.timerButtons}>
@@ -136,35 +223,76 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
             className={`${isActive ? styles.inactiveButton : styles.start}`}
             onClick={start}
             disabled={isActive}
+            aria-label="Start timer"
+            title="Start (Space)"
           >
-            <FontAwesomeIcon icon={faPlay as unknown as IconProp} />
+            <FontAwesomeIcon icon={faPlay} />
           </button>
           <button
             className={`${!isActive ? styles.inactiveButton : styles.stop}`}
             onClick={stop}
             disabled={!isActive}
+            aria-label="Pause timer"
+            title="Pause (Space)"
           >
-            <FontAwesomeIcon icon={faPause as unknown as IconProp} />
+            <FontAwesomeIcon icon={faPause} />
           </button>
-          <button className={styles.reset} onClick={handleReset}>
-            <FontAwesomeIcon icon={faRotateRight as unknown as IconProp} />
+          <button
+            className={styles.reset}
+            onClick={resetTimer}
+            aria-label="Reset timer"
+            title="Reset (R, while not running)"
+          >
+            <FontAwesomeIcon icon={faRotateRight} />
           </button>
         </div>
 
-        <button className={styles.offButton} onClick={() => { stop(); setIsPopupOpen(true); }}>
+        <button className={styles.offButton} onClick={handleOpenEndSession}>
           END SESSION
         </button>
+
+        {completion && <SessionComplete completion={completion} onDismiss={() => setCompletion(null)} />}
 
         <EndSessionPopup
           isOpen={isPopupOpen}
           onClose={() => setIsPopupOpen(false)}
           onConfirm={handleEndSession}
-          projects={projects.map(p => ({
-            ...p,
-            goals: p.goals?.filter(g => g.id === p.id)
-          }))}
-          categories={categories}
-          tasks={tasks}
+        />
+
+        <ConfirmDialog
+          isOpen={isCloseConfirmOpen}
+          title="Close Growth Timer?"
+          message={`You have ${unsavedMinutes} minutes of work that has not been saved.`}
+          onDismiss={() => setIsCloseConfirmOpen(false)}
+          actions={[
+            {
+              label: 'Save session',
+              tone: 'primary',
+              onClick: () => {
+                setIsCloseConfirmOpen(false);
+                handleOpenEndSession();
+              },
+            },
+            { label: 'Keep working', onClick: () => setIsCloseConfirmOpen(false) },
+            { label: 'Close without saving', tone: 'danger', onClick: () => void handleCloseWithoutSaving() },
+          ]}
+        />
+
+        <ConfirmDialog
+          isOpen={recovered !== null && !isPopupOpen}
+          title="Unsaved session found"
+          message={`Growth Timer closed unexpectedly with ${unsavedMinutes} minutes of work that was never saved. Do you want to save it now?`}
+          actions={[
+            { label: 'Save it', tone: 'primary', onClick: () => setIsPopupOpen(true) },
+            {
+              label: 'Discard',
+              tone: 'danger',
+              onClick: () => {
+                clearPendingSession();
+                setRecovered(null);
+              },
+            },
+          ]}
         />
 
         <SettingsPopup
@@ -176,15 +304,25 @@ const CountdownTimer = ({ categories, tasks, projects, pomodoros }: CountdownTim
         />
       </div>
 
-      <button className={styles.settingsButton} onClick={() => setIsSettingsPopupOpen(true)}>
-        <FontAwesomeIcon icon={faGear as unknown as IconProp} />
+      <button
+        className={styles.settingsButton}
+        onClick={() => setIsSettingsPopupOpen(true)}
+        aria-label="Timer settings"
+      >
+        <FontAwesomeIcon icon={faGear} />
       </button>
 
       <h4 className={styles.currentTimeDetails}>
-        You've worked for <span>{formattedWorkedTime}</span>
+        You've worked for{' '}
+        {loading ? (
+          // Until the saved sessions arrive the total would read a wrong "0h 0m".
+          <Skeleton width={48} height={14} className={styles.skeletonInline} />
+        ) : (
+          <span key={formattedWorkedTime} className={styles.fadeIn}>{formattedWorkedTime}</span>
+        )}
       </h4>
 
-      <HeatMap data={pomodoros}/>
+      <HeatMap data={pomodoros} loading={loading} />
     </>
   );
 };
