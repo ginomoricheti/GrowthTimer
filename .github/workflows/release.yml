@@ -5,7 +5,8 @@ name: Release
 #   feat -> minor, fix/perf -> patch, breaking -> major (minor while 0.x),
 #   anything else (docs, chore, ci, test, refactor...) -> no release.
 # Nothing is edited by hand: this workflow bumps the version, writes the
-# changelog, tags, builds the installer and publishes the GitHub release.
+# changelog, tags, builds the installers (Windows, and Linux AppImage + deb)
+# and publishes the GitHub release.
 
 on:
   push:
@@ -61,10 +62,22 @@ jobs:
           path: ${{ runner.temp }}/release-notes.md
 
   build:
-    name: Build and publish (Windows)
+    name: Build installer (${{ matrix.name }})
     needs: version
     if: needs.version.outputs.released == 'true'
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            args: ""
+          # 22.04 on purpose: an AppImage runs on systems with a glibc at least
+          # as new as the one it was built on, so build on an older one.
+          - name: Linux
+            os: ubuntu-22.04
+            args: --bundles appimage,deb
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: write
     steps:
@@ -72,10 +85,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.version.outputs.sha }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-notes
-          path: ${{ runner.temp }}
+      - name: Install the Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -99,10 +113,20 @@ jobs:
           tagName: ${{ needs.version.outputs.tag }}
           releaseName: Growth Timer ${{ needs.version.outputs.tag }}
           releaseDraft: false
+          args: ${{ matrix.args }}
           # Version-less asset names, so download links don't change per release.
           assetNamePattern: GrowthTimer_[platform]_[arch][setup][ext]
-      - name: Write the release notes
-        shell: bash
-        env:
+
+  notes:
+    name: Write the release notes
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+      - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "${{ needs.version.outputs.tag }}" --notes-file "$RUNNER_TEMP/release-notes.md"
+        run: gh release edit "${{ needs.version.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md

@@ -13,7 +13,7 @@
 
 GrowthTimer helps you structure your focus time, set measurable goals, and visualize progress — perfect for developers, students, and professionals working toward certifications or skill mastery.
 
-The installer is for Windows; the code also builds and tests on Linux and macOS (see [CONTRIBUTING.md](CONTRIBUTING.md)). Everything stays on your computer: there is no account and no network access is needed.
+There are installers for Windows and Linux (AppImage and `.deb`); the code also builds on macOS (see [CONTRIBUTING.md](CONTRIBUTING.md)). Everything stays on your computer: there is no account and no network access is needed.
 
 ---
 
@@ -45,6 +45,19 @@ Ideal for:
 ## **Installation**
 
 Download the installer from the [latest release](https://github.com/ginomoricheti/GrowthTimer/releases/latest) and run it.
+
+**Linux:**
+
+```bash
+# AppImage: runs anywhere with a recent glibc, no install
+chmod +x GrowthTimer_linux_amd64.AppImage
+./GrowthTimer_linux_amd64.AppImage
+
+# Debian / Ubuntu
+sudo apt install ./GrowthTimer_linux_amd64.deb
+```
+
+The app needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`), which the `.deb` pulls in by itself.
 
 To build it yourself or contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -80,7 +93,8 @@ To build it yourself or contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 Sessions, projects and goals live in a SQLite database at:
 
 ```
-%APPDATA%\com.ginomoricheti.growthtimer\database.db
+%APPDATA%\com.ginomoricheti.growthtimer\database.db                 (Windows)
+~/.local/share/com.ginomoricheti.growthtimer/database.db              (Linux)
 ```
 
 Before upgrading the database format the app writes a copy next to it

@@ -14,7 +14,7 @@ feature branch ──PR──▶ dev ──PR (merge commit)──▶ main ─�
   2. pick the version (table below), or stop if nothing is releasable
   3. write it in Cargo.toml + Cargo.lock and update CHANGELOG.md
   4. commit "chore(release): vX.Y.Z", tag it, push to main
-  5. build the Windows installer and publish the GitHub release
+  5. build the installers (Windows; Linux AppImage + deb) and publish the release
 ```
 
 Everything lives in [`release.yml`](../.github/workflows/release.yml) and
@@ -63,8 +63,8 @@ take the version you want. This is how 0.4.0 ships.
 
 ## When something goes wrong
 
-- **The installer build failed** after the tag was pushed: re-run the failed
-  `Build and publish` job; it builds the tagged commit and attaches to the
+- **An installer build failed** after the tag was pushed: re-run the failed
+  `Build installer` job (each OS is independent); it builds the tagged commit and attaches to the
   same release.
 - **A release should not have happened:** delete the release and the tag on
   GitHub (`git push origin :refs/tags/vX.Y.Z`) and revert the

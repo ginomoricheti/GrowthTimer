@@ -45,6 +45,7 @@ they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 - Removed unused dependencies and dead code.
 
 ### Added
+- Linux installers (AppImage and `.deb`) next to the Windows one.
 - A dashboard on the summary page: KPIs, an intelligences radar (Gardner) that
   draws each project inside the total, daily/weekly/monthly time, and time by
   project, in the app's new light and dark themes (system or manual).
