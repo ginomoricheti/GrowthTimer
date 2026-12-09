@@ -12,7 +12,7 @@ feature branch ──PR──▶ dev ──PR (merge commit)──▶ main ─�
         ▼
   1. read the commits since the last v* tag
   2. pick the version (table below), or stop if nothing is releasable
-  3. write it in Cargo.toml + Cargo.lock and update CHANGELOG.md
+  3. write it in Cargo.toml + Cargo.lock, the README and CHANGELOG.md
   4. commit "chore(release): vX.Y.Z", tag it, push to main
   5. build the installers (Windows; Linux AppImage + deb) and publish the release
 ```
@@ -69,5 +69,9 @@ take the version you want. This is how 0.4.0 ships.
 - **A release should not have happened:** delete the release and the tag on
   GitHub (`git push origin :refs/tags/vX.Y.Z`) and revert the
   `chore(release)` commit; the next push recomputes from the previous tag.
-- **The push to `main` is rejected:** if `main` has branch protection, let
-  `github-actions[bot]` bypass it (the workflow pushes the version commit).
+- **`main` refuses the bot's push** (a rule that requires pull requests): the
+  workflow notices, pushes the version commit and the tag to a new branch
+  `release/vX.Y.Z`, builds from there, and opens a pull request into `main`.
+  Merge it with a **merge commit** to bring the version, changelog and README
+  in. That merge does not release again. To skip the extra pull request, let
+  `github-actions[bot]` bypass the rule in Settings → Rules.

@@ -98,5 +98,15 @@ class Cargo(unittest.TestCase):
         self.assertIn('version = "9.9.9"', new_lock)
 
 
+class Readme(unittest.TestCase):
+    def test_rewrites_only_the_marked_version(self):
+        text = "Version <!-- version -->0.3.2<!-- /version --> (not 0.3.2 here)"
+        self.assertEqual(r.set_readme_version(text, "0.4.0"), "Version <!-- version -->0.4.0<!-- /version --> (not 0.3.2 here)")
+
+    def test_needs_the_marker(self):
+        with self.assertRaises(ValueError):
+            r.set_readme_version("no marker", "1.0.0")
+
+
 if __name__ == "__main__":
     unittest.main()

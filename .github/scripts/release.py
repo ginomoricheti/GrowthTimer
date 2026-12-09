@@ -6,8 +6,8 @@ Used by .github/workflows/release.yml on every push to `main`:
 1. Read the commits since the last `v*` tag (Conventional Commits).
 2. Pick the bump: `feat` -> minor, `fix`/`perf` -> patch, a breaking change
    -> major (minor while the version is 0.x). Nothing releasable -> no release.
-3. Write the version into Cargo.toml and Cargo.lock (the only place the app
-   version lives) and move the notes into CHANGELOG.md.
+3. Write the version into Cargo.toml and Cargo.lock (the source of truth),
+   show it in the README and move the notes into CHANGELOG.md.
 
 It only edits files and reports through $GITHUB_OUTPUT: committing, tagging
 and building are the workflow's job. Standard library only.
@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CARGO_TOML = ROOT / "backend/src-tauri/Cargo.toml"
 CARGO_LOCK = ROOT / "backend/src-tauri/Cargo.lock"
 CHANGELOG = ROOT / "CHANGELOG.md"
+README = ROOT / "README.md"
 PACKAGE = "growth-timer"
 
 Version = tuple[int, int, int]
@@ -161,6 +162,17 @@ def set_cargo_version(cargo_toml: str, cargo_lock: str, version: str) -> tuple[s
     return toml, lock
 
 
+VERSION_MARKER = re.compile(r"(<!-- version -->).*?(<!-- /version -->)")
+
+
+def set_readme_version(text: str, version: str) -> str:
+    """Rewrites the version between the `<!-- version -->` markers of the README."""
+    new, count = VERSION_MARKER.subn(rf"\g<1>{version}\g<2>", text)
+    if count == 0:
+        raise ValueError("README.md has no <!-- version --> marker")
+    return new
+
+
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
 
@@ -211,6 +223,11 @@ def main() -> int:
         return 0
 
     new = format_version(version)
+    if git("tag", "--list", f"v{new}"):
+        # E.g. the tag sits on a release branch that was squash-merged, so it
+        # is not reachable from main: it still means "already released".
+        output(released="false")
+        return 0
     changelog, notes = release_changelog(
         CHANGELOG.read_text(encoding="utf-8"), new, datetime.date.today().isoformat(), commits
     )
@@ -223,6 +240,7 @@ def main() -> int:
     CARGO_TOML.write_text(toml, encoding="utf-8")
     CARGO_LOCK.write_text(lock, encoding="utf-8")
     CHANGELOG.write_text(changelog, encoding="utf-8")
+    README.write_text(set_readme_version(README.read_text(encoding="utf-8"), new), encoding="utf-8")
     Path(args.notes_file).write_text(notes + "\n", encoding="utf-8")
     output(released="true", version=new, tag=f"v{new}")
     return 0

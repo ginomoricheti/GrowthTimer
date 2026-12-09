@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     outputs:
       released: ${{ steps.plan.outputs.released }}
       tag: ${{ steps.plan.outputs.tag }}
@@ -48,14 +49,26 @@ jobs:
         if: steps.plan.outputs.released == 'true'
         env:
           TAG: ${{ steps.plan.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backend/src-tauri/Cargo.toml backend/src-tauri/Cargo.lock CHANGELOG.md
+          git add backend/src-tauri/Cargo.toml backend/src-tauri/Cargo.lock CHANGELOG.md README.md
           git commit -m "chore(release): $TAG [skip ci]"
           git tag -a "$TAG" -m "Growth Timer $TAG"
-          git push --atomic origin HEAD:main "$TAG"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if git push --atomic origin HEAD:main "$TAG"; then
+            echo "Pushed the version commit to main."
+          else
+            # A branch rule (pull request required) can refuse the bot. Release from
+            # a new branch instead, and ask for the commit to be merged back.
+            echo "::notice::main refused the push; releasing from release/$TAG and opening a pull request."
+            git push origin "HEAD:refs/heads/release/$TAG" "$TAG"
+            gh pr create --base main --head "release/$TAG" \
+              --title "chore(release): $TAG" \
+              --body "Brings the version, changelog and README of $TAG into main. Merge it with a **merge commit** so the tag stays in main's history." \
+              || echo "::warning::Could not open the pull request; open release/$TAG into main by hand."
+          fi
 
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.released == 'true'

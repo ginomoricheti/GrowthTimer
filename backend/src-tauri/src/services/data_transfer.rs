@@ -195,14 +195,14 @@ fn open_backup(path: &Path) -> Result<Connection, AppError> {
         ));
     }
 
-    let tables: usize = conn
+    let tables: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN (?1, ?2, ?3, ?4, ?5)",
             REQUIRED_TABLES,
             |row| row.get(0),
         )
         .map_err(|_| not_a_backup())?;
-    if tables != REQUIRED_TABLES.len() {
+    if tables != REQUIRED_TABLES.len() as i64 {
         return Err(not_a_backup());
     }
 

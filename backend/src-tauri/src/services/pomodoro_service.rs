@@ -163,9 +163,11 @@ mod tests {
     }
 
     fn count(db: &mut Database) -> usize {
-        db.get_conn()
+        let count: i64 = db
+            .get_conn()
             .query_row("SELECT COUNT(*) FROM pomodoros", [], |row| row.get(0))
-            .unwrap()
+            .unwrap();
+        count as usize
     }
 
     fn minutes_in(db: &mut Database, year: i32) -> Vec<i32> {
