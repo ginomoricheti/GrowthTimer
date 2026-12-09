@@ -17,6 +17,7 @@ const MIGRATIONS: &[Migration] = &[
     m002_remove_orphans,
     m003_derived_totals,
     m004_archive_projects,
+    m005_intelligences,
 ];
 
 pub const LATEST_VERSION: usize = MIGRATIONS.len();
@@ -95,6 +96,11 @@ fn m003_derived_totals(tx: &Transaction) -> rusqlite::Result<()> {
 /// Adds the `archived` flag to projects.
 fn m004_archive_projects(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(include_str!("migrations/004_archive_projects.sql"))
+}
+
+/// Gardner's intelligences, and the weights that spread each project over them.
+fn m005_intelligences(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/005_intelligences.sql"))
 }
 
 #[cfg(test)]
@@ -264,5 +270,124 @@ mod tests {
             )
             .unwrap();
         assert_eq!(tables, 0);
+    }
+
+    fn weights(conn: &Connection, id_project: i32) -> Vec<(i32, i32)> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT id_intelligence, weight FROM project_intelligences
+                 WHERE id_project = ?1 ORDER BY weight DESC, id_intelligence",
+            )
+            .unwrap();
+        stmt.query_map([id_project], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn gardners_eight_intelligences_are_seeded() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(count(&conn, "intelligences"), 8);
+        let keys: Vec<String> = conn
+            .prepare("SELECT key FROM intelligences ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            keys,
+            [
+                "linguistic",
+                "logical_mathematical",
+                "spatial",
+                "bodily_kinesthetic",
+                "musical",
+                "interpersonal",
+                "intrapersonal",
+                "naturalist"
+            ]
+        );
+    }
+
+    #[test]
+    fn every_category_default_is_a_valid_set_of_weights() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn).unwrap();
+
+        let categories: Vec<i32> = conn
+            .prepare("SELECT id FROM categories")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(categories.len(), 10);
+
+        for id_category in categories {
+            let (rows, total): (i64, i64) = conn
+                .query_row(
+                    "SELECT COUNT(*), SUM(weight) FROM category_intelligences WHERE id_category = ?1",
+                    [id_category],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            assert!(
+                (1..=3).contains(&rows),
+                "category {id_category} has {rows} intelligences"
+            );
+            assert_eq!(total, 100, "category {id_category} weights");
+        }
+    }
+
+    #[test]
+    fn the_example_project_starts_with_the_defaults_of_its_category() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn).unwrap();
+
+        // Example Project is in category 1 (Personal): intrapersonal 60, interpersonal 20, linguistic 20.
+        assert_eq!(weights(&conn, 1), [(7, 60), (1, 20), (6, 20)]);
+    }
+
+    #[test]
+    fn projects_that_already_exist_are_given_their_categorys_defaults() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        // A database as v0.5 shipped it (schema v4), with the user's projects.
+        for (index, migration) in MIGRATIONS[..4].iter().enumerate() {
+            apply(&mut conn, index + 1, *migration).unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO projects (name, id_category, color) VALUES ('Gym', 9, '#000000');
+             INSERT INTO projects (name, id_category, color) VALUES ('Java', 4, '#000000');",
+        )
+        .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        assert_eq!(current_version(&conn).unwrap(), LATEST_VERSION);
+        assert_eq!(weights(&conn, 2), [(4, 80), (7, 20)], "Gym: Fitness");
+        assert_eq!(
+            weights(&conn, 3),
+            [(1, 40), (2, 40), (7, 20)],
+            "Java: Studies"
+        );
+    }
+
+    #[test]
+    fn a_weight_outside_1_to_100_is_refused_by_the_database() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn).unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+
+        for weight in [0, 101, -5] {
+            let result = conn.execute(
+                "INSERT INTO project_intelligences (id_project, id_intelligence, weight) VALUES (1, 3, ?1)",
+                [weight],
+            );
+            assert!(result.is_err(), "weight {weight} should be refused");
+        }
     }
 }

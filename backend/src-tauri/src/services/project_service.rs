@@ -2,7 +2,7 @@ use crate::db::project_queries;
 use crate::db::Database;
 use crate::error::AppError;
 use crate::models::projects::{ProjectCreate, ProjectDTO, ProjectUpdate};
-use crate::services::validation;
+use crate::services::{intelligence_service, validation};
 use rusqlite::params;
 
 pub fn fetch_all_projects(db: &mut Database) -> Result<Vec<ProjectDTO>, AppError> {
@@ -15,14 +15,26 @@ pub fn insert_project(db: &mut Database, project: &ProjectCreate) -> Result<Proj
     let color = validation::hex_color(&project.color)?;
 
     let conn = db.get_conn();
-    conn.execute(
+    if let Some(weights) = &project.intelligences {
+        intelligence_service::validate_weights(conn, weights)?;
+    }
+
+    // The project and its intelligences are written together or not at all.
+    let tx = conn.transaction()?;
+    tx.execute(
         "INSERT INTO projects (name, id_category, color) VALUES (?1, ?2, ?3)",
         params![name, id_category, color],
     )?;
-    let id = conn.last_insert_rowid() as i32;
+    let id = tx.last_insert_rowid() as i32;
+
+    let weights = match &project.intelligences {
+        Some(weights) => weights.clone(),
+        None => intelligence_service::defaults_for_category(&tx, id_category)?,
+    };
+    intelligence_service::replace_project_weights(&tx, id, &weights)?;
 
     // A brand-new project has no goals, sessions or tracked time yet.
-    let created = conn.query_row(
+    let created = tx.query_row(
         "
         SELECT pr.name, pr.color, pr.created_at, pr.updated_at, c.name
         FROM projects pr
@@ -41,29 +53,47 @@ pub fn insert_project(db: &mut Database, project: &ProjectCreate) -> Result<Proj
                 category_name: row.get(4)?,
                 archived: false,
                 goals: Vec::new(),
+                intelligences: Vec::new(),
                 total_time_minutes: 0,
             })
         },
     )?;
+    let created = ProjectDTO {
+        intelligences: crate::db::intelligence_queries::get_project_weights(&tx, id)?,
+        ..created
+    };
+    tx.commit()?;
 
     Ok(created)
 }
 
-/// Renames a project, moves it to another category or changes its colour.
+/// Renames a project, moves it to another category, changes its colour or, when
+/// `intelligences` is given, the intelligences it works.
 pub fn update_project(db: &mut Database, project: &ProjectUpdate) -> Result<(), AppError> {
     let id = validation::positive("Project", project.id)?;
     let name = validation::name("Project name", &project.name)?;
     let id_category = validation::positive("Category", project.id_category)?;
     let color = validation::hex_color(&project.color)?;
 
-    let changed = db.get_conn().execute(
+    let conn = db.get_conn();
+    if let Some(weights) = &project.intelligences {
+        intelligence_service::validate_weights(conn, weights)?;
+    }
+
+    let tx = conn.transaction()?;
+    let changed = tx.execute(
         "UPDATE projects
          SET name = ?1, id_category = ?2, color = ?3, updated_at = datetime('now', 'localtime')
          WHERE id = ?4",
         params![name, id_category, color, id],
     )?;
+    ensure_found(changed, "project")?;
 
-    ensure_found(changed, "project")
+    if let Some(weights) = &project.intelligences {
+        intelligence_service::replace_project_weights(&tx, id, weights)?;
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 /// Hides a project (or brings it back) without touching its history.
@@ -112,6 +142,7 @@ mod tests {
             name: name.into(),
             id_category,
             color: color.into(),
+            intelligences: None,
         }
     }
 
@@ -176,6 +207,7 @@ mod update_tests {
             name: name.into(),
             id_category,
             color: color.into(),
+            intelligences: None,
         }
     }
 

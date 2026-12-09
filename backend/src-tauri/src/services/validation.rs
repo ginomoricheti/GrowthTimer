@@ -44,9 +44,49 @@ pub fn hex_color(value: &str) -> Result<String, AppError> {
     Ok(value.to_string())
 }
 
+/// A calendar date as `YYYY-MM-DD`, the format the timestamp columns sort by.
+pub fn date(value: &str) -> Result<String, AppError> {
+    let bytes = value.as_bytes();
+    let shaped = bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit());
+    let in_range = shaped
+        && matches!(value[5..7].parse::<u32>(), Ok(1..=12))
+        && matches!(value[8..10].parse::<u32>(), Ok(1..=31));
+
+    if !in_range {
+        return Err(AppError::Validation(
+            "Date must look like YYYY-MM-DD (for example 2026-01-31).".into(),
+        ));
+    }
+    Ok(value.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates_must_be_yyyy_mm_dd() {
+        assert_eq!(date("2026-01-31").unwrap(), "2026-01-31");
+        for bad in [
+            "",
+            "2026-1-3",
+            "2026/01/31",
+            "2026-13-01",
+            "2026-00-10",
+            "2026-01-32",
+            "20260131",
+            "abcd-ef-gh",
+            "2026-01-31 10:00",
+        ] {
+            assert!(date(bad).is_err(), "{bad} should be rejected");
+        }
+    }
 
     #[test]
     fn names_are_trimmed_and_must_not_be_empty() {

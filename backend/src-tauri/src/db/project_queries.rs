@@ -1,3 +1,4 @@
+use crate::db::intelligence_queries;
 use crate::models::{
     goals::{GoalDTO, GoalEntity},
     projects::ProjectDTO,
@@ -9,6 +10,7 @@ use std::collections::HashMap;
 /// sessions are not embedded: they are served by `get_pomodoros_of_year`.
 pub fn get_all_projects(conn: &Connection) -> Result<Vec<ProjectDTO>> {
     let mut goals_by_project = goals_by_project(conn)?;
+    let mut weights_by_project = intelligence_queries::weights_by_project(conn)?;
 
     let mut stmt = conn.prepare(
         "
@@ -43,6 +45,7 @@ pub fn get_all_projects(conn: &Connection) -> Result<Vec<ProjectDTO>> {
                 id_category: row.get(7)?,
                 archived: row.get(8)?,
                 goals: goals_by_project.remove(&id).unwrap_or_default(),
+                intelligences: weights_by_project.remove(&id).unwrap_or_default(),
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;

@@ -1,0 +1,34 @@
+use super::lock_db;
+use crate::db::Database;
+use crate::error::AppError;
+use crate::models::intelligences::{
+    IntelligenceCatalog, IntelligenceSummaryItem, IntelligenceWeight,
+};
+use crate::services::intelligence_service;
+use std::sync::{Arc, Mutex};
+use tauri::State;
+
+#[tauri::command]
+pub fn get_intelligences(
+    db: State<'_, Arc<Mutex<Database>>>,
+) -> Result<IntelligenceCatalog, AppError> {
+    intelligence_service::fetch_catalog(&mut *lock_db(&db)?)
+}
+
+#[tauri::command]
+pub fn set_project_intelligences(
+    db: State<'_, Arc<Mutex<Database>>>,
+    project_id: i32,
+    intelligences: Vec<IntelligenceWeight>,
+) -> Result<(), AppError> {
+    intelligence_service::set_project_intelligences(&mut *lock_db(&db)?, project_id, &intelligences)
+}
+
+/// Minutes per intelligence; `since` (`YYYY-MM-DD`) limits it to recent sessions.
+#[tauri::command]
+pub fn get_intelligence_summary(
+    db: State<'_, Arc<Mutex<Database>>>,
+    since: Option<String>,
+) -> Result<Vec<IntelligenceSummaryItem>, AppError> {
+    intelligence_service::fetch_summary(&mut *lock_db(&db)?, since.as_deref())
+}
