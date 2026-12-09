@@ -69,9 +69,14 @@ take the version you want. This is how 0.4.0 ships.
 - **A release should not have happened:** delete the release and the tag on
   GitHub (`git push origin :refs/tags/vX.Y.Z`) and revert the
   `chore(release)` commit; the next push recomputes from the previous tag.
-- **`main` refuses the bot's push** (a rule that requires pull requests): the
-  workflow notices, pushes the version commit and the tag to a new branch
-  `release/vX.Y.Z`, builds from there, and opens a pull request into `main`.
-  Merge it with a **merge commit** to bring the version, changelog and README
-  in. That merge does not release again. To skip the extra pull request, let
-  `github-actions[bot]` bypass the rule in Settings → Rules.
+- **`main` refuses the bot's push** (a rule that requires pull requests): this
+  is the normal path. The workflow pushes the version commit and the tag to a
+  new branch `release/vX.Y.Z`, builds from there, and opens a pull request into
+  `main` (Settings → Actions → General must allow GitHub Actions to create pull
+  requests; otherwise open it by hand). Merge it with a **merge commit** to
+  bring the version, changelog and README in. That merge does not release
+  again, and with "Automatically delete head branches" on, the branch goes
+  away. `GITHUB_TOKEN` cannot be added to a ruleset's bypass list; skipping the
+  pull request needs a GitHub App or a token with bypass rights.
+- **Rulesets:** keep any "block deletion" rule scoped to `refs/heads/dev`, not
+  `~ALL`, or release and dependabot branches cannot be deleted.

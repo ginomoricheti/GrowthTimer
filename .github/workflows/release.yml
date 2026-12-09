@@ -159,4 +159,11 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.version.outputs.tag }}
-        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
+        run: |
+          # Checksums of every installer, so a download can be verified.
+          mkdir assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets
+          (cd assets && sha256sum * > ../SHA256SUMS.txt)
+          { cat release-notes.md; printf '\n### SHA-256\n\n```\n'; cat SHA256SUMS.txt; printf '```\n'; } > notes-with-sums.md
+          gh release upload "$TAG" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes-with-sums.md
