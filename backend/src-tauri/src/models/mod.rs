@@ -1,3 +1,4 @@
+pub mod activity;
 pub mod categories;
 pub mod goals;
 pub mod intelligences;

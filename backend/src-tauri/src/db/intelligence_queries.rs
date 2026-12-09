@@ -1,3 +1,4 @@
+use crate::db::period::SESSION_IN_PERIOD;
 use crate::models::intelligences::{
     CategoryDefaults, IntelligenceDTO, IntelligenceProjectItem, IntelligenceSummaryItem,
     IntelligenceWeight,
@@ -128,22 +129,26 @@ pub fn insert_project_weight(
 }
 
 /// Minutes per intelligence, one row for each of them (zero when nothing was
-/// worked on it), optionally only for sessions from `since` (`YYYY-MM-DD`) on.
-/// `created_at` is local text, so the comparison is a plain string one.
-pub fn summary(conn: &Connection, since: Option<&str>) -> Result<Vec<IntelligenceSummaryItem>> {
-    let mut stmt = conn.prepare(
+/// worked on it), optionally only for sessions within a period (see
+/// [`SESSION_IN_PERIOD`]).
+pub fn summary(
+    conn: &Connection,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> Result<Vec<IntelligenceSummaryItem>> {
+    let mut stmt = conn.prepare(&format!(
         "
         SELECT i.id, i.key, i.name, i.color,
                COALESCE(SUM(p.minutes * pi.weight), 0) / 100.0
         FROM intelligences i
         LEFT JOIN project_intelligences pi ON pi.id_intelligence = i.id
         LEFT JOIN pomodoros p ON p.id_project = pi.id_project
-                             AND (?1 IS NULL OR p.created_at >= ?1)
+                             AND {SESSION_IN_PERIOD}
         GROUP BY i.id
         ORDER BY i.id
-        ",
-    )?;
-    let rows = stmt.query_map(params![since], |row| {
+        "
+    ))?;
+    let rows = stmt.query_map(params![from, to], |row| {
         Ok(IntelligenceSummaryItem {
             id: row.get(0)?,
             key: row.get(1)?,
@@ -156,23 +161,24 @@ pub fn summary(conn: &Connection, since: Option<&str>) -> Result<Vec<Intelligenc
 }
 
 /// Minutes per project and intelligence, only where the project has work in
-/// the period; `since` is as in [`summary`].
+/// the period (as in [`summary`]).
 pub fn summary_by_project(
     conn: &Connection,
-    since: Option<&str>,
+    from: Option<&str>,
+    to: Option<&str>,
 ) -> Result<Vec<IntelligenceProjectItem>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare(&format!(
         "
         SELECT pi.id_project, pi.id_intelligence,
                SUM(p.minutes * pi.weight) / 100.0
         FROM project_intelligences pi
         JOIN pomodoros p ON p.id_project = pi.id_project
-                        AND (?1 IS NULL OR p.created_at >= ?1)
+                        AND {SESSION_IN_PERIOD}
         GROUP BY pi.id_project, pi.id_intelligence
         ORDER BY pi.id_project, pi.id_intelligence
-        ",
-    )?;
-    let rows = stmt.query_map(params![since], |row| {
+        "
+    ))?;
+    let rows = stmt.query_map(params![from, to], |row| {
         Ok(IntelligenceProjectItem {
             id_project: row.get(0)?,
             id_intelligence: row.get(1)?,

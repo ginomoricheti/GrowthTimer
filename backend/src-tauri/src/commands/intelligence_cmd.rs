@@ -24,20 +24,26 @@ pub fn set_project_intelligences(
     intelligence_service::set_project_intelligences(&mut *lock_db(&db)?, project_id, &intelligences)
 }
 
-/// Minutes per intelligence; `since` (`YYYY-MM-DD`) limits it to recent sessions.
+/// Minutes per intelligence; `from` / `to` (`YYYY-MM-DD`, included) limit it to a period.
 #[tauri::command]
 pub fn get_intelligence_summary(
     db: State<'_, Arc<Mutex<Database>>>,
-    since: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
 ) -> Result<Vec<IntelligenceSummaryItem>, AppError> {
-    intelligence_service::fetch_summary(&mut *lock_db(&db)?, since.as_deref())
+    intelligence_service::fetch_summary(&mut *lock_db(&db)?, from.as_deref(), to.as_deref())
 }
 
 /// Minutes per project and intelligence, for drawing each project inside the radar.
 #[tauri::command]
 pub fn get_intelligence_summary_by_project(
     db: State<'_, Arc<Mutex<Database>>>,
-    since: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
 ) -> Result<Vec<IntelligenceProjectItem>, AppError> {
-    intelligence_service::fetch_summary_by_project(&mut *lock_db(&db)?, since.as_deref())
+    intelligence_service::fetch_summary_by_project(
+        &mut *lock_db(&db)?,
+        from.as_deref(),
+        to.as_deref(),
+    )
 }

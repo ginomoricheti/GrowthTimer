@@ -66,9 +66,42 @@ pub fn date(value: &str) -> Result<String, AppError> {
     Ok(value.to_string())
 }
 
+/// A period as its first and last day, both included. Either end can be left
+/// open (`None`); a closed one must be a real date, and the start cannot come
+/// after the end.
+pub fn period(
+    from: Option<&str>,
+    to: Option<&str>,
+) -> Result<(Option<String>, Option<String>), AppError> {
+    let from = from.map(date).transpose()?;
+    let to = to.map(date).transpose()?;
+    if let (Some(start), Some(end)) = (&from, &to) {
+        // `YYYY-MM-DD` sorts like the calendar.
+        if start > end {
+            return Err(AppError::Validation(
+                "The period cannot start after it ends.".into(),
+            ));
+        }
+    }
+    Ok((from, to))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_period_may_be_open_but_not_backwards() {
+        assert_eq!(period(None, None).unwrap(), (None, None));
+        assert_eq!(
+            period(Some("2026-01-01"), None).unwrap(),
+            (Some("2026-01-01".into()), None)
+        );
+        assert!(period(Some("2026-01-01"), Some("2026-01-01")).is_ok());
+        assert!(period(Some("2026-02-01"), Some("2026-01-31")).is_err());
+        assert!(period(Some("soon"), None).is_err());
+        assert!(period(None, Some("2026-13-01")).is_err());
+    }
 
     #[test]
     fn dates_must_be_yyyy_mm_dd() {

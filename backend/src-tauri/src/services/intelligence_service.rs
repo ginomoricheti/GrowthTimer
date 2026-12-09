@@ -113,27 +113,31 @@ pub fn set_project_intelligences(
     Ok(())
 }
 
-/// Minutes per intelligence, optionally only since `YYYY-MM-DD`.
+/// Minutes per intelligence, optionally within a period (`YYYY-MM-DD`, both ends included).
 pub fn fetch_summary(
     db: &mut Database,
-    since: Option<&str>,
+    from: Option<&str>,
+    to: Option<&str>,
 ) -> Result<Vec<IntelligenceSummaryItem>, AppError> {
-    let since = since.map(validation::date).transpose()?;
+    let (from, to) = validation::period(from, to)?;
     Ok(intelligence_queries::summary(
         db.get_conn(),
-        since.as_deref(),
+        from.as_deref(),
+        to.as_deref(),
     )?)
 }
 
-/// Minutes per project and intelligence, optionally only since `YYYY-MM-DD`.
+/// Minutes per project and intelligence, optionally within a period.
 pub fn fetch_summary_by_project(
     db: &mut Database,
-    since: Option<&str>,
+    from: Option<&str>,
+    to: Option<&str>,
 ) -> Result<Vec<IntelligenceProjectItem>, AppError> {
-    let since = since.map(validation::date).transpose()?;
+    let (from, to) = validation::period(from, to)?;
     Ok(intelligence_queries::summary_by_project(
         db.get_conn(),
-        since.as_deref(),
+        from.as_deref(),
+        to.as_deref(),
     )?)
 }
 
@@ -458,7 +462,7 @@ mod tests {
             let mut db = migrated_db();
             db.get_conn().execute("DELETE FROM pomodoros", []).unwrap();
 
-            let items = fetch_summary(&mut db, None).unwrap();
+            let items = fetch_summary(&mut db, None, None).unwrap();
 
             assert_eq!(items.len(), 8);
             assert!(items.iter().all(|i| i.minutes == 0.0));
@@ -474,7 +478,7 @@ mod tests {
             db.get_conn().execute("DELETE FROM pomodoros", []).unwrap();
             project_with_a_session(&mut db); // Fitness: bodily 80, intrapersonal 20; 100 minutes
 
-            let items = fetch_summary(&mut db, None).unwrap();
+            let items = fetch_summary(&mut db, None, None).unwrap();
 
             assert_eq!(minutes(&items, BODILY), 80.0);
             assert_eq!(minutes(&items, INTRAPERSONAL), 20.0);
@@ -492,7 +496,7 @@ mod tests {
             )
             .unwrap();
 
-            let items = fetch_summary(&mut db, None).unwrap();
+            let items = fetch_summary(&mut db, None, None).unwrap();
 
             let total: f64 = items.iter().map(|i| i.minutes).sum();
             let worked: f64 = db
@@ -508,13 +512,13 @@ mod tests {
             db.get_conn().execute("DELETE FROM pomodoros", []).unwrap();
             let gym = project_with_a_session(&mut db);
             assert_eq!(
-                minutes(&fetch_summary(&mut db, None).unwrap(), BODILY),
+                minutes(&fetch_summary(&mut db, None, None).unwrap(), BODILY),
                 80.0
             );
 
             set_project_intelligences(&mut db, gym, &[w(MUSICAL, 100)]).unwrap();
 
-            let items = fetch_summary(&mut db, None).unwrap();
+            let items = fetch_summary(&mut db, None, None).unwrap();
             assert_eq!(minutes(&items, BODILY), 0.0, "the old split is gone");
             assert_eq!(minutes(&items, MUSICAL), 100.0, "the past was recounted");
         }
@@ -532,9 +536,9 @@ mod tests {
                 )
                 .unwrap();
 
-            let all = fetch_summary(&mut db, None).unwrap();
-            let recent = fetch_summary(&mut db, Some("2025-06-10")).unwrap();
-            let from_the_day = fetch_summary(&mut db, Some("2025-06-20")).unwrap();
+            let all = fetch_summary(&mut db, None, None).unwrap();
+            let recent = fetch_summary(&mut db, Some("2025-06-10"), None).unwrap();
+            let from_the_day = fetch_summary(&mut db, Some("2025-06-20"), None).unwrap();
 
             assert_eq!(minutes(&all, BODILY), 120.0); // 150 * 0.8
             assert_eq!(minutes(&recent, BODILY), 40.0); // only the 50-minute one
@@ -546,11 +550,33 @@ mod tests {
         }
 
         #[test]
+        fn can_be_limited_to_a_period_with_both_ends_included() {
+            let mut db = migrated_db();
+            db.get_conn().execute("DELETE FROM pomodoros", []).unwrap();
+            let gym = project_with_a_session(&mut db); // 100 min on 2025-06-01
+            db.get_conn()
+                .execute(
+                    "INSERT INTO pomodoros (minutes, id_project, id_task, created_at)
+                     VALUES (50, ?1, 1, '2025-06-20 09:00:00')",
+                    [gym],
+                )
+                .unwrap();
+
+            let first_day = fetch_summary(&mut db, Some("2025-06-01"), Some("2025-06-01")).unwrap();
+            let gap = fetch_summary(&mut db, Some("2025-06-02"), Some("2025-06-19")).unwrap();
+            let both = fetch_summary(&mut db, Some("2025-06-01"), Some("2025-06-20")).unwrap();
+
+            assert_eq!(minutes(&first_day, BODILY), 80.0);
+            assert_eq!(minutes(&gap, BODILY), 0.0);
+            assert_eq!(minutes(&both, BODILY), 120.0);
+        }
+
+        #[test]
         fn rejects_a_date_that_is_not_one() {
             let mut db = migrated_db();
 
             assert!(matches!(
-                fetch_summary(&mut db, Some("last month")),
+                fetch_summary(&mut db, Some("last month"), None),
                 Err(AppError::Validation(_))
             ));
         }
@@ -578,7 +604,7 @@ mod tests {
                 )
                 .unwrap();
 
-            let rows = fetch_summary_by_project(&mut db, None).unwrap();
+            let rows = fetch_summary_by_project(&mut db, None, None).unwrap();
             let of = |project: i32, intelligence: i32| {
                 rows.iter()
                     .find(|r| r.id_project == project && r.id_intelligence == intelligence)
@@ -590,7 +616,7 @@ mod tests {
             assert_eq!(of(band.id, MUSICAL), Some(30.0));
             assert_eq!(of(band.id, BODILY), None, "no weight, no row");
 
-            let by_intelligence = fetch_summary(&mut db, None).unwrap();
+            let by_intelligence = fetch_summary(&mut db, None, None).unwrap();
             for item in &by_intelligence {
                 let sum: f64 = rows
                     .iter()
@@ -607,8 +633,10 @@ mod tests {
             db.get_conn().execute("DELETE FROM pomodoros", []).unwrap();
             project_with_a_session(&mut db); // 2025-06-01
 
-            assert!(!fetch_summary_by_project(&mut db, None).unwrap().is_empty());
-            assert!(fetch_summary_by_project(&mut db, Some("2025-07-01"))
+            assert!(!fetch_summary_by_project(&mut db, None, None)
+                .unwrap()
+                .is_empty());
+            assert!(fetch_summary_by_project(&mut db, Some("2025-07-01"), None)
                 .unwrap()
                 .is_empty());
         }
@@ -618,7 +646,7 @@ mod tests {
             let mut db = migrated_db();
 
             assert!(matches!(
-                fetch_summary_by_project(&mut db, Some("soon")),
+                fetch_summary_by_project(&mut db, Some("soon"), None),
                 Err(AppError::Validation(_))
             ));
         }
@@ -630,7 +658,7 @@ mod tests {
 
             project_service::delete_project(&mut db, gym).unwrap();
 
-            let items = fetch_summary(&mut db, None).unwrap();
+            let items = fetch_summary(&mut db, None, None).unwrap();
             assert_eq!(minutes(&items, BODILY), 0.0);
         }
     }
