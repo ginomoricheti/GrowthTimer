@@ -10,6 +10,8 @@ they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Added
 - macOS installers (`.dmg`) for Apple silicon and Intel. They are not signed yet:
   on first launch, right-click the app and choose **Open**.
