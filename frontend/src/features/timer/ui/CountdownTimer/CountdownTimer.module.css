@@ -175,3 +175,46 @@
     transform: none;
   }
 }
+
+/* Von Restorff: while the timer runs, the one control that matters (pause) is
+   the only thing that stands out; everything secondary recedes until it is
+   hovered or focused. index.css sets data-timer on the page. */
+:global(:root[data-timer='work']) .stop,
+:global(:root[data-timer='break']) .stop {
+  padding: 16px 16px;
+  font-size: 16px;
+  background-color: #fff;
+  color: #d90f26;
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.9),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+:global(:root[data-timer='work']) .reset,
+:global(:root[data-timer='break']) .reset,
+:global(:root[data-timer='work']) .offButton,
+:global(:root[data-timer='break']) .offButton,
+:global(:root[data-timer='work']) .settingsButton,
+:global(:root[data-timer='break']) .settingsButton,
+:global(:root[data-timer='work']) .dateTitle,
+:global(:root[data-timer='break']) .dateTitle,
+:global(:root[data-timer='work']) .currentTimeDetails,
+:global(:root[data-timer='break']) .currentTimeDetails {
+  opacity: 0.45;
+  transition: opacity 400ms ease;
+}
+
+:global(:root[data-timer='work']) .reset:hover,
+:global(:root[data-timer='break']) .reset:hover,
+:global(:root[data-timer='work']) .reset:focus-visible,
+:global(:root[data-timer='break']) .reset:focus-visible,
+:global(:root[data-timer='work']) .offButton:hover,
+:global(:root[data-timer='break']) .offButton:hover,
+:global(:root[data-timer='work']) .offButton:focus-visible,
+:global(:root[data-timer='break']) .offButton:focus-visible,
+:global(:root[data-timer='work']) .settingsButton:hover,
+:global(:root[data-timer='break']) .settingsButton:hover,
+:global(:root[data-timer='work']) .settingsButton:focus-visible,
+:global(:root[data-timer='break']) .settingsButton:focus-visible {
+  opacity: 1;
+}

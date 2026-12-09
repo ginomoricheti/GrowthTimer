@@ -28,10 +28,26 @@ vi.mock('../../hooks/usePomodoroTimer', () => ({
 // The real popups are covered by their own tests; here only how the timer drives them.
 type PopupProps = { isOpen: boolean; onConfirm: (data: unknown) => Promise<void> };
 vi.mock('../EndSessionPopup/EndSessionPopup', () => ({
-  default: ({ isOpen, onConfirm }: PopupProps) =>
-    isOpen ? (
-      <button onClick={() => void onConfirm({ project: { id: 1 }, goal: null, task: 2 })}>confirm end session</button>
-    ) : null,
+  default: ({ isOpen, onConfirm: confirm }: PopupProps) => {
+    // The real popup catches a failed save and stays open; so does this one.
+    const onConfirm = (data: unknown) => confirm(data).catch(() => {});
+    return isOpen ? (
+      <>
+        <button onClick={() => void onConfirm({ project: { id: 1, name: 'Java' }, goal: null, task: 2 })}>confirm end session</button>
+        <button
+          onClick={() =>
+            void onConfirm({
+              project: { id: 1, name: 'Java' },
+              goal: { title: 'Spring', completedMinutes: 540, targetMinutes: 600 },
+              task: 2,
+            })
+          }
+        >
+          confirm with goal
+        </button>
+      </>
+    ) : null;
+  },
 }));
 vi.mock('../SettingsPopup/SettingsPopup', () => ({
   default: ({ onSave }: { onSave: (work: number, rest: number) => void }) => (
@@ -170,6 +186,41 @@ describe('CountdownTimer persistence', () => {
       );
       await waitFor(() => expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull());
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('session completion', () => {
+    it('tells the user what was saved once the session is stored', async () => {
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Save it' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+
+      expect(await screen.findByText('Session saved')).toBeInTheDocument();
+      expect(screen.getByText('30m on Java')).toBeInTheDocument();
+    });
+
+    it('celebrates when the session completes the goal', async () => {
+      pending(3600);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Save it' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm with goal' }));
+
+      expect(await screen.findByText('Goal completed!')).toBeInTheDocument();
+    });
+
+    it('says nothing when saving failed', async () => {
+      addPomodoro.mockRejectedValue(new Error('disk full'));
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Save it' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalled());
+      expect(screen.queryByText('Session saved')).not.toBeInTheDocument();
     });
   });
 });

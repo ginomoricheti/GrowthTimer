@@ -62,3 +62,12 @@
 .details span {
   font-weight: 600;
 }
+
+/* Von Restorff: the goal being worked on is the one thing that stands out on the card. */
+.activeGoal {
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-left: 3px solid #fff;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+}

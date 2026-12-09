@@ -113,3 +113,17 @@
   color: #888;
   font-size: 0.9rem;
 }
+
+/* Von Restorff: the goal being worked on stands out from the finished and pending ones. */
+.list li[data-active] {
+  padding: 8px 12px;
+  margin: 0 -12px;
+  border-left: 3px solid #fff;
+  border-radius: 8px;
+  background: #3a3a3a;
+  font-weight: 700;
+}
+
+.list li:not([data-active]) {
+  opacity: 0.75;
+}

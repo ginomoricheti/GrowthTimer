@@ -18,6 +18,8 @@ import { getErrorMessage } from '@/shared/utils/errors';
 import EndSessionPopup, { EndSessionData } from '../EndSessionPopup/EndSessionPopup';
 import SettingsPopup from '../SettingsPopup/SettingsPopup';
 import RollingDigits from '../RollingDigits/RollingDigits';
+import SessionComplete from '../SessionComplete/SessionComplete';
+import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionCompletion';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import { PomodoroRecordGet } from '@/shared/types';
 import { usePomodoros } from "@/shared/context/AppDataContext";
@@ -44,6 +46,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     return pending && pending.workedSeconds >= MIN_SESSION_SECONDS ? pending : null;
   });
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
+  const [completion, setCompletion] = useState<SessionCompletion | null>(null);
 
   const { addPomodoro } = usePomodoros();
 
@@ -160,7 +163,17 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       idTask: Number(task),
       idGoal: goal?.id,
     });
-    toast.success('Pomodoro saved correctly.');
+    setCompletion(
+      buildCompletion({
+        minutes: workedMinutes,
+        projectName: project.name,
+        goal: goal && {
+          title: goal.title,
+          completedMinutes: goal.completedMinutes,
+          targetMinutes: goal.targetMinutes,
+        },
+      })
+    );
 
     if (recovered) {
       clearPendingSession();
@@ -236,6 +249,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
         <button className={styles.offButton} onClick={handleOpenEndSession}>
           END SESSION
         </button>
+
+        {completion && <SessionComplete completion={completion} onDismiss={() => setCompletion(null)} />}
 
         <EndSessionPopup
           isOpen={isPopupOpen}

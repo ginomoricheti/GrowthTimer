@@ -35,12 +35,14 @@ const Card = ({ projectId, onOpen, viewTransitionName }: CardProps) => {
 
     goalInfo = (
       <>
-        <p>
-          <span>Actual Goal:</span> {truncateText(currentGoal.title, 12)}
-        </p>
-        <p>
-          <span>Remaining:</span> {remainingHours}h {remainingMins}m
-        </p>
+        <div className={styles.activeGoal}>
+          <p>
+            <span>Actual Goal:</span> {truncateText(currentGoal.title, 12)}
+          </p>
+          <p>
+            <span>Remaining:</span> {remainingHours}h {remainingMins}m
+          </p>
+        </div>
       </>
     );
   } else {
