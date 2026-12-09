@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTimes, faCheck } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 import { SETTINGS_LIMITS, isValidSettings } from '../../storage';
+import ThemeSelector from '@/shared/theme/ThemeSelector';
 
 interface SettingsPopupProps {
   isOpen: boolean;
@@ -89,6 +90,11 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
                 className={styles.input}
               />
             </div>
+          </div>
+
+          <div className={styles.section}>
+            <h3>Appearance</h3>
+            <ThemeSelector />
           </div>
 
           <div className={styles.section}>

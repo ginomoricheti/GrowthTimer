@@ -11,10 +11,11 @@
   gap: 24px;
   padding: 28px 32px;
   overflow-y: auto;
-  border-radius: 16px;
-  background: #2a2a2a;
-  color: #f9f9f9;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
 }
 
 .header {
@@ -32,13 +33,13 @@
 
 .subtitle {
   margin: 4px 0 0;
-  color: #aaa;
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
 .close {
   background: transparent;
-  color: #aaa;
+  color: var(--text-muted);
   border: none;
   font-size: 2rem;
   line-height: 1;
@@ -46,8 +47,8 @@
 }
 
 .close:hover {
-  background: #444;
-  color: #fff;
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 .columns {
@@ -80,7 +81,7 @@
 }
 
 .muted {
-  color: #aaa;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -88,7 +89,7 @@
   margin-left: 8px;
   padding: 1px 8px;
   border-radius: 100px;
-  background: #444;
+  background: var(--surface-2);
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -99,7 +100,7 @@
   height: 8px;
   overflow: hidden;
   border-radius: 100px;
-  background: #3a3a3a;
+  background: var(--surface-2);
 }
 
 .fill {
@@ -110,7 +111,7 @@
 
 .empty {
   margin: 0;
-  color: #888;
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
@@ -118,9 +119,9 @@
 .list li[data-active] {
   padding: 8px 12px;
   margin: 0 -12px;
-  border-left: 3px solid #fff;
+  border-left: 3px solid var(--accent);
   border-radius: 8px;
-  background: #3a3a3a;
+  background: var(--surface-2);
   font-weight: 700;
 }
 

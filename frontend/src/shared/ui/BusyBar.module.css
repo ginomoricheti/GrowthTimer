@@ -10,7 +10,7 @@
 .bar {
   height: 3px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.25);
+  background: color-mix(in srgb, currentColor 18%, transparent);
 }
 
 .bar::after {
@@ -18,7 +18,7 @@
   display: block;
   width: 35%;
   height: 100%;
-  background: #fff;
+  background: var(--accent);
   animation: slide 1.1s ease-in-out infinite;
 }
 

@@ -1,71 +1,46 @@
 @import "tailwindcss";
 
-/* 
-<weight>: Use a value from 100 to 900
-<uniquifier>: Use a unique and descriptive class name
-
-.lexend-deca-<uniquifier> {
-  font-family: "Lexend Deca Variable", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: <weight>;
-  font-style: normal;
-}
-
-.quicksand-<uniquifier> {
-  font-family: "Quicksand Variable", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: <weight>;
-  font-style: normal;
-} */
-
-/* .montserrat-<uniquifier> {
-  font-family: "Montserrat Variable", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: <weight>;
-  font-style: normal; 
-} */
-
 :root {
-
   font-family: "Montserrat Variable", sans-serif;
   line-height: 1.5;
   font-weight: 300;
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+  /* Tokens (styles/tokens.css) follow the system theme unless the user chose one. */
+  color: var(--text);
+  background-color: var(--bg);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  transition: background-color 0.5s ease;
+  transition: background-color 0.5s ease, color 0.5s ease;
   overflow: hidden;
 }
 
-/* Page colour follows the timer (data-timer is set by CountdownTimer). Each
-   background keeps a contrast of at least 4.5:1 with the #f9f9f9 text. */
+/* While the timer runs the page takes the colour of the phase, with light text
+   (each keeps a contrast of at least 4.5:1) whatever the theme. */
 :root[data-timer] {
-  color: #f9f9f9;
+  color: var(--on-phase);
 }
 :root[data-timer='work'] {
-  background-color: #2e7d32;
+  background-color: var(--phase-work);
 }
 :root[data-timer='break'] {
-  background-color: #1f66d1;
+  background-color: var(--phase-break);
 }
 :root[data-timer='paused'] {
-  background-color: #d90f26;
+  background-color: var(--phase-paused);
 }
 
 a {
   font-weight: 500;
-  color: #646cff;
+  color: var(--accent);
   text-decoration: inherit;
 }
 a:hover {
-  color: #535bf2;
+  color: var(--accent);
+  filter: brightness(1.15);
 }
 
 body {
@@ -90,55 +65,17 @@ button {
   font-size: 1em;
   font-weight: 500;
   font-family: inherit;
-  background-color: #1a1a1a;
+  background-color: var(--surface-2);
+  color: inherit;
   cursor: pointer;
   transition: border-color 0.25s;
 }
 button:hover {
-  border-color: #646cff;
+  border-color: var(--accent);
 }
 button:focus,
 button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
-  }
-}
-
-.p-dropdown-panel {
-  padding: 10px;
-  background-color: rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
-  border: none;
-  border-radius: 5px;
-}
-
-.p-dropdown-item {
-  margin: 10px 0;
-  color: #242424;
-}
-
-.p-dropdown-item:first-child {
-  margin-top: 0;
-}
-
-.p-dropdown-item:last-child {
-  margin-bottom: 0;
-}
-
-.p-dropdown-trigger {
-  display: none;
 }
 
 ::-webkit-scrollbar {

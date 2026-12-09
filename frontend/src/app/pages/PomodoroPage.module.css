@@ -21,7 +21,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #f1f1f1;
+  /* The text colour comes from the page: the theme's when idle, light while a phase colours it. */
+  color: inherit;
   position: relative;
   box-sizing: border-box;
 }
@@ -38,7 +39,7 @@
   height: 40%;
   font-size: 1rem;
   background: none;
-  color: #f9f9f9;
+  color: inherit;
   border: none;
   border-radius: 0;
   cursor: pointer;

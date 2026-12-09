@@ -1,6 +1,7 @@
 import { CategorySummaryItemGet, TaskSummaryItemGet } from "@/shared/types";
 import { Doughnut } from "react-chartjs-2";
 import styles from "./SecondaryChart.module.css";
+import { chartPalette, useResolvedTheme } from "@/shared/theme/theme";
 
 import {
   Chart as ChartJS,
@@ -23,6 +24,8 @@ const isCategoryData = (
 };
 
 const SecondaryChart = ({ data, chartKey }: SecondaryChartProps) => {
+  const palette = chartPalette(useResolvedTheme());
+
   if (!Array.isArray(data) || data.length === 0) {
     return <div>No data available</div>;
   }
@@ -50,7 +53,7 @@ const options = {
     legend: {
       position: 'right' as const,
       labels: {
-        color: '#FFFFFF',
+        color: palette.text,
         boxWidth: 10,
         boxHeight: 10,
         padding: 8,

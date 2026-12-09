@@ -65,7 +65,7 @@
   /* Fitts's law: the primary controls are big targets (48px at least). */
   min-width: 48px;
   min-height: 48px;
-  color: #f9f9f9;
+  color: var(--on-control);
   border: none;
   border-radius: 100px;
   padding: 12px;
@@ -114,7 +114,7 @@
 }
 
 .reset{
-  background-color: #242424;
+  background-color: var(--control);
 }
 
 .inactiveButton {
@@ -125,7 +125,7 @@
   padding: 12px;
   margin: 5px;
   font-size: 16px;
-  color: #f9f9f9;
+  color: inherit;
   background-color: transparent;
   pointer-events: none;
   transition:
@@ -147,8 +147,9 @@
   padding: 14px 32px;
   font-size: 13px;
   font-weight: 600;
-  color: #242424;
-  background: #f9f9f9;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   border: 0;
   border-radius: 100px;
   cursor: pointer;
@@ -156,7 +157,7 @@
 }
 
 .offButton:hover {
-  background: #CDCDCD;
+  background: var(--surface-2);
 }
 
 .currentTimeDetails {
@@ -180,6 +181,7 @@
   padding: 0;
   border-radius: 0;
   background: none;
+  color: inherit;
   font-size: 22px;
 }
 @media (prefers-reduced-motion: reduce) {

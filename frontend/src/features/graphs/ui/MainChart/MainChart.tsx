@@ -9,6 +9,7 @@ import {
 } from "chart.js";
 import { Bar } from "react-chartjs-2";
 import styles from "./MainChart.module.css";
+import { chartPalette, useResolvedTheme } from "@/shared/theme/theme";
 
 interface MainChartProps {
   data: ProjectSummaryItemGet[];
@@ -20,6 +21,8 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 const FALLBACK_COLOR = "#9CA3AF";
 
 const MainChart = ({ data = [] }: MainChartProps) => {
+  const palette = chartPalette(useResolvedTheme());
+
   if (!Array.isArray(data) || data.length === 0) {
     return <div>No data available</div>;
   }
@@ -42,7 +45,7 @@ const MainChart = ({ data = [] }: MainChartProps) => {
       legend: {
         display: false,
         labels: {
-          color: '#FFFFFF',
+          color: palette.text,
           font: {
             size: 14,
           },
@@ -52,33 +55,33 @@ const MainChart = ({ data = [] }: MainChartProps) => {
       },
       tooltip: {
         enabled: true,
-        backgroundColor: '#333',
-        titleColor: '#fff',
-        bodyColor: '#fff',
+        backgroundColor: palette.tooltipBg,
+        titleColor: palette.tooltipText,
+        bodyColor: palette.tooltipText,
       }
     },
     scales: {
       x: {
         ticks: {
-          color: '#FFFFFF',
+          color: palette.muted,
           font: {
             size: 12,
           }
         },
         grid: {
-          color: 'rgba(255,255,255,0.1)',
+          color: palette.grid,
         }
       },
       y: {
         beginAtZero: true,
         ticks: {
-          color: '#FFFFFF',
+          color: palette.muted,
           font: {
             size: 12,
           }
         },
         grid: {
-          color: 'rgba(255,255,255,0.1)',
+          color: palette.grid,
         }
       }
     }
