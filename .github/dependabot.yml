@@ -1,12 +1,15 @@
 version: 2
 # Prefixes keep the commits valid Conventional Commits (a dependency bump is a
 # chore and does not cut a release by itself); updates of one ecosystem are
-# grouped into a single weekly pull request.
+# grouped into a single weekly pull request, aimed at dev (never straight at
+# main, which would cut a release path without the usual checks).
 updates:
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
+    target-branch: dev
+    open-pull-requests-limit: 3
     commit-message:
       prefix: "chore(deps)"
     groups:
@@ -16,12 +19,19 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    target-branch: dev
+    open-pull-requests-limit: 3
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      tauri-js:
+        patterns: ["*"]
   - package-ecosystem: cargo
     directory: /backend/src-tauri
     schedule:
       interval: weekly
+    target-branch: dev
+    open-pull-requests-limit: 3
     commit-message:
       prefix: "chore(deps)"
     groups:
@@ -31,5 +41,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    target-branch: dev
+    open-pull-requests-limit: 3
     commit-message:
       prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]

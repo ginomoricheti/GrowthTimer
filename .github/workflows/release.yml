@@ -5,7 +5,7 @@ name: Release
 #   feat -> minor, fix/perf -> patch, breaking -> major (minor while 0.x),
 #   anything else (docs, chore, ci, test, refactor...) -> no release.
 # Nothing is edited by hand: this workflow bumps the version, writes the
-# changelog, tags, builds the installers (Windows, and Linux AppImage + deb)
+# changelog, tags, builds the installers (Windows, macOS, and Linux AppImage + deb)
 # and publishes the GitHub release.
 
 on:
@@ -87,11 +87,22 @@ jobs:
           - name: Windows
             os: windows-latest
             args: ""
+            target: ""
+          # Unsigned for now: Gatekeeper asks the user to approve the app once.
+          - name: macOS (Apple silicon)
+            os: macos-latest
+            args: --target aarch64-apple-darwin
+            target: aarch64-apple-darwin
+          - name: macOS (Intel)
+            os: macos-15-intel
+            args: --target x86_64-apple-darwin
+            target: x86_64-apple-darwin
           # 22.04 on purpose: an AppImage runs on systems with a glibc at least
           # as new as the one it was built on, so build on an older one.
           - name: Linux
             os: ubuntu-22.04
             args: --bundles appimage,deb
+            target: ""
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
@@ -114,6 +125,8 @@ jobs:
             frontend/package-lock.json
             backend/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend/src-tauri

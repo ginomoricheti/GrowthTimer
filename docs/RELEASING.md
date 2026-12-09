@@ -14,7 +14,7 @@ feature branch ──PR──▶ dev ──PR (merge commit)──▶ main ─�
   2. pick the version (table below), or stop if nothing is releasable
   3. write it in Cargo.toml + Cargo.lock, the README and CHANGELOG.md
   4. commit "chore(release): vX.Y.Z", tag it, push to main
-  5. build the installers (Windows; Linux AppImage + deb) and publish the release
+  5. build the installers (Windows; macOS Apple silicon + Intel; Linux AppImage + deb) and publish the release
 ```
 
 Everything lives in [`release.yml`](../.github/workflows/release.yml) and
