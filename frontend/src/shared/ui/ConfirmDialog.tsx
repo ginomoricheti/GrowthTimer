@@ -1,4 +1,5 @@
 import { Dialog } from '@headlessui/react';
+import AnchoredPanel from '@/shared/ui/AnchoredPanel';
 
 export type ConfirmAction = {
   label: string;
@@ -28,7 +29,7 @@ const ConfirmDialog = ({ isOpen, title, message, actions, onDismiss }: ConfirmDi
   <Dialog open={isOpen} onClose={onDismiss ?? (() => {})} className="relative z-50">
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
     <div className="fixed inset-0 flex items-center justify-center p-4">
-      <Dialog.Panel className="w-full max-w-md space-y-6 rounded-2xl bg-[#2e2e2e] p-6 text-white shadow-lg">
+      <AnchoredPanel className="w-full max-w-md space-y-6 rounded-2xl bg-[#2e2e2e] p-6 text-white shadow-lg">
         <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
         <Dialog.Description className="text-sm text-gray-300">{message}</Dialog.Description>
         <div className="flex flex-wrap justify-end gap-3">
@@ -38,7 +39,7 @@ const ConfirmDialog = ({ isOpen, title, message, actions, onDismiss }: ConfirmDi
             </button>
           ))}
         </div>
-      </Dialog.Panel>
+      </AnchoredPanel>
     </div>
   </Dialog>
 );

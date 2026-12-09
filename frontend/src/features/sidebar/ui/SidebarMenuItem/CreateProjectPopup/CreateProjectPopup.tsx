@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { getErrorMessage } from '@/shared/utils/errors';
 import { useCategories, useProjects } from '@/shared/context/AppDataContext';
 import ProjectFields, { DEFAULT_PROJECT_COLOR } from '../ProjectFields/ProjectFields';
+import AnchoredPanel from '@/shared/ui/AnchoredPanel';
 
 const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
   const { createProject } = useProjects();
@@ -44,7 +45,7 @@ const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () 
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
       <div className="fixed inset-0 flex items-center justify-center p-4">
-        <Dialog.Panel className="relative bg-[#2e2e2e] text-white p-6 rounded-2xl shadow-lg w-full max-w-md space-y-6">
+        <AnchoredPanel className="relative bg-[#2e2e2e] text-white p-6 rounded-2xl shadow-lg w-full max-w-md space-y-6">
           <Dialog.Title className="text-xl font-semibold">Create Project</Dialog.Title>
 
           <ProjectFields
@@ -73,7 +74,7 @@ const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () 
               Confirm
             </button>
           </div>
-        </Dialog.Panel>
+        </AnchoredPanel>
       </div>
     </Dialog>
   );

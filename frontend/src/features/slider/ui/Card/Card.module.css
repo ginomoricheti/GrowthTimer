@@ -1,4 +1,10 @@
 .cardBox {
+  /* It is a button (it opens the detail view), so drop the default button look. */
+  appearance: none;
+  border: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   position: relative;
   display: flex;
   flex-direction: column;

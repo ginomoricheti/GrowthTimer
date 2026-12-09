@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import CountdownTimer from "../../features/timer/ui/CountdownTimer/CountdownTimer";
 import styles from "./PomodoroPage.module.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -6,14 +7,40 @@ import { faAnglesLeft, faAnglesRight } from "@fortawesome/free-solid-svg-icons";
 import Card from "@/features/slider/ui/Card/Card";
 import { Graphs } from "@/features/graphs/Graphs";
 import CustomSidebar from "@/features/sidebar/ui/CustomSidebar/CustomSidebar";
+import ProjectDetail from "@/features/slider/ui/ProjectDetail/ProjectDetail";
 import LoadStatus from "@/shared/ui/LoadStatus";
+import { staggerStyle } from "@/shared/ui/stagger";
+import { withViewTransition } from "@/shared/utils/viewTransition";
 
 import { useProjects, usePomodoros, useReports } from "@/shared/context/AppDataContext";
 
 const PomodoroPage = () => {
   const [showSecondPage, setShowSecondPage] = useState(false);
 
-  const { activeProjects: projects } = useProjects();
+  const { activeProjects: projects, projects: allProjects } = useProjects();
+
+  // The goal list plays its entrance again every time the page slides into view.
+  const [summaryVisits, setSummaryVisits] = useState(0);
+  const showSummary = () => {
+    setSummaryVisits((visits) => visits + 1);
+    setShowSecondPage(true);
+  };
+
+  // The card that opens into the detail view and the view itself share a
+  // view-transition-name, so the browser morphs one into the other. A name can
+  // only exist once at a time: the card has it while it is the origin of a
+  // transition that is not showing the detail, the detail has it while shown.
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [originId, setOriginId] = useState<number | null>(null);
+  const expandedProject = allProjects.find((project) => project.id === expandedId);
+
+  const openProject = (projectId: number) => {
+    flushSync(() => setOriginId(projectId)); // the old state needs the card named
+    void withViewTransition(() => setExpandedId(projectId));
+  };
+  const closeProject = () => {
+    void withViewTransition(() => setExpandedId(null)).then(() => setOriginId(null));
+  };
   const { pomodoros } = usePomodoros();
   const { summary } = useReports();
 
@@ -31,7 +58,7 @@ const PomodoroPage = () => {
         <div className={styles.page}>
           <CountdownTimer pomodoros={pomodoros} />
           <button
-            onClick={() => setShowSecondPage(true)}
+            onClick={showSummary}
             className={`${styles.navButton} ${styles.rightButton}`}
             aria-label="Show summary"
           >
@@ -41,14 +68,23 @@ const PomodoroPage = () => {
 
         {/* Second view (Resume) */}
         <div className={styles.page}>
-          <div className={styles.projectsSection}>
-            {projects.map((el) => (
-              <div className={styles.item} key={el.id}><Card projectId={Number(el.id)} /></div>
+          <div className={styles.projectsSection} key={summaryVisits}>
+            {projects.map((el, index) => (
+              <div className={`${styles.item} stagger-item`} style={staggerStyle(index)} key={el.id}>
+                <Card
+                  projectId={Number(el.id)}
+                  onOpen={openProject}
+                  viewTransitionName={originId === el.id && expandedId === null ? 'project-card' : undefined}
+                />
+              </div>
             ))}
           </div>
           <div className={styles.chartsSection}> 
             <Graphs data={summary}/>
           </div>
+          {expandedProject && (
+            <ProjectDetail project={expandedProject} onClose={closeProject} viewTransitionName="project-card" />
+          )}
           <button
             onClick={() => setShowSecondPage(false)}
             className={`${styles.navButton} ${styles.leftButton}`}

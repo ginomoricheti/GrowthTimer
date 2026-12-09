@@ -6,9 +6,10 @@ import { getErrorMessage } from '@/shared/utils/errors';
 import type { DayEntry } from './aggregate';
 import { formatDuration } from './format';
 import SessionEditor from './SessionEditor';
+import { staggerStyle } from '@/shared/ui/stagger';
 
 /** One session of a day, with the actions to fix or remove it. */
-const SessionRow = ({ entry }: { entry: DayEntry }) => {
+const SessionRow = ({ entry, index = 0 }: { entry: DayEntry; index?: number }) => {
   const { deletePomodoro } = usePomodoros();
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -35,7 +36,10 @@ const SessionRow = ({ entry }: { entry: DayEntry }) => {
   }
 
   return (
-    <li className="flex items-center justify-between gap-2 border-b border-[#333] py-1.5 text-sm">
+    <li
+      className="stagger-item flex items-center justify-between gap-2 border-b border-[#333] py-1.5 text-sm"
+      style={staggerStyle(index)}
+    >
       <span>
         {entry.taskName ?? '—'}
         <span className="ml-2.5 text-xs text-[#888]">{time}</span>
