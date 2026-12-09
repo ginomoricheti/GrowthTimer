@@ -7,6 +7,7 @@ import type {
   GoalPost,
   PomodoroRecordGet,
   PomodoroRecordPost,
+  RestoreOutcome,
   ProjectGet,
   ProjectPost,
   ReportGet,
@@ -46,6 +47,8 @@ type AppDataContextType = AppData & {
   createTask: (task: TaskPost) => Promise<TaskGet>;
   addPomodoro: (pomodoro: PomodoroRecordPost) => Promise<void>;
   deletePomodoro: (pomodoroId: number) => Promise<void>;
+  /** Asks for a backup file and replaces all data with it; null if the user cancelled. */
+  restoreDatabase: () => Promise<RestoreOutcome | null>;
 };
 
 const AppDataContext = createContext<AppDataContextType | undefined>(undefined);
@@ -105,6 +108,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       createTask: (task) => mutate<TaskGet>('create_task', { task }),
       addPomodoro: (pomodoro) => mutate<void>('create_pomodoro', { pomodoro }),
       deletePomodoro: (pomodoroId) => mutate<void>('delete_pomodoro', { pomodoroId }),
+      restoreDatabase: () => mutate<RestoreOutcome | null>('restore_database', {}),
     }),
     [data, loading, error, refresh, mutate]
   );

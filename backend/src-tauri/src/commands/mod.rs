@@ -1,4 +1,5 @@
 pub mod category_cmd;
+pub mod data_cmd;
 pub mod goal_cmd;
 pub mod pomodoro_cmd;
 pub mod project_cmd;
@@ -22,6 +23,7 @@ fn lock_db<'a>(
 }
 
 pub use category_cmd::*;
+pub use data_cmd::*;
 pub use goal_cmd::*;
 pub use pomodoro_cmd::*;
 pub use project_cmd::*;

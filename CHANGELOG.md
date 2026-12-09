@@ -41,6 +41,9 @@ refuses a tag that does not match.
 - Removed unused dependencies and dead code.
 
 ### Added
+- Export sessions to CSV or JSON, back up the database and restore a backup
+  (sidebar, **Data**). A restore validates the file, keeps a copy of the data
+  it replaces and upgrades backups from older versions.
 - Automated tests (Rust unit tests, Vitest) and CI (lint, tests, build) plus a
   release workflow and Dependabot.
 

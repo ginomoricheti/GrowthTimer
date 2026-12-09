@@ -24,6 +24,7 @@ It is a Windows desktop app. Everything stays on your computer: there is no acco
 * **Projects and categories** – Organize sessions by project, each with a category and a color.
 * **Visual Progress** – Charts by project, category and task, plus a yearly activity heatmap.
 * **Detailed Tracking** – Every finished session is recorded with its project, task and goal.
+* **Export and backup** – Export your sessions to CSV/JSON, back up the database and restore it.
 * **Doesn't lose work** – Closing the window with an unsaved session asks first, and if the app ever dies unexpectedly it offers to save those minutes on the next launch.
 
 ---
@@ -75,8 +76,16 @@ Sessions, projects and goals live in a SQLite database at:
 ```
 
 Before upgrading the database format the app writes a copy next to it
-(`database.pre-migration-v<N>.bak`). To back up your history, close the app and
-copy `database.db` (there is no in-app export yet). Timer settings and a session
+(`database.pre-migration-v<N>.bak`).
+
+The **Data** section of the sidebar lets you take it with you or put it back:
+
+* **Export sessions** to CSV (opens in Excel/Sheets) or JSON.
+* **Back up database** saves a full copy wherever you choose.
+* **Restore backup** replaces everything with a backup you pick. The data it
+  replaces is first saved next to the database (`database.pre-restore-<date>.bak`).
+
+Timer settings and a session
 in progress are kept separately, in the app's WebView storage (normally under
 `%LOCALAPPDATA%\com.ginomoricheti.growthtimer`).
 

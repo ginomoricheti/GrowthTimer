@@ -42,6 +42,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::get_categories,
             commands::get_tasks,
@@ -55,6 +56,9 @@ pub fn run() {
             commands::delete_goal,
             commands::delete_pomodoro,
             commands::get_summary_report,
+            commands::export_sessions,
+            commands::backup_database,
+            commands::restore_database,
             commands::prevent_sleep,
             commands::allow_sleep,
         ])
