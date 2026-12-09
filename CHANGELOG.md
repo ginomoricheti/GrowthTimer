@@ -32,6 +32,18 @@ they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 - Only the current year of sessions is loaded, and projects are loaded with a
   fixed number of queries.
 
+### Security
+- Restoring a backup refuses files over 512 MiB and any trigger the app never
+  created, and SQLite's `trusted_schema` is off, so a backup from someone else
+  cannot run its own SQL.
+- On Linux/macOS the data folder is `0700` and the database and its backups
+  `0600` (they were readable by every local user).
+- Stricter CSP (`object-src`, `base-uri`, `form-action`, `frame-src` set to
+  none) and a frozen JavaScript prototype in the webview.
+- Updated the npm dependencies with known advisories (none left), and CI now
+  runs `npm audit`, `cargo audit`, CodeQL and a dependency review, weekly too.
+- Added a security policy (`SECURITY.md`).
+
 ### Changed
 - The backend builds and tests on Linux and macOS too; sleep prevention and the
   native error box are Windows-only and degrade to no-ops elsewhere.

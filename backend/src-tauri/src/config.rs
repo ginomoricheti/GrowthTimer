@@ -6,6 +6,24 @@ use tauri::{AppHandle, Manager};
 
 const DB_FILE_NAME: &str = "database.db";
 
+/// Limits a file or folder with personal data to its owner (`0600` / `0700`).
+/// On Windows the per-user `%APPDATA%` folder already is; this matters on
+/// Linux/macOS, where a new file is otherwise readable by every local user.
+#[cfg(unix)]
+pub fn restrict_to_owner(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = if path.is_dir() { 0o700 } else { 0o600 };
+    if let Err(error) = fs::set_permissions(path, fs::Permissions::from_mode(mode)) {
+        log::warn!(
+            "Could not restrict {} to its owner: {error}",
+            path.display()
+        );
+    }
+}
+
+#[cfg(not(unix))]
+pub fn restrict_to_owner(_path: &Path) {}
+
 /// Resolves the DB file inside the per-user app data directory
 /// (`%APPDATA%\<identifier>` on Windows), creating it if needed.
 ///
@@ -29,6 +47,7 @@ fn legacy_db_path() -> Option<PathBuf> {
 fn prepare_db_path(data_dir: &Path, legacy_db: Option<&Path>) -> Result<PathBuf, String> {
     fs::create_dir_all(data_dir)
         .map_err(|e| format!("Could not create {}: {e}", data_dir.display()))?;
+    restrict_to_owner(data_dir);
 
     let db_path = data_dir.join(DB_FILE_NAME);
 
@@ -62,6 +81,7 @@ pub fn backup_db(db_path: &Path, from_version: usize) -> Result<PathBuf, String>
             backup_path.display()
         )
     })?;
+    restrict_to_owner(&backup_path);
     Ok(backup_path)
 }
 
@@ -128,5 +148,20 @@ mod tests {
 
         // A directory cannot be created under a regular file.
         assert!(prepare_db_path(&blocker.join("app-data"), None).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_data_folder_and_backups_are_private_to_the_owner() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("private");
+        let data = dir.join("data");
+        let db = prepare_db_path(&data, None).unwrap();
+        fs::write(&db, b"x").unwrap();
+        let backup = backup_db(&db, 3).unwrap();
+
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&data), 0o700);
+        assert_eq!(mode(&backup), 0o600);
     }
 }

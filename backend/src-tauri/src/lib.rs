@@ -7,7 +7,7 @@ mod models;
 mod services;
 mod utils;
 
-use config::{backup_db, get_db_path};
+use config::{backup_db, get_db_path, restrict_to_owner};
 use db::migrations;
 use db::Database;
 use std::sync::{Arc, Mutex};
@@ -29,6 +29,7 @@ fn init_database(app: &tauri::App) -> Result<Database, String> {
         backup_db(&db_path, version)?;
     }
     migrations::migrate(conn)?;
+    restrict_to_owner(&db_path);
 
     Ok(database)
 }

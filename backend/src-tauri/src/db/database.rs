@@ -18,8 +18,12 @@ impl Database {
     /// SQLite only enforces FOREIGN KEY / ON DELETE clauses when this pragma is
     /// on for the connection. rusqlite's bundled build defaults it to on; we set
     /// it explicitly so correctness doesn't depend on a compile-time flag.
+    ///
+    /// `trusted_schema = OFF` stops views and triggers from calling SQL
+    /// functions that have side effects, so a schema that came from a restored
+    /// file cannot do more than plain SELECT/INSERT/UPDATE/DELETE.
     fn from_connection(conn: Connection) -> Result<Self> {
-        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+        conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA trusted_schema = OFF;")?;
         Ok(Self { conn })
     }
 

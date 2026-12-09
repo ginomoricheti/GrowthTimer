@@ -2,6 +2,7 @@
 //! (restore). Nothing here shows a dialog: the commands pick the file, so these
 //! functions can be tested against plain paths.
 
+use crate::config::restrict_to_owner;
 use crate::db::{migrations, Database};
 use crate::error::AppError;
 use rusqlite::{backup::Backup, Connection, OpenFlags};
@@ -12,6 +13,16 @@ use std::time::Duration;
 
 /// Tables a file must have to be accepted as a Growth Timer backup.
 const REQUIRED_TABLES: [&str; 5] = ["categories", "projects", "goals", "tasks", "pomodoros"];
+
+/// Larger than any real history (a year of sessions is a few hundred KB).
+const MAX_BACKUP_BYTES: u64 = 512 * 1024 * 1024;
+
+/// The only triggers a legitimate backup can hold: version 1-2 databases had
+/// them, and migration 3 drops them. Anything else is not ours.
+const LEGACY_TRIGGERS: [&str; 2] = [
+    "update_project_time_on_pomodoro_insert",
+    "update_project_time_on_pomodoro_delete",
+];
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -153,7 +164,9 @@ pub fn snapshot_to(conn: &Connection, dest: &Path) -> Result<(), AppError> {
     fs::rename(&tmp, dest).map_err(|e| {
         let _ = fs::remove_file(&tmp);
         io_error("save", dest, e)
-    })
+    })?;
+    restrict_to_owner(dest);
+    Ok(())
 }
 
 fn not_a_backup() -> AppError {
@@ -163,6 +176,12 @@ fn not_a_backup() -> AppError {
 /// Opens `path` read-only and checks it is an intact Growth Timer database
 /// that this version of the app understands.
 fn open_backup(path: &Path) -> Result<Connection, AppError> {
+    let size = fs::metadata(path).map_err(|_| not_a_backup())?.len();
+    if size > MAX_BACKUP_BYTES {
+        return Err(AppError::Validation(
+            "That file is too large to be a Growth Timer backup.".into(),
+        ));
+    }
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|_| not_a_backup())?;
 
@@ -187,6 +206,8 @@ fn open_backup(path: &Path) -> Result<Connection, AppError> {
         return Err(not_a_backup());
     }
 
+    reject_foreign_code(&conn)?;
+
     let version = migrations::current_version(&conn).map_err(AppError::Database)?;
     if version > migrations::LATEST_VERSION {
         return Err(AppError::Validation(
@@ -195,6 +216,30 @@ fn open_backup(path: &Path) -> Result<Connection, AppError> {
     }
 
     Ok(conn)
+}
+
+/// A restore copies the whole schema, so a file made by someone else could
+/// carry a trigger that runs its own SQL on every later write. Refuse any
+/// trigger that this app never created.
+fn reject_foreign_code(conn: &Connection) -> Result<(), AppError> {
+    let mut stmt = conn
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'")
+        .map_err(|_| not_a_backup())?;
+    let triggers = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .and_then(|rows| rows.collect::<Result<Vec<_>, _>>())
+        .map_err(|_| not_a_backup())?;
+
+    if triggers
+        .iter()
+        .all(|name| LEGACY_TRIGGERS.contains(&name.as_str()))
+    {
+        Ok(())
+    } else {
+        Err(AppError::Validation(
+            "That backup contains code Growth Timer did not create, so it was not restored.".into(),
+        ))
+    }
 }
 
 /// Replaces everything in the live database with the contents of `source`.
@@ -516,6 +561,75 @@ mod tests {
                     .get::<_, i64>(0))
                 .is_ok());
         }
+
+        #[test]
+        fn a_backup_with_a_trigger_this_app_never_made_is_refused_and_nothing_changes() {
+            let dir = tempfile::tempdir().unwrap();
+            let mut source = file_db(dir.path(), "source.db");
+            source
+                .get_conn()
+                .execute_batch(
+                    "CREATE TRIGGER wipe AFTER INSERT ON pomodoros
+                     BEGIN DELETE FROM goals; END;",
+                )
+                .unwrap();
+            drop(source);
+            let mut live = file_db(dir.path(), "live.db");
+            add_session(&mut live, 25);
+            let before = sessions(&mut live);
+
+            let result = restore_from(
+                &mut live,
+                &dir.path().join("source.db"),
+                &dir.path().join("safety.bak"),
+            );
+
+            assert!(
+                matches!(result, Err(AppError::Validation(message)) if message.contains("code Growth Timer did not create"))
+            );
+            assert_eq!(sessions(&mut live), before);
+            assert!(!dir.path().join("safety.bak").exists());
+        }
+
+        #[test]
+        fn a_file_that_is_too_large_is_refused_before_it_is_opened() {
+            let dir = tempfile::tempdir().unwrap();
+            let big = dir.path().join("big.db");
+            let file = fs::File::create(&big).unwrap();
+            file.set_len(MAX_BACKUP_BYTES + 1).unwrap();
+
+            let result = open_backup(&big);
+
+            assert!(
+                matches!(result, Err(AppError::Validation(message)) if message.contains("too large"))
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn backups_are_readable_only_by_their_owner() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let mut live = file_db(dir.path(), "live.db");
+        let dest = dir.path().join("copy.db");
+
+        snapshot_to(live.get_conn(), &dest).unwrap();
+
+        assert_eq!(
+            fs::metadata(&dest).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+
+    #[test]
+    fn views_and_triggers_cannot_use_functions_with_side_effects() {
+        let mut db = Database::new_in_memory().unwrap();
+        let trusted: i64 = db
+            .get_conn()
+            .query_row("PRAGMA trusted_schema", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(trusted, 0);
     }
 
     #[test]

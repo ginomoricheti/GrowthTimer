@@ -95,6 +95,12 @@ tags it and publishes the installer. Details and recovery steps in
 [docs/RELEASING.md](docs/RELEASING.md); how the code fits together in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Security
+
+Found a vulnerability? Do not open an issue: see [SECURITY.md](SECURITY.md).
+The **Security** CI job fails on a high-severity advisory in any dependency;
+update the package (or open a Dependabot PR) rather than ignoring it.
+
 ## Reporting bugs and ideas
 
 Use the issue templates. For a bug, the steps to reproduce and your Windows
