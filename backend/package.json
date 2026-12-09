@@ -6,6 +6,6 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/plugin-opener": "^2.4.0"
+    "@tauri-apps/plugin-opener": "^2.7.3"
   }
 }
