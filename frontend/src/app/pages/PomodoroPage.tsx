@@ -13,7 +13,7 @@ import { useProjects, usePomodoros, useReports } from "@/shared/context/AppDataC
 const PomodoroPage = () => {
   const [showSecondPage, setShowSecondPage] = useState(false);
 
-  const { projects } = useProjects();
+  const { activeProjects: projects } = useProjects();
   const { pomodoros } = usePomodoros();
   const { summary } = useReports();
 

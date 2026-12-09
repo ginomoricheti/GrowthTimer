@@ -11,8 +11,15 @@ vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn(), wa
 const restoreDatabase = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/context/AppDataContext', () => ({
   useAppData: () => ({ restoreDatabase }),
-  useProjects: () => ({ projects: [], createProject: vi.fn(), deleteProject: vi.fn() }),
-  useGoals: () => ({ goals: [], createGoal: vi.fn(), deleteGoal: vi.fn() }),
+  useProjects: () => ({
+    projects: [],
+    activeProjects: [],
+    createProject: vi.fn(),
+    updateProject: vi.fn(),
+    setProjectArchived: vi.fn(),
+    deleteProject: vi.fn(),
+  }),
+  useGoals: () => ({ goals: [], createGoal: vi.fn(), updateGoal: vi.fn(), deleteGoal: vi.fn() }),
   useCategories: () => ({ categories: [] }),
 }));
 

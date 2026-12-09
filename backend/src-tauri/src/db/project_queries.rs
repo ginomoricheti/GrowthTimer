@@ -19,7 +19,9 @@ pub fn get_all_projects(conn: &Connection) -> Result<Vec<ProjectDTO>> {
             COALESCE(pt.total_minutes, 0),
             pr.created_at,
             pr.updated_at,
-            c.name as category_name
+            c.name as category_name,
+            pr.id_category,
+            pr.archived
         FROM projects pr
         JOIN categories c ON pr.id_category = c.id
         LEFT JOIN project_totals pt ON pt.id = pr.id
@@ -38,6 +40,8 @@ pub fn get_all_projects(conn: &Connection) -> Result<Vec<ProjectDTO>> {
                 created_at: row.get(4)?,
                 updated_at: row.get(5)?,
                 category_name: row.get(6)?,
+                id_category: row.get(7)?,
+                archived: row.get(8)?,
                 goals: goals_by_project.remove(&id).unwrap_or_default(),
             })
         })?

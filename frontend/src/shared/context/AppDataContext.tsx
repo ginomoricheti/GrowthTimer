@@ -5,11 +5,14 @@ import type {
   CategoryGet,
   GoalGet,
   GoalPost,
+  GoalPut,
   PomodoroRecordGet,
   PomodoroRecordPost,
+  PomodoroRecordPut,
   RestoreOutcome,
   ProjectGet,
   ProjectPost,
+  ProjectPut,
   ReportGet,
   TaskPost,
   TaskGet,
@@ -41,11 +44,15 @@ type AppDataContextType = AppData & {
   // Mutations reject with the backend error (see getErrorMessage); the data is
   // reloaded after each successful one.
   createProject: (project: ProjectPost) => Promise<ProjectGet>;
+  updateProject: (project: ProjectPut) => Promise<void>;
+  setProjectArchived: (projectId: number, archived: boolean) => Promise<void>;
   deleteProject: (projectId: number) => Promise<void>;
   createGoal: (goal: GoalPost) => Promise<GoalGet>;
+  updateGoal: (goal: GoalPut) => Promise<void>;
   deleteGoal: (goalId: number) => Promise<void>;
   createTask: (task: TaskPost) => Promise<TaskGet>;
   addPomodoro: (pomodoro: PomodoroRecordPost) => Promise<void>;
+  updatePomodoro: (pomodoro: PomodoroRecordPut) => Promise<void>;
   deletePomodoro: (pomodoroId: number) => Promise<void>;
   /** Asks for a backup file and replaces all data with it; null if the user cancelled. */
   restoreDatabase: () => Promise<RestoreOutcome | null>;
@@ -102,11 +109,15 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       error,
       refresh,
       createProject: (project) => mutate<ProjectGet>('create_project', { project }),
+      updateProject: (project) => mutate<void>('update_project', { project }),
+      setProjectArchived: (projectId, archived) => mutate<void>('set_project_archived', { projectId, archived }),
       deleteProject: (projectId) => mutate<void>('delete_project', { projectId }),
       createGoal: (goal) => mutate<GoalGet>('create_goal', { goal }),
+      updateGoal: (goal) => mutate<void>('update_goal', { goal }),
       deleteGoal: (goalId) => mutate<void>('delete_goal', { goalId }),
       createTask: (task) => mutate<TaskGet>('create_task', { task }),
       addPomodoro: (pomodoro) => mutate<void>('create_pomodoro', { pomodoro }),
+      updatePomodoro: (pomodoro) => mutate<void>('update_pomodoro', { pomodoro }),
       deletePomodoro: (pomodoroId) => mutate<void>('delete_pomodoro', { pomodoroId }),
       restoreDatabase: () => mutate<RestoreOutcome | null>('restore_database', {}),
     }),
@@ -125,14 +136,17 @@ export const useAppData = (): AppDataContextType => {
 };
 
 export const useProjects = () => {
-  const { projects, createProject, deleteProject } = useAppData();
-  return { projects, createProject, deleteProject };
+  const { projects, createProject, updateProject, setProjectArchived, deleteProject } = useAppData();
+  // Archived projects stay in `projects` (their history, and the edit and delete
+  // lists need them) but are not offered when logging new work.
+  const activeProjects = useMemo(() => projects.filter(project => !project.archived), [projects]);
+  return { projects, activeProjects, createProject, updateProject, setProjectArchived, deleteProject };
 };
 
 export const useGoals = () => {
-  const { projects, createGoal, deleteGoal } = useAppData();
+  const { projects, createGoal, updateGoal, deleteGoal } = useAppData();
   const goals = useMemo(() => projects.flatMap(project => project.goals ?? []), [projects]);
-  return { goals, createGoal, deleteGoal };
+  return { goals, createGoal, updateGoal, deleteGoal };
 };
 
 export const useCategories = () => ({ categories: useAppData().categories });
@@ -143,8 +157,8 @@ export const useTasks = () => {
 };
 
 export const usePomodoros = () => {
-  const { pomodoros, addPomodoro, deletePomodoro } = useAppData();
-  return { pomodoros, addPomodoro, deletePomodoro };
+  const { pomodoros, addPomodoro, updatePomodoro, deletePomodoro } = useAppData();
+  return { pomodoros, addPomodoro, updatePomodoro, deletePomodoro };
 };
 
 export const useReports = () => ({ summary: useAppData().summary });

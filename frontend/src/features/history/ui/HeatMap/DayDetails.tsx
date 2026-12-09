@@ -1,6 +1,7 @@
 import { Dialog } from '@headlessui/react';
 import type { DaySummary } from './aggregate';
 import { formatDay, formatDuration } from './format';
+import SessionRow from './SessionRow';
 
 type DayDetailsProps = {
   /** The day to show, or null to keep the dialog closed. */
@@ -13,7 +14,7 @@ const DayDetails = ({ day, onClose }: DayDetailsProps) => (
   <Dialog open={day !== null} onClose={onClose} className="relative z-[10000]">
     <div className="fixed inset-0 bg-black/70" aria-hidden="true" />
     <div className="fixed inset-0 flex items-center justify-center p-4">
-      <Dialog.Panel className="w-full min-w-[320px] max-w-lg rounded-2xl border border-[#444] bg-[#2a2a2a] p-8 text-white shadow-2xl">
+      <Dialog.Panel className="max-h-[90vh] w-full min-w-[320px] max-w-lg overflow-y-auto rounded-2xl border border-[#444] bg-[#2a2a2a] p-8 text-white shadow-2xl">
         <div className="mb-6 flex items-center justify-between">
           <Dialog.Title className="text-xl font-bold">Daily activity</Dialog.Title>
           <button
@@ -50,15 +51,9 @@ const DayDetails = ({ day, onClose }: DayDetailsProps) => (
 
                 <section>
                   <h3 className="font-bold">Sessions</h3>
-                  <ul className="mt-2 max-h-36 overflow-y-auto">
-                    {day.entries.map(({ at, minutes, taskName }, i) => (
-                      <li key={i} className="flex justify-between border-b border-[#333] py-1.5 text-sm">
-                        <span>
-                          {taskName ?? '—'}
-                          <span className="ml-2.5 text-xs text-[#888]">{at.toLocaleTimeString()}</span>
-                        </span>
-                        <span className="self-center text-[#888]">{formatDuration(minutes)}</span>
-                      </li>
+                  <ul className="mt-2">
+                    {day.entries.map((entry) => (
+                      <SessionRow key={entry.id} entry={entry} />
                     ))}
                   </ul>
                 </section>

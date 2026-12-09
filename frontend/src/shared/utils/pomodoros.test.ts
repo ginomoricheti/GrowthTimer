@@ -3,8 +3,10 @@ import type { PomodoroRecordGet } from '@/shared/types';
 import { minutesWorkedOn } from './pomodoros';
 
 const session = (date: string, minutes: number): PomodoroRecordGet => ({
+  id: 1,
   date,
   minutes,
+  projectId: 1,
   project: 'Java',
 });
 
@@ -28,7 +30,7 @@ describe('minutesWorkedOn', () => {
 
   it('accepts Date values as well as DB strings', () => {
     const sessions: PomodoroRecordGet[] = [
-      { date: new Date(2025, 5, 30, 9, 0), minutes: 30, project: 'Java' },
+      { id: 2, date: new Date(2025, 5, 30, 9, 0), minutes: 30, projectId: 1, project: 'Java' },
       session('2025-06-30 10:00:00', 20),
     ];
 

@@ -6,11 +6,17 @@ export interface ProjectMinutes {
   minutes: number;
 }
 
-/** One finished session, as the day details list it. */
+/** One finished session, as the day details list it (and edit it). */
 export interface DayEntry {
+  id: number;
   at: Date;
   minutes: number;
+  projectId: number;
+  projectName: string;
+  /** 0 when the session has no task. */
+  taskId: number;
   taskName: string | null;
+  goalId: number | null;
 }
 
 export interface DaySummary {
@@ -39,8 +45,17 @@ export const aggregateByDay = (sessions: PomodoroRecordGet[]): Map<string, Accum
 
     const day: Accumulator = days.get(key) ?? { minutes: 0, projects: new Map(), entries: [] };
     day.minutes += minutes;
-    day.entries.push({ at, minutes, taskName: session.task?.name ?? null });
     const project = session.project ?? UNKNOWN_PROJECT;
+    day.entries.push({
+      id: session.id,
+      at,
+      minutes,
+      projectId: session.projectId,
+      projectName: project,
+      taskId: session.task?.id ?? 0,
+      taskName: session.task?.name ?? null,
+      goalId: session.goalId ?? null,
+    });
     day.projects.set(project, (day.projects.get(project) ?? 0) + minutes);
     days.set(key, day);
   }

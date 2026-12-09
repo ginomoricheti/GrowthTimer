@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { PomodoroRecordGet } from '@/shared/types';
 import { summarizeYear } from './aggregate';
 
+let nextId = 1;
 const session = (date: string, minutes: number, project = 'Java', task = 'Study') =>
   ({
+    id: nextId++,
     date,
     minutes,
+    projectId: 1,
+    goalId: null,
     project,
     task: task ? { id: 1, name: task, totalTimeMinutes: 0 } : undefined,
   }) as PomodoroRecordGet;
@@ -76,6 +80,21 @@ describe('summarizeYear', () => {
       [10, 10, null],
     ]);
     expect(projects.map((p) => p.project)).toEqual(['Java', 'No project']);
+  });
+
+  it('keeps what is needed to edit a session: its ids and project', () => {
+    const days = summarizeYear(
+      [{ ...session('2025-03-03 08:15:00', 20, 'Java', 'Study'), id: 42, projectId: 5, goalId: 9 }],
+      2025
+    );
+
+    expect(dayOf(days, '2025-03-03').entries[0]).toMatchObject({
+      id: 42,
+      projectId: 5,
+      projectName: 'Java',
+      taskId: 1,
+      goalId: 9,
+    });
   });
 
   it('treats a non-numeric amount of minutes as zero instead of poisoning the total', () => {

@@ -6,6 +6,8 @@ import SidebarMenuItem from "../SidebarMenuItem/SidebarMenuItem";
 import CreateGoalPopup from "../SidebarMenuItem/CreateGoalPopup/CreateGoalPopup";
 import CreateProjectPopup from "../SidebarMenuItem/CreateProjectPopup/CreateProjectPopup";
 import DeletePopup from "../SidebarMenuItem/DeletePopup/DeletePopup";
+import EditGoalPopup from "../SidebarMenuItem/EditGoalPopup/EditGoalPopup";
+import EditProjectPopup from "../SidebarMenuItem/EditProjectPopup/EditProjectPopup";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import useDataTransfer from "../../hooks/useDataTransfer";
 import { faGithub, faReddit } from '@fortawesome/free-brands-svg-icons';
@@ -13,7 +15,14 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { toast } from 'react-toastify';
 import { getErrorMessage } from '@/shared/utils/errors';
 
-type Popup = 'createProject' | 'deleteProject' | 'createGoal' | 'deleteGoal' | null;
+type Popup =
+  | 'createProject'
+  | 'editProject'
+  | 'deleteProject'
+  | 'createGoal'
+  | 'editGoal'
+  | 'deleteGoal'
+  | null;
 
 const CustomSidebar = () => {
   const [expanded, setExpanded] = useState(false);
@@ -53,6 +62,7 @@ const CustomSidebar = () => {
           expanded={expanded}
           actions={[
             { label: "Create Project", onSelect: () => setPopup('createProject') },
+            { label: "Edit Project", onSelect: () => setPopup('editProject') },
             { label: "Delete Projects", onSelect: () => setPopup('deleteProject') },
           ]}
         />
@@ -62,6 +72,7 @@ const CustomSidebar = () => {
           expanded={expanded}
           actions={[
             { label: "Create Goal", onSelect: () => setPopup('createGoal') },
+            { label: "Edit Goal", onSelect: () => setPopup('editGoal') },
             { label: "Delete Goals", onSelect: () => setPopup('deleteGoal') },
           ]}
         />
@@ -91,8 +102,10 @@ const CustomSidebar = () => {
       </div>
 
       <CreateProjectPopup isOpen={popup === 'createProject'} onClose={closePopup} />
+      <EditProjectPopup isOpen={popup === 'editProject'} onClose={closePopup} />
       <DeletePopup isOpen={popup === 'deleteProject'} onClose={closePopup} type="project" />
       <CreateGoalPopup isOpen={popup === 'createGoal'} onClose={closePopup} />
+      <EditGoalPopup isOpen={popup === 'editGoal'} onClose={closePopup} />
       <DeletePopup isOpen={popup === 'deleteGoal'} onClose={closePopup} type="goal" />
 
       <ConfirmDialog

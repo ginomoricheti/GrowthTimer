@@ -12,7 +12,12 @@ use rusqlite::{Connection, Transaction};
 
 type Migration = fn(&Transaction) -> rusqlite::Result<()>;
 
-const MIGRATIONS: &[Migration] = &[m001_baseline, m002_remove_orphans, m003_derived_totals];
+const MIGRATIONS: &[Migration] = &[
+    m001_baseline,
+    m002_remove_orphans,
+    m003_derived_totals,
+    m004_archive_projects,
+];
 
 pub const LATEST_VERSION: usize = MIGRATIONS.len();
 
@@ -85,6 +90,11 @@ fn m002_remove_orphans(tx: &Transaction) -> rusqlite::Result<()> {
 /// Replaces the trigger-maintained counters with views over `pomodoros`.
 fn m003_derived_totals(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(include_str!("migrations/003_derived_totals.sql"))
+}
+
+/// Adds the `archived` flag to projects.
+fn m004_archive_projects(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/004_archive_projects.sql"))
 }
 
 #[cfg(test)]
@@ -208,6 +218,32 @@ mod tests {
             .unwrap();
 
         assert!(migrate(&mut conn).is_err());
+    }
+
+    #[test]
+    fn existing_projects_are_not_archived_by_the_archive_migration() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        // A database as v0.4 shipped it (schema v3), with a user's project.
+        for (index, migration) in MIGRATIONS[..3].iter().enumerate() {
+            apply(&mut conn, index + 1, *migration).unwrap();
+        }
+        conn.execute(
+            "INSERT INTO projects (name, id_category, color) VALUES ('Old', 1, '#000000')",
+            [],
+        )
+        .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        let archived: i64 = conn
+            .query_row(
+                "SELECT archived FROM projects WHERE name = 'Old'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(archived, 0);
+        assert_eq!(current_version(&conn).unwrap(), LATEST_VERSION);
     }
 
     #[test]

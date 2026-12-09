@@ -17,7 +17,9 @@ pub fn get_pomodoros_of_year(conn: &Connection, year: i32) -> Result<Vec<Pomodor
                t.id,
                t.name,
                t.color,
-               COALESCE(tt.total_minutes, 0)
+               COALESCE(tt.total_minutes, 0),
+               p.id_project,
+               p.id_goal
         FROM pomodoros p
         JOIN projects pr ON p.id_project = pr.id
         JOIN tasks t ON p.id_task = t.id
@@ -30,9 +32,12 @@ pub fn get_pomodoros_of_year(conn: &Connection, year: i32) -> Result<Vec<Pomodor
     let pomodoros = stmt
         .query_map([&from, &to], |row| {
             Ok(PomodoroDTO {
+                id: row.get(0)?,
                 date: row.get(2)?,
                 minutes: row.get(1)?,
+                project_id: row.get(8)?,
                 project: row.get(3)?,
+                goal_id: row.get(9)?,
                 task: TaskDTO {
                     id: row.get(4)?,
                     name: row.get(5)?,

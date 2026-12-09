@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { useGoals, useProjects } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
 import { GoalGet, ProjectGet } from '@/shared/types';
+import ConfirmDialog from '@/shared/ui/ConfirmDialog';
 
 type DeletePopupProps = {
   isOpen: boolean;
@@ -17,16 +18,19 @@ const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     if (!isOpen) {
       setSelectedId(null);
+      setConfirming(false);
     }
   }, [isOpen]);
 
   const handleConfirm = async () => {
     if (!selectedId) return;
 
+    setConfirming(false);
     setSubmitting(true);
     try {
       if (type === 'goal') {
@@ -43,6 +47,14 @@ const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
   };
 
   const options = type === 'goal' ? goals : projects;
+  const selectedName =
+    type === 'goal'
+      ? goals.find((goal) => goal.id === selectedId)?.title
+      : projects.find((project) => project.id === selectedId)?.name;
+  const confirmMessage =
+    type === 'project'
+      ? `Deleting "${selectedName}" also deletes its goals and ALL of its recorded sessions. This cannot be undone. Archiving the project instead keeps your history.`
+      : `Deleting the goal "${selectedName}" keeps its sessions: they just stop counting towards a goal. This cannot be undone.`;
 
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
@@ -86,11 +98,22 @@ const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
             <button
               className="px-4 py-2 bg-red-600 rounded text-white hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
               disabled={!selectedId || submitting}
-              onClick={handleConfirm}
+              onClick={() => setConfirming(true)}
             >
               Delete
             </button>
           </div>
+
+          <ConfirmDialog
+            isOpen={confirming}
+            title={`Delete this ${type}?`}
+            message={confirmMessage}
+            onDismiss={() => setConfirming(false)}
+            actions={[
+              { label: 'Cancel', onClick: () => setConfirming(false) },
+              { label: `Delete ${type}`, tone: 'danger', onClick: () => void handleConfirm() },
+            ]}
+          />
         </Dialog.Panel>
       </div>
     </Dialog>

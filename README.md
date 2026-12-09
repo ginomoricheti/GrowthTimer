@@ -60,7 +60,13 @@ To build it yourself or contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
    * Example: *"100 hours of Java"* linked to your project
 
-3. **Start the Timer**
+3. **Fix a mistake**
+
+   * **Projects → Edit Project** renames, recolours or moves a project, or archives it (hidden, history kept).
+   * **Goals → Edit Goal** changes a title or a target.
+   * Click a day in the heatmap (bottom of the timer screen) to edit or delete its sessions.
+
+4. **Start the Timer**
 
    * Work a session, then press **END SESSION** and choose the project, a task and (optionally) a goal.
    * Review your progress in the summary page (the arrows on the sides of the screen).

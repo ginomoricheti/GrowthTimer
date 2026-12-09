@@ -32,7 +32,7 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
   const [selectedGoal, setSelectedGoal] = useState<GoalGet | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
-  const { projects } = useProjects();
+  const { activeProjects: projects } = useProjects();
   const { tasks, createTask } = useTasks();
 
   useEffect(() => {

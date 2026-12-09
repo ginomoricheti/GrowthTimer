@@ -4,8 +4,14 @@ import userEvent from '@testing-library/user-event';
 import type { PomodoroRecordGet } from '@/shared/types';
 import HeatMap from './HeatMap';
 
+vi.mock('@/shared/context/AppDataContext', () => ({
+  useProjects: () => ({ projects: [] }),
+  useTasks: () => ({ tasks: [] }),
+  usePomodoros: () => ({ updatePomodoro: vi.fn(), deletePomodoro: vi.fn() }),
+}));
+
 const data = [
-  { date: '2025-08-27 09:00:00', minutes: 45, project: 'Java', task: { id: 1, name: 'Study', totalTimeMinutes: 0 } },
+  { id: 1, date: '2025-08-27 09:00:00', minutes: 45, projectId: 1, project: 'Java', task: { id: 1, name: 'Study', totalTimeMinutes: 0 } },
 ] as PomodoroRecordGet[];
 
 const status = () => screen.getByRole('status');

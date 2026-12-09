@@ -12,10 +12,24 @@ pub struct PomodoroCreate {
     pub id_task: i32,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PomodoroUpdate {
+    pub id: i32,
+    pub minutes: i32,
+    pub id_project: i32,
+    pub id_goal: Option<i32>,
+    pub id_task: i32,
+}
+
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PomodoroDTO {
+    pub id: i32,
     pub date: String,
     pub minutes: i32,
+    pub project_id: i32,
     pub project: String,
+    pub goal_id: Option<i32>,
     pub task: TaskDTO,
 }

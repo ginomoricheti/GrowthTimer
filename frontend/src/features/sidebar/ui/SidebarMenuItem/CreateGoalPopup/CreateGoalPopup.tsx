@@ -11,7 +11,7 @@ type CreateGoalPopupProps = {
 
 const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
   const { createGoal } = useGoals();
-  const { projects } = useProjects();
+  const { activeProjects: projects } = useProjects();
   const [title, setTitle] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [targetHours, setTargetHours] = useState<number>(0);

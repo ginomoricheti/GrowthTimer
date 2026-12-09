@@ -20,6 +20,14 @@ pub struct GoalCreate {
     pub target_minutes: i32,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalUpdate {
+    pub id: i32,
+    pub title: String,
+    pub target_minutes: i32,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GoalDTO {

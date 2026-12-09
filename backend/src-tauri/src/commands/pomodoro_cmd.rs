@@ -1,7 +1,7 @@
 use super::lock_db;
 use crate::db::Database;
 use crate::error::AppError;
-use crate::models::pomodoros::{PomodoroCreate, PomodoroDTO};
+use crate::models::pomodoros::{PomodoroCreate, PomodoroDTO, PomodoroUpdate};
 use crate::services::pomodoro_service;
 use std::sync::{Arc, Mutex};
 use tauri::State;
@@ -20,6 +20,14 @@ pub fn create_pomodoro(
     pomodoro: PomodoroCreate,
 ) -> Result<(), AppError> {
     pomodoro_service::insert_pomodoro(&mut *lock_db(&db)?, &pomodoro)
+}
+
+#[tauri::command]
+pub fn update_pomodoro(
+    db: State<'_, Arc<Mutex<Database>>>,
+    pomodoro: PomodoroUpdate,
+) -> Result<(), AppError> {
+    pomodoro_service::update_pomodoro(&mut *lock_db(&db)?, &pomodoro)
 }
 
 #[tauri::command]

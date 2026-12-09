@@ -16,8 +16,8 @@ const goal = (id: number, title: string): GoalGet => ({
 });
 
 const projects: ProjectGet[] = [
-  { id: 1, name: 'Java', categoryName: 'Studies', goals: [goal(10, '1000 hours')], totalTimeMinutes: 0 },
-  { id: 2, name: 'Guitar', categoryName: 'Hobbies', goals: [goal(20, 'Learn a song')], totalTimeMinutes: 0 },
+  { id: 1, name: 'Java', idCategory: 4, categoryName: 'Studies', archived: false, goals: [goal(10, '1000 hours')], totalTimeMinutes: 0 },
+  { id: 2, name: 'Guitar', idCategory: 5, categoryName: 'Hobbies', archived: false, goals: [goal(20, 'Learn a song')], totalTimeMinutes: 0 },
 ];
 const tasks: TaskGet[] = [{ id: 2, name: 'Study', totalTimeMinutes: 0 }];
 
@@ -25,7 +25,7 @@ vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 
 const createTask = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/context/AppDataContext', () => ({
-  useProjects: () => ({ projects }),
+  useProjects: () => ({ projects, activeProjects: projects }),
   useTasks: () => ({ tasks, createTask }),
 }));
 

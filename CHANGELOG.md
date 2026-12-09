@@ -33,6 +33,8 @@ refuses a tag that does not match.
   fixed number of queries.
 
 ### Changed
+- A session's goal must belong to the session's project (checked when creating
+  and when editing a session).
 - Backend commands return typed errors and validate their input.
 - A single data provider replaces five duplicated context providers.
 - Fonts are bundled with the app (no CDN), so it works offline.
@@ -41,6 +43,10 @@ refuses a tag that does not match.
 - Removed unused dependencies and dead code.
 
 ### Added
+- Fix mistakes from the app: edit a project (name, category, colour) or a goal
+  (title, target), archive a project to hide it without losing its history, and
+  edit or delete a single session from the heatmap's day details. Deleting a
+  project or a goal now asks for confirmation and says what it will remove.
 - Export sessions to CSV or JSON, back up the database and restore a backup
   (sidebar, **Data**). A restore validates the file, keeps a copy of the data
   it replaces and upgrades backups from older versions.

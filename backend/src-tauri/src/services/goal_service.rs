@@ -1,6 +1,6 @@
 use crate::db::Database;
 use crate::error::AppError;
-use crate::models::goals::{GoalCreate, GoalDTO};
+use crate::models::goals::{GoalCreate, GoalDTO, GoalUpdate};
 use crate::services::validation;
 use rusqlite::params;
 
@@ -34,6 +34,28 @@ pub fn insert_goal(db: &mut Database, goal: &GoalCreate) -> Result<GoalDTO, AppE
     )?;
 
     Ok(created)
+}
+
+/// Renames a goal or changes its target. Its progress is derived from the
+/// sessions, so it follows the new target by itself.
+pub fn update_goal(db: &mut Database, goal: &GoalUpdate) -> Result<(), AppError> {
+    let id = validation::positive("Goal", goal.id)?;
+    let title = validation::name("Goal title", &goal.title)?;
+    let target_minutes = validation::positive("Target minutes", goal.target_minutes)?;
+
+    let changed = db.get_conn().execute(
+        "UPDATE goals
+         SET title = ?1, target_minutes = ?2, updated_at = datetime('now', 'localtime')
+         WHERE id = ?3",
+        params![title, target_minutes, id],
+    )?;
+
+    if changed == 0 {
+        return Err(AppError::Validation(
+            "That goal no longer exists. Refresh and try again.".into(),
+        ));
+    }
+    Ok(())
 }
 
 pub fn delete_goal(db: &mut Database, goal_id: i32) -> Result<(), AppError> {
@@ -107,5 +129,76 @@ mod tests {
         let result = insert_goal(&mut db, &new_goal("Ok", 999, 60));
 
         assert!(matches!(result, Err(AppError::Validation(_))));
+    }
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+    use crate::db::{migrations, project_queries};
+
+    fn migrated_db() -> Database {
+        let mut db = Database::new_in_memory().unwrap();
+        migrations::migrate(db.get_conn()).unwrap();
+        db
+    }
+
+    fn goal(db: &mut Database, id: i32) -> GoalDTO {
+        project_queries::get_all_projects(db.get_conn())
+            .unwrap()
+            .into_iter()
+            .flat_map(|p| p.goals)
+            .find(|g| g.id == id)
+            .unwrap()
+    }
+
+    fn edit(id: i32, title: &str, target_minutes: i32) -> GoalUpdate {
+        GoalUpdate {
+            id,
+            title: title.into(),
+            target_minutes,
+        }
+    }
+
+    #[test]
+    fn changes_the_title_and_the_target() {
+        let mut db = migrated_db();
+
+        update_goal(&mut db, &edit(1, "  Ten hours  ", 600)).unwrap();
+
+        let updated = goal(&mut db, 1);
+        assert_eq!(updated.title, "Ten hours");
+        assert_eq!(updated.target_minutes, 600);
+    }
+
+    #[test]
+    fn progress_follows_the_new_target() {
+        let mut db = migrated_db();
+        // The example goal (target 1 min) is complete with its 25 minutes.
+        assert!(goal(&mut db, 1).is_completed);
+
+        update_goal(&mut db, &edit(1, "Bigger", 600)).unwrap();
+
+        let updated = goal(&mut db, 1);
+        assert_eq!(updated.completed_minutes, 25);
+        assert!(!updated.is_completed);
+    }
+
+    #[test]
+    fn rejects_invalid_edits_and_unknown_goals() {
+        let mut db = migrated_db();
+
+        for bad in [
+            edit(1, "  ", 60),
+            edit(1, "Ok", 0),
+            edit(0, "Ok", 60),
+            edit(999, "Ok", 60),
+        ] {
+            assert!(matches!(
+                update_goal(&mut db, &bad),
+                Err(AppError::Validation(_))
+            ));
+        }
+        assert_eq!(goal(&mut db, 1).title, "Example Goal");
     }
 }
