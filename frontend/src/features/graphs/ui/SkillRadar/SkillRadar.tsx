@@ -3,46 +3,52 @@ import { Chart as ChartJS, RadialLinearScale, PointElement, LineElement, Filler,
 import { chartPalette, useResolvedTheme } from '@/shared/theme/theme';
 import { formatDuration } from '@/shared/utils/duration';
 import type { IntelligenceSummaryItem } from '@/shared/types';
+import { withAlpha, type RadarProject } from '@/features/intelligences/radar';
 import styles from './SkillRadar.module.css';
 
 ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
 
 type SkillRadarProps = {
-  /** All time, one entry per intelligence (always the same eight). */
+  /** The period's minutes per intelligence, one entry per axis (always the same eight). */
   total: IntelligenceSummaryItem[];
-  /** Same axes, only the recent period. */
-  recent: IntelligenceSummaryItem[];
-  recentLabel: string;
+  /** One polygon per project, in the colour it was created with. */
+  projects: RadarProject[];
 };
 
 /**
- * One axis per intelligence; the polygon grows with the time worked on the
- * projects that use it. Both layers share one scale, so the recent polygon
- * always sits inside the all-time one.
+ * One axis per intelligence. The outer polygon is everything you worked on;
+ * each project is drawn inside it in its own colour, so you can see which
+ * project feeds which intelligence. Everything shares one scale.
  */
-const SkillRadar = ({ total, recent, recentLabel }: SkillRadarProps) => {
+const SkillRadar = ({ total, projects }: SkillRadarProps) => {
   const palette = chartPalette(useResolvedTheme());
 
   if (total.every((item) => item.minutes === 0)) {
     return <p className={styles.empty}>Log a session and your intelligences start to fill in.</p>;
   }
 
-  const recentById = new Map(recent.map((item) => [item.id, item.minutes]));
-  const layer = (label: string, values: number[], color: string, alpha: string) => ({
-    label,
-    data: values,
-    borderColor: color,
-    backgroundColor: `${color}${alpha}`,
-    borderWidth: 2,
-    pointRadius: 3,
-    pointBackgroundColor: color,
-  });
-
   const chartData = {
     labels: total.map((item) => item.name),
     datasets: [
-      layer('All time', total.map((item) => item.minutes), palette.accent, '26'),
-      layer(recentLabel, total.map((item) => recentById.get(item.id) ?? 0), palette.categorical[1], '33'),
+      {
+        label: 'All projects',
+        data: total.map((item) => item.minutes),
+        borderColor: palette.text,
+        backgroundColor: withAlpha(palette.text, '12'),
+        borderWidth: 2,
+        borderDash: [5, 4],
+        pointRadius: 2,
+        pointBackgroundColor: palette.text,
+      },
+      ...projects.map((project) => ({
+        label: project.name,
+        data: project.minutes,
+        borderColor: project.color,
+        backgroundColor: withAlpha(project.color, '40'),
+        borderWidth: 2,
+        pointRadius: 3,
+        pointBackgroundColor: project.color,
+      })),
     ],
   };
 

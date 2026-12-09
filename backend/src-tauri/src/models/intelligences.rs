@@ -44,3 +44,13 @@ pub struct IntelligenceSummaryItem {
     pub color: String,
     pub minutes: f64,
 }
+
+/// Minutes one project put into one intelligence (`minutes * weight / 100`).
+/// Adding these up over the projects gives the per-intelligence summary.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IntelligenceProjectItem {
+    pub id_project: i32,
+    pub id_intelligence: i32,
+    pub minutes: f64,
+}

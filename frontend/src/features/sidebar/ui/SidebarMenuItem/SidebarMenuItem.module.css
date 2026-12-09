@@ -19,6 +19,12 @@
   text-align: left;
 }
 
+.collapsed {
+  /* Folded: only the icon, centred in the 30px the rail leaves. */
+  justify-content: center;
+  padding-inline: 0;
+}
+
 .menuButton svg {
   flex-shrink: 0;
 }

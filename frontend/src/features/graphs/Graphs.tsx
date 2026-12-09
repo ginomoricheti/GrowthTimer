@@ -1,8 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ReportGet } from "@/shared/types";
 import { usePomodoros, useProjects } from "@/shared/context/AppDataContext";
 import { formatDuration } from "@/shared/utils/duration";
 import { useIntelligenceSummary } from "@/features/intelligences/useIntelligenceSummary";
+import { projectLayers } from "@/features/intelligences/radar";
+import Segmented from "@/shared/ui/Segmented";
 import styles from "./Graphs.module.css"
 import MainChart from "./ui/MainChart/MainChart";
 import SecondaryChart from "./ui/SecondaryChart/SecondaryChart";
@@ -18,6 +20,8 @@ interface GraphsProps {
   data: ReportGet,
 }
 
+type RadarPeriod = 'all' | 'recent';
+
 const RECENT_LABEL = `Last ${TREND_DAYS} days`;
 
 export const Graphs = ({ data }: GraphsProps) => {
@@ -26,7 +30,12 @@ export const Graphs = ({ data }: GraphsProps) => {
   // The window follows the calendar day, so it is computed once per render of the data.
   const now = useMemo(() => new Date(), [pomodoros]); // eslint-disable-line react-hooks/exhaustive-deps
   const since = windowStart(now);
-  const intelligences = useIntelligenceSummary(since);
+  const [period, setPeriod] = useState<RadarPeriod>('all');
+  const intelligences = useIntelligenceSummary(period === 'recent' ? since : null);
+  const radarProjects = useMemo(
+    () => projectLayers(intelligences.total, intelligences.byProject, projects),
+    [intelligences.total, intelligences.byProject, projects]
+  );
 
   const series = useMemo(() => dailySeries(pomodoros, now), [pomodoros, now]);
   const weekly = useMemo(() => weeklySeries(pomodoros, now), [pomodoros, now]);
@@ -44,8 +53,23 @@ export const Graphs = ({ data }: GraphsProps) => {
       </div>
 
       <div className={styles.grid}>
-        <Panel title="Intelligences" subtitle="How you split your time (Gardner)" className={styles.radar}>
-          <SkillRadar total={intelligences.total} recent={intelligences.recent} recentLabel={RECENT_LABEL} />
+        <Panel
+          title="Intelligences"
+          subtitle="Every project, inside the total (Gardner)"
+          className={styles.radar}
+          actions={
+            <Segmented
+              label="Period"
+              value={period}
+              onChange={setPeriod}
+              options={[
+                { value: 'all', label: 'All time' },
+                { value: 'recent', label: '30 days' },
+              ]}
+            />
+          }
+        >
+          <SkillRadar total={intelligences.total} projects={radarProjects} />
         </Panel>
         <Panel title="Daily time" subtitle={RECENT_LABEL} className={styles.trend}>
           <TrendChart data={series} />

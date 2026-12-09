@@ -1,5 +1,6 @@
 use crate::models::intelligences::{
-    CategoryDefaults, IntelligenceDTO, IntelligenceSummaryItem, IntelligenceWeight,
+    CategoryDefaults, IntelligenceDTO, IntelligenceProjectItem, IntelligenceSummaryItem,
+    IntelligenceWeight,
 };
 use rusqlite::{params, Connection, Result};
 use std::collections::HashMap;
@@ -149,6 +150,33 @@ pub fn summary(conn: &Connection, since: Option<&str>) -> Result<Vec<Intelligenc
             name: row.get(2)?,
             color: row.get(3)?,
             minutes: row.get(4)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// Minutes per project and intelligence, only where the project has work in
+/// the period; `since` is as in [`summary`].
+pub fn summary_by_project(
+    conn: &Connection,
+    since: Option<&str>,
+) -> Result<Vec<IntelligenceProjectItem>> {
+    let mut stmt = conn.prepare(
+        "
+        SELECT pi.id_project, pi.id_intelligence,
+               SUM(p.minutes * pi.weight) / 100.0
+        FROM project_intelligences pi
+        JOIN pomodoros p ON p.id_project = pi.id_project
+                        AND (?1 IS NULL OR p.created_at >= ?1)
+        GROUP BY pi.id_project, pi.id_intelligence
+        ORDER BY pi.id_project, pi.id_intelligence
+        ",
+    )?;
+    let rows = stmt.query_map(params![since], |row| {
+        Ok(IntelligenceProjectItem {
+            id_project: row.get(0)?,
+            id_intelligence: row.get(1)?,
+            minutes: row.get(2)?,
         })
     })?;
     rows.collect()

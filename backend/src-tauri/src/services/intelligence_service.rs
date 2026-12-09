@@ -2,7 +2,7 @@ use crate::db::intelligence_queries;
 use crate::db::Database;
 use crate::error::AppError;
 use crate::models::intelligences::{
-    IntelligenceCatalog, IntelligenceSummaryItem, IntelligenceWeight,
+    IntelligenceCatalog, IntelligenceProjectItem, IntelligenceSummaryItem, IntelligenceWeight,
 };
 use crate::services::validation;
 use rusqlite::Connection;
@@ -120,6 +120,18 @@ pub fn fetch_summary(
 ) -> Result<Vec<IntelligenceSummaryItem>, AppError> {
     let since = since.map(validation::date).transpose()?;
     Ok(intelligence_queries::summary(
+        db.get_conn(),
+        since.as_deref(),
+    )?)
+}
+
+/// Minutes per project and intelligence, optionally only since `YYYY-MM-DD`.
+pub fn fetch_summary_by_project(
+    db: &mut Database,
+    since: Option<&str>,
+) -> Result<Vec<IntelligenceProjectItem>, AppError> {
+    let since = since.map(validation::date).transpose()?;
+    Ok(intelligence_queries::summary_by_project(
         db.get_conn(),
         since.as_deref(),
     )?)
@@ -539,6 +551,74 @@ mod tests {
 
             assert!(matches!(
                 fetch_summary(&mut db, Some("last month")),
+                Err(AppError::Validation(_))
+            ));
+        }
+
+        #[test]
+        fn by_project_splits_like_the_summary_and_adds_up_to_it() {
+            let mut db = migrated_db();
+            db.get_conn().execute("DELETE FROM pomodoros", []).unwrap();
+            let gym = project_with_a_session(&mut db); // bodily 80, intrapersonal 20; 100 min
+            let band = project_service::insert_project(
+                &mut db,
+                &ProjectCreate {
+                    name: "Band".into(),
+                    id_category: 7,
+                    color: "#111111".into(),
+                    intelligences: Some(vec![w(MUSICAL, 100)]),
+                },
+            )
+            .unwrap();
+            db.get_conn()
+                .execute(
+                    "INSERT INTO pomodoros (minutes, id_project, id_task, created_at)
+                     VALUES (30, ?1, 1, '2025-06-02 10:00:00')",
+                    [band.id],
+                )
+                .unwrap();
+
+            let rows = fetch_summary_by_project(&mut db, None).unwrap();
+            let of = |project: i32, intelligence: i32| {
+                rows.iter()
+                    .find(|r| r.id_project == project && r.id_intelligence == intelligence)
+                    .map(|r| r.minutes)
+            };
+
+            assert_eq!(of(gym, BODILY), Some(80.0));
+            assert_eq!(of(gym, INTRAPERSONAL), Some(20.0));
+            assert_eq!(of(band.id, MUSICAL), Some(30.0));
+            assert_eq!(of(band.id, BODILY), None, "no weight, no row");
+
+            let by_intelligence = fetch_summary(&mut db, None).unwrap();
+            for item in &by_intelligence {
+                let sum: f64 = rows
+                    .iter()
+                    .filter(|r| r.id_intelligence == item.id)
+                    .map(|r| r.minutes)
+                    .sum();
+                assert!((sum - item.minutes).abs() < 1e-9, "{} differs", item.key);
+            }
+        }
+
+        #[test]
+        fn by_project_skips_projects_without_work_in_the_period() {
+            let mut db = migrated_db();
+            db.get_conn().execute("DELETE FROM pomodoros", []).unwrap();
+            project_with_a_session(&mut db); // 2025-06-01
+
+            assert!(!fetch_summary_by_project(&mut db, None).unwrap().is_empty());
+            assert!(fetch_summary_by_project(&mut db, Some("2025-07-01"))
+                .unwrap()
+                .is_empty());
+        }
+
+        #[test]
+        fn by_project_rejects_a_date_that_is_not_one() {
+            let mut db = migrated_db();
+
+            assert!(matches!(
+                fetch_summary_by_project(&mut db, Some("soon")),
                 Err(AppError::Validation(_))
             ));
         }

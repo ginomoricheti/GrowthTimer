@@ -58,32 +58,50 @@
   left: 0;
 }
 
-.projectsSection {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  width: 99vw;
-  min-height: 180px;
-  padding:40px 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  /* Cards settle on a card boundary, smoothly, and the list does not drag the page along at its ends. */
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 20px;
-  scroll-behavior: smooth;
-  overscroll-behavior-x: contain;
-  cursor: grab;
-  /* scrollbar-gutter: stable both-edges; */
-}
-
-.chartsSection {
-  /* The dashboard is taller than the space under the cards: it scrolls on its own. */
+.summaryScroll {
+  /* Cards and dashboard are one page: it scrolls as a whole, the cards row scrolls sideways inside it. */
   flex: 1;
   min-height: 0;
   width: 100vw;
   overflow-y: auto;
   box-sizing: border-box;
-  padding: 0 24px 24px;
+  /* Room for the sidebar rail on the left and the nav strips on the sides. */
+  padding: 32px 72px 32px 72px;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.sectionTitle {
+  margin: 0 0 12px;
+  text-align: left;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.projectsSection {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 16px;
+  /* Room for the shadows and the hover growth, which overflow-x would otherwise clip. */
+  padding: 8px 4px 16px;
+  margin: -8px -4px -16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Cards settle on a card boundary, smoothly, and the list does not drag the page along at its ends. */
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
+  cursor: grab;
+  scrollbar-width: thin;
 }
 
 .projectsSection[data-dragging='true'] {
@@ -102,7 +120,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 10px;
   border-radius: 16px;
 }
 

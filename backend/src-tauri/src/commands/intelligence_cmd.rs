@@ -2,7 +2,7 @@ use super::lock_db;
 use crate::db::Database;
 use crate::error::AppError;
 use crate::models::intelligences::{
-    IntelligenceCatalog, IntelligenceSummaryItem, IntelligenceWeight,
+    IntelligenceCatalog, IntelligenceProjectItem, IntelligenceSummaryItem, IntelligenceWeight,
 };
 use crate::services::intelligence_service;
 use std::sync::{Arc, Mutex};
@@ -31,4 +31,13 @@ pub fn get_intelligence_summary(
     since: Option<String>,
 ) -> Result<Vec<IntelligenceSummaryItem>, AppError> {
     intelligence_service::fetch_summary(&mut *lock_db(&db)?, since.as_deref())
+}
+
+/// Minutes per project and intelligence, for drawing each project inside the radar.
+#[tauri::command]
+pub fn get_intelligence_summary_by_project(
+    db: State<'_, Arc<Mutex<Database>>>,
+    since: Option<String>,
+) -> Result<Vec<IntelligenceProjectItem>, AppError> {
+    intelligence_service::fetch_summary_by_project(&mut *lock_db(&db)?, since.as_deref())
 }

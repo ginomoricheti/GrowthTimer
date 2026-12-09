@@ -23,12 +23,12 @@ const SidebarMenuItem = ({ icon, label, actions, expanded }: SidebarMenuItemProp
     <div className={styles.menuItem}>
       <button
         type="button"
-        className={styles.menuButton}
+        className={`${styles.menuButton} ${expanded ? '' : styles.collapsed}`}
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        <FontAwesomeIcon icon={icon} />
+        <FontAwesomeIcon icon={icon} fixedWidth />
         {expanded && <span className={styles.menuLabel}>{label}</span>}
       </button>
 
@@ -41,7 +41,7 @@ const SidebarMenuItem = ({ icon, label, actions, expanded }: SidebarMenuItemProp
               className={`${styles.menuButton} ${styles.subItem}`}
               onClick={onSelect}
             >
-              <FontAwesomeIcon icon={icon} />
+              <FontAwesomeIcon icon={icon} fixedWidth />
               <span className={styles.menuLabel}>{actionLabel}</span>
             </button>
           ))}

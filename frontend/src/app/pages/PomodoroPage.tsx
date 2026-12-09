@@ -76,33 +76,39 @@ const PomodoroPage = () => {
 
         {/* Second view (Resume) */}
         <div className={styles.page}>
-          {loading ? (
-            <SkeletonGroup label="Loading your projects" className={styles.projectsSection}>
-              {[0, 1, 2].map((slot) => (
-                <div className={styles.item} key={slot}><CardSkeleton /></div>
-              ))}
-            </SkeletonGroup>
-          ) : (
-          <div className={styles.projectsSection} key={summaryVisits} ref={flingRef}>
-            {projects.map((el, index) => (
-              <div className={`${styles.item} stagger-item`} style={staggerStyle(index)} key={el.id}>
-                <Card
-                  projectId={Number(el.id)}
-                  onOpen={openProject}
-                  viewTransitionName={originId === el.id && expandedId === null ? 'project-card' : undefined}
-                />
-              </div>
-            ))}
-          </div>
-          )}
-          <div className={styles.chartsSection}>
-            {loading ? (
-              <SkeletonGroup label="Loading your charts">
-                <GraphsSkeleton />
-              </SkeletonGroup>
-            ) : (
-              <Graphs data={summary} />
-            )}
+          {/* One column for the project cards and the dashboard, so they line up and scroll together. */}
+          <div className={styles.summaryScroll}>
+            <div className={styles.summary}>
+              <section aria-label="Your projects">
+                <h2 className={styles.sectionTitle}>Projects</h2>
+                {loading ? (
+                  <SkeletonGroup label="Loading your projects" className={styles.projectsSection}>
+                    {[0, 1, 2].map((slot) => (
+                      <div className={styles.item} key={slot}><CardSkeleton /></div>
+                    ))}
+                  </SkeletonGroup>
+                ) : (
+                  <div className={styles.projectsSection} key={summaryVisits} ref={flingRef}>
+                    {projects.map((el, index) => (
+                      <div className={`${styles.item} stagger-item`} style={staggerStyle(index)} key={el.id}>
+                        <Card
+                          projectId={Number(el.id)}
+                          onOpen={openProject}
+                          viewTransitionName={originId === el.id && expandedId === null ? 'project-card' : undefined}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+              {loading ? (
+                <SkeletonGroup label="Loading your charts">
+                  <GraphsSkeleton />
+                </SkeletonGroup>
+              ) : (
+                <Graphs data={summary} />
+              )}
+            </div>
           </div>
           {expandedProject && (
             <ProjectDetail project={expandedProject} onClose={closeProject} viewTransitionName="project-card" />

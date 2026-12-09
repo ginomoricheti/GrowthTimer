@@ -27,3 +27,10 @@ export interface IntelligenceCatalog {
 export interface IntelligenceSummaryItem extends Intelligence {
   minutes: number;
 }
+
+/** Minutes one project put into one intelligence. */
+export interface IntelligenceProjectItem {
+  idProject: number;
+  idIntelligence: number;
+  minutes: number;
+}
