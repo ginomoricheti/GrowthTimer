@@ -20,14 +20,14 @@ type SelectorCreatableProps<T> = {
 };
 
 const customStyles: StylesConfig<OptionType, false> = {
-  control: (base) => ({ ...base, backgroundColor: '#1f1f1f', color: 'white' }),
-  singleValue: (base) => ({ ...base, color: 'white' }),
-  menu: (base) => ({ ...base, backgroundColor: '#2e2e2e', zIndex: 9999 }),
+  control: (base) => ({ ...base, backgroundColor: 'var(--surface-2)', color: 'var(--text)', borderColor: 'var(--border)' }),
+  singleValue: (base) => ({ ...base, color: 'var(--text)' }),
+  menu: (base) => ({ ...base, backgroundColor: 'var(--surface)', border: '1px solid var(--border)', zIndex: 9999 }),
   menuPortal: (base) => ({ ...base, zIndex: 9999 }),
   option: (base, { isFocused }) => ({
     ...base,
-    backgroundColor: isFocused ? '#3a3a3a' : '#2e2e2e',
-    color: 'white',
+    backgroundColor: isFocused ? 'var(--surface-2)' : 'var(--surface)',
+    color: 'var(--text)',
   }),
 };
 

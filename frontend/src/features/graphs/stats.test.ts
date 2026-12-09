@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PomodoroRecordGet } from '@/shared/types';
-import { dailySeries, percentOf, periodStats, windowStart } from './stats';
+import { dailySeries, percentOf, periodStats, weeklySeries, windowStart } from './stats';
 
 const session = (id: number, date: string, minutes: number): PomodoroRecordGet => ({
   id,
@@ -61,5 +61,28 @@ describe('percentOf', () => {
   it('rounds and tolerates an empty total', () => {
     expect(percentOf(1, 3)).toBe(33);
     expect(percentOf(5, 0)).toBe(0);
+  });
+});
+
+describe('weeklySeries', () => {
+  // 9 Dec 2026 is a Wednesday: its week starts Monday 7 Dec.
+  it('groups minutes per project in Monday-to-Sunday weeks, oldest first', () => {
+    const series = weeklySeries(
+      [session(1, '2026-12-07 09:00:00', 30), session(2, '2026-12-09 09:00:00', 20), session(3, '2026-11-30 09:00:00', 60)],
+      now,
+      2
+    );
+    expect(series.labels).toEqual(['30/11', '7/12']);
+    expect(series.projects).toEqual([{ id: 1, name: 'Java', minutes: [60, 50] }]);
+  });
+
+  it('ignores sessions before the first week', () => {
+    const series = weeklySeries([session(1, '2026-10-01 09:00:00', 99)], now, 2);
+    expect(series.projects).toEqual([]);
+  });
+
+  it('treats a Sunday as the end of its week', () => {
+    const series = weeklySeries([session(1, '2026-12-06 09:00:00', 10)], now, 2);
+    expect(series.projects[0].minutes).toEqual([10, 0]);
   });
 });

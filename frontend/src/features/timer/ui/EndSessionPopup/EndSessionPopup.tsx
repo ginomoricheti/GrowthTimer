@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { useProjects, useTasks } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
+import dialog from '@/shared/ui/dialog.module.css';
 
 export type EndSessionData = {
   project: ProjectGet;
@@ -63,10 +64,10 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
 
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex items-center justify-center p-4">
-        <AnchoredPanel className="relative bg-[#2e2e2e] text-white p-6 rounded-2xl shadow-lg w-full max-w-md space-y-6">
-          <Dialog.Title className="text-xl font-semibold">End session</Dialog.Title>
+      <div className={dialog.overlay} />
+      <div className={dialog.wrap}>
+        <AnchoredPanel className={dialog.panel}>
+          <Dialog.Title className={dialog.title}>End session</Dialog.Title>
 
           <SelectorCreatable
             label="Projects"
@@ -101,15 +102,15 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
             onChange={handleTaskChange}
           />
 
-          <div className="flex justify-end gap-4 mt-4">
+          <div className={dialog.actions}>
             <button
-              className="px-4 py-2 bg-gray-600 rounded text-white hover:border-2 hover:border-b-neutral-50 hover:bg-gray-500"
+              className={dialog.btn}
               onClick={onClose}
             >
               Cancel
             </button>
             <button
-              className="px-4 py-2 bg-white rounded text-gray-900 font-medium hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`${dialog.btn} ${dialog.primary}`}
               disabled={
                 !selectedProject || !selectedTaskId || submitting
               }

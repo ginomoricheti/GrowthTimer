@@ -13,8 +13,8 @@ import {
 const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const BACKGROUND = '#1a1a1a';
-const MUTED = '#888888';
+import type { ResolvedTheme } from '@/shared/theme/theme';
+import { chartPalette } from '@/shared/theme/theme';
 const FONT_FAMILY = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
 
 export interface DrawableDay extends Point {
@@ -40,7 +40,14 @@ const drawText = (ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   ctx.fillText(text, x, y);
 };
 
-const drawSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, color: string, highlighted = false) => {
+const drawSquare = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  color: string,
+  outline: string,
+  highlighted = false
+) => {
   if (highlighted) {
     ctx.shadowColor = 'rgba(255, 255, 255, 0.3)';
     ctx.shadowBlur = 8;
@@ -57,16 +64,23 @@ const drawSquare = (ctx: CanvasRenderingContext2D, x: number, y: number, color: 
   ctx.fill();
 
   if (highlighted) {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.strokeStyle = outline;
     ctx.lineWidth = 1;
     ctx.stroke();
   }
 };
 
 /** Paints the whole heatmap. `highlighted` is the day under the pointer or the keyboard focus. */
-export const drawHeatMap = (canvas: HTMLCanvasElement, days: DrawableDay[], highlighted: string | null) => {
+export const drawHeatMap = (
+  canvas: HTMLCanvasElement,
+  days: DrawableDay[],
+  highlighted: string | null,
+  theme: ResolvedTheme = 'dark'
+) => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  const palette = chartPalette(theme);
+  const outline = theme === 'dark' ? 'rgba(255, 255, 255, 0.6)' : 'rgba(20, 30, 50, 0.7)';
 
   // Sharp on high-density screens.
   const dpr = window.devicePixelRatio || 1;
@@ -76,7 +90,7 @@ export const drawHeatMap = (canvas: HTMLCanvasElement, days: DrawableDay[], high
   canvas.style.height = `${CANVAS_HEIGHT}px`;
   ctx.scale(dpr, dpr);
 
-  ctx.fillStyle = BACKGROUND;
+  ctx.fillStyle = palette.surface;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -84,7 +98,7 @@ export const drawHeatMap = (canvas: HTMLCanvasElement, days: DrawableDay[], high
   WEEKDAY_LABELS.forEach((label, i) => {
     drawText(ctx, label, 15, TOP_MARGIN + i * CELL + BOX / 2, {
       fontSize: 7,
-      color: MUTED,
+      color: palette.muted,
       align: 'right',
       baseline: 'middle',
     });
@@ -93,24 +107,24 @@ export const drawHeatMap = (canvas: HTMLCanvasElement, days: DrawableDay[], high
   MONTH_LABELS.forEach((label, i) => {
     drawText(ctx, label, LEFT_MARGIN + i * MONTH_BLOCK_WIDTH + 22, 8, {
       fontSize: 10,
-      color: '#ffffff',
+      color: palette.text,
       align: 'center',
       bold: true,
     });
   });
 
   for (const day of days) {
-    drawSquare(ctx, day.x, day.y, colorFor(day.minutes), day.date === highlighted);
+    drawSquare(ctx, day.x, day.y, colorFor(day.minutes, theme), outline, day.date === highlighted);
   }
 
   // Legend: "Less [squares] More"
   const legendY = CANVAS_HEIGHT - 14;
   const legendX = CANVAS_WIDTH / 2 - 30;
-  const legendLabel = { fontSize: 8, color: MUTED, baseline: 'middle' as const };
+  const legendLabel = { fontSize: 8, color: palette.muted, baseline: 'middle' as const };
 
   drawText(ctx, 'Less', legendX - 25, legendY + BOX / 2, { ...legendLabel, align: 'right' });
   LEGEND_MINUTES.forEach((minutes, i) => {
-    drawSquare(ctx, legendX + i * CELL, legendY, colorFor(minutes));
+    drawSquare(ctx, legendX + i * CELL, legendY, colorFor(minutes, theme), outline);
   });
   drawText(ctx, 'More', legendX + LEGEND_MINUTES.length * CELL + 5, legendY + BOX / 2, {
     ...legendLabel,

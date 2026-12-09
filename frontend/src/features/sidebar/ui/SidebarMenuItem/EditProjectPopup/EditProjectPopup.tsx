@@ -7,6 +7,7 @@ import type { IntelligenceWeight, ProjectGet } from '@/shared/types';
 import { defaultsFor, sameWeights } from '@/features/intelligences/weights';
 import ProjectFields, { DEFAULT_PROJECT_COLOR } from '../ProjectFields/ProjectFields';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
+import dialog from '@/shared/ui/dialog.module.css';
 
 type EditProjectPopupProps = { isOpen: boolean; onClose: () => void };
 
@@ -65,12 +66,12 @@ const EditProjectForm = ({ project, onClose }: { project: ProjectGet; onClose: (
         onColorChange={setColor}
       />
 
-      <div className="flex flex-wrap justify-end gap-3 mt-4">
-        <button className="px-4 py-2 bg-gray-600 rounded text-white hover:bg-gray-500" onClick={onClose}>
+      <div className={dialog.actions}>
+        <button className={dialog.btn} onClick={onClose}>
           Cancel
         </button>
         <button
-          className="px-4 py-2 bg-gray-600 rounded text-white hover:bg-gray-500 disabled:opacity-50"
+          className={dialog.btn}
           disabled={submitting}
           title={
             project.archived
@@ -87,7 +88,7 @@ const EditProjectForm = ({ project, onClose }: { project: ProjectGet; onClose: (
           {project.archived ? 'Unarchive' : 'Archive'}
         </button>
         <button
-          className="px-4 py-2 bg-white rounded text-gray-900 font-medium cursor-pointer hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
+          className={`${dialog.btn} ${dialog.primary}`}
           disabled={!name.trim() || !changed || submitting}
           onClick={() =>
             void run(() => updateProject({
@@ -120,22 +121,22 @@ const EditProjectPopup = ({ isOpen, onClose }: EditProjectPopupProps) => {
 
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex items-center justify-center p-4">
-        <AnchoredPanel className="relative bg-[#2e2e2e] text-white p-6 rounded-2xl shadow-lg w-full max-w-md max-h-[90vh] overflow-y-auto space-y-6">
-          <Dialog.Title className="text-xl font-semibold">Edit Project</Dialog.Title>
+      <div className={dialog.overlay} />
+      <div className={dialog.wrap}>
+        <AnchoredPanel className={`${dialog.panel} ${dialog.scroll}`}>
+          <Dialog.Title className={dialog.title}>Edit Project</Dialog.Title>
 
           {selected ? (
             <>
               <div>
-                <label htmlFor={selectId} className="block mb-1 text-sm font-medium text-white">
+                <label htmlFor={selectId} className={dialog.label}>
                   Project
                 </label>
                 <select
                   id={selectId}
                   value={selected.id}
                   onChange={(e) => setSelectedId(Number(e.target.value))}
-                  className="w-full rounded p-2 bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-gray-300"
+                  className={dialog.field}
                 >
                   {projects.map((project) => (
                     <option key={project.id} value={project.id}>
@@ -149,9 +150,9 @@ const EditProjectPopup = ({ isOpen, onClose }: EditProjectPopupProps) => {
             </>
           ) : (
             <>
-              <p className="text-sm text-gray-300">There are no projects to edit yet.</p>
-              <div className="flex justify-end">
-                <button className="px-4 py-2 bg-gray-600 rounded text-white hover:bg-gray-500" onClick={onClose}>
+              <p className={dialog.text}>There are no projects to edit yet.</p>
+              <div className={dialog.actions}>
+                <button className={dialog.btn} onClick={onClose}>
                   Close
                 </button>
               </div>

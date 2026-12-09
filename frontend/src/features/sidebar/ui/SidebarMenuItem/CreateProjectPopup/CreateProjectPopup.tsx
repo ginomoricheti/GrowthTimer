@@ -1,4 +1,3 @@
-import "./CreateProjectPopup.css"
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
 import { toast } from 'react-toastify';
@@ -8,6 +7,7 @@ import ProjectFields, { DEFAULT_PROJECT_COLOR } from '../ProjectFields/ProjectFi
 import { defaultsFor } from '@/features/intelligences/weights';
 import type { IntelligenceWeight } from '@/shared/types';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
+import dialog from '@/shared/ui/dialog.module.css';
 
 const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
   const { createProject } = useProjects();
@@ -56,10 +56,10 @@ const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () 
 
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex items-center justify-center p-4">
-        <AnchoredPanel className="relative bg-[#2e2e2e] text-white p-6 rounded-2xl shadow-lg w-full max-w-md max-h-[90vh] overflow-y-auto space-y-6">
-          <Dialog.Title className="text-xl font-semibold">Create Project</Dialog.Title>
+      <div className={dialog.overlay} />
+      <div className={dialog.wrap}>
+        <AnchoredPanel className={`${dialog.panel} ${dialog.scroll}`}>
+          <Dialog.Title className={dialog.title}>Create Project</Dialog.Title>
 
           <ProjectFields
             name={name}
@@ -79,15 +79,15 @@ const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () 
             onColorChange={setColor}
           />
 
-          <div className="flex justify-end gap-4 mt-4">
+          <div className={dialog.actions}>
             <button
-              className="px-4 py-2 bg-gray-600 rounded text-white hover:bg-gray-500"
+              className={dialog.btn}
               onClick={onClose}
             >
               Cancel
             </button>
             <button
-              className="px-4 py-2 bg-white rounded text-gray-900 font-medium cursor-pointer hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
+              className={`${dialog.btn} ${dialog.primary}`}
               disabled={!name.trim() || !selectedCategoryId || submitting}
               onClick={handleConfirm}
             >

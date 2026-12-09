@@ -59,3 +59,43 @@ export const periodStats = (sessions: PomodoroRecordGet[], now: Date, days: numb
 
 /** Share of `value` in `total` as a whole percent; 0 when there is nothing. */
 export const percentOf = (value: number, total: number): number => (total <= 0 ? 0 : Math.round((value / total) * 100));
+
+export const WEEKS = 8;
+
+export interface WeeklySeries {
+  /** First day (Monday) of each week, oldest first, as 'd/M'. */
+  labels: string[];
+  /** Minutes per week for each project that had work in the period. */
+  projects: { id: number; name: string; minutes: number[] }[];
+}
+
+/** Monday of the week that contains `day`. */
+const mondayOf = (day: Date): Date => addDays(day, -((day.getDay() + 6) % 7));
+
+/** Minutes per project for each of the last `weeks` weeks (Monday to Sunday), this week included. */
+export const weeklySeries = (sessions: PomodoroRecordGet[], now: Date, weeks: number = WEEKS): WeeklySeries => {
+  const firstMonday = addDays(mondayOf(now), -7 * (weeks - 1));
+  const starts = Array.from({ length: weeks }, (_, i) => addDays(firstMonday, 7 * i));
+  const startKeys = starts.map(toLocalDateStr);
+  const byProject = new Map<number, { id: number; name: string; minutes: number[] }>();
+
+  for (const session of sessions) {
+    const day = toLocalDateStr(safeParseDate(session.date));
+    // The week is the last start that is not after the day.
+    let week = -1;
+    for (let i = 0; i < weeks; i += 1) if (startKeys[i] <= day) week = i;
+    if (week < 0 || day > toLocalDateStr(now)) continue;
+    const entry = byProject.get(session.projectId) ?? {
+      id: session.projectId,
+      name: session.project,
+      minutes: new Array<number>(weeks).fill(0),
+    };
+    entry.minutes[week] += session.minutes;
+    byProject.set(session.projectId, entry);
+  }
+
+  return {
+    labels: starts.map((start) => `${start.getDate()}/${start.getMonth() + 1}`),
+    projects: [...byProject.values()].sort((a, b) => b.minutes.reduce((x, y) => x + y, 0) - a.minutes.reduce((x, y) => x + y, 0)),
+  };
+};

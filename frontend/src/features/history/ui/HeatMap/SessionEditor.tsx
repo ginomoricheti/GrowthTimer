@@ -3,6 +3,7 @@ import { toast } from 'react-toastify';
 import { usePomodoros, useProjects, useTasks } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
 import type { DayEntry } from './aggregate';
+import dialog from '@/shared/ui/dialog.module.css';
 
 const MAX_SESSION_MINUTES = 24 * 60;
 const NO_GOAL = 0;
@@ -11,9 +12,6 @@ type SessionEditorProps = {
   entry: DayEntry;
   onDone: () => void;
 };
-
-const FIELD =
-  'w-full rounded p-1.5 bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-gray-300';
 
 /** Fixes a wrongly logged session: minutes, project, task and goal (not the date). */
 const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
@@ -67,7 +65,7 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
 
   return (
     <form
-      className="rounded-lg bg-[#1a1a1a] p-3"
+      className="rounded-lg border border-(color:--border) bg-(--bg) p-3"
       aria-label="Edit session"
       onSubmit={(event) => {
         event.preventDefault();
@@ -76,7 +74,7 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
     >
       <div className="grid grid-cols-2 gap-3">
       <div>
-        <label htmlFor={`${id}-minutes`} className="mb-1 block text-xs text-gray-300">
+        <label htmlFor={`${id}-minutes`} className="mb-1 block text-xs text-(color:--text-muted)">
           Minutes
         </label>
         <input
@@ -87,12 +85,12 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
           value={minutes}
           disabled={submitting}
           onChange={(e) => setMinutes(Number(e.target.value))}
-          className={FIELD}
+          className={dialog.field}
         />
       </div>
 
       <div>
-        <label htmlFor={`${id}-project`} className="mb-1 block text-xs text-gray-300">
+        <label htmlFor={`${id}-project`} className="mb-1 block text-xs text-(color:--text-muted)">
           Project
         </label>
         <select
@@ -100,7 +98,7 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
           value={projectId}
           disabled={submitting}
           onChange={(e) => changeProject(Number(e.target.value))}
-          className={FIELD}
+          className={dialog.field}
         >
           {projectOptions.map((project) => (
             <option key={project.id} value={project.id}>
@@ -111,7 +109,7 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
       </div>
 
       <div>
-        <label htmlFor={`${id}-task`} className="mb-1 block text-xs text-gray-300">
+        <label htmlFor={`${id}-task`} className="mb-1 block text-xs text-(color:--text-muted)">
           Task
         </label>
         <select
@@ -119,7 +117,7 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
           value={taskId}
           disabled={submitting}
           onChange={(e) => setTaskId(Number(e.target.value))}
-          className={FIELD}
+          className={dialog.field}
         >
           {tasks.map((task) => (
             <option key={task.id} value={task.id}>
@@ -130,7 +128,7 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
       </div>
 
       <div>
-        <label htmlFor={`${id}-goal`} className="mb-1 block text-xs text-gray-300">
+        <label htmlFor={`${id}-goal`} className="mb-1 block text-xs text-(color:--text-muted)">
           Goal
         </label>
         <select
@@ -138,7 +136,7 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
           value={goalId}
           disabled={submitting}
           onChange={(e) => setGoalId(Number(e.target.value))}
-          className={FIELD}
+          className={dialog.field}
         >
           <option value={NO_GOAL}>No goal</option>
           {goalOptions.map((goal) => (
@@ -152,12 +150,12 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
       </div>
 
       <div className="mt-3 flex justify-end gap-2">
-        <button type="button" className="rounded bg-gray-600! px-3 py-1.5 text-white!" onClick={onDone}>
+        <button type="button" className={`${dialog.btn} ${dialog.sm}`} onClick={onDone}>
           Cancel
         </button>
         <button
           type="submit"
-          className="rounded bg-white! px-3 py-1.5 text-black! disabled:opacity-50"
+          className={`${dialog.btn} ${dialog.sm} ${dialog.primary}`}
           disabled={!validMinutes || !changed || submitting}
         >
           Save

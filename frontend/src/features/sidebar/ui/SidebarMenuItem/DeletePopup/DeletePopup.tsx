@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/shared/utils/errors';
 import { GoalGet, ProjectGet } from '@/shared/types';
 import ConfirmDialog from '@/shared/ui/ConfirmDialog';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
+import dialog from '@/shared/ui/dialog.module.css';
 
 type DeletePopupProps = {
   isOpen: boolean;
@@ -59,23 +60,23 @@ const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
 
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex items-center justify-center p-4">
-        <AnchoredPanel className="relative bg-[#2e2e2e] text-white p-6 rounded-2xl shadow-lg w-full max-w-md space-y-6">
-          <Dialog.Title className="text-xl font-semibold">
+      <div className={dialog.overlay} />
+      <div className={dialog.wrap}>
+        <AnchoredPanel className={dialog.panel}>
+          <Dialog.Title className={dialog.title}>
             Delete {type === 'goal' ? 'Goal' : 'Project'}
           </Dialog.Title>
 
           {/* Select */}
           <div>
-            <label className="block mb-1 text-sm font-medium text-white">
+            <label className={dialog.label}>
               Select {type}
             </label>
             <select
               value={selectedId ?? ''}
               onChange={(e) => setSelectedId(Number(e.target.value))}
               disabled={submitting || options.length === 0}
-              className="w-full rounded p-2 text-white focus:outline-none focus:ring-2 focus:ring-gray-300"
+              className={dialog.field}
             >
               <option value="" disabled>
                 {`Choose a ${type}`}
@@ -89,15 +90,15 @@ const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
           </div>
 
           {/* Buttons */}
-          <div className="flex justify-end gap-4 mt-4">
+          <div className={dialog.actions}>
             <button
-              className="px-4 py-2 bg-gray-600 rounded text-white hover:bg-gray-500"
+              className={dialog.btn}
               onClick={onClose}
             >
               Cancel
             </button>
             <button
-              className="px-4 py-2 bg-red-600 rounded text-white hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`${dialog.btn} ${dialog.danger}`}
               disabled={!selectedId || submitting}
               onClick={() => setConfirming(true)}
             >

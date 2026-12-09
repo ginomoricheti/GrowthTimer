@@ -28,7 +28,7 @@
 }
 
 .menuButton:hover {
-  background-color: #414141;
+  background-color: color-mix(in srgb, var(--on-control) 12%, transparent);
 }
 
 .menuLabel {

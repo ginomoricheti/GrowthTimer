@@ -3,8 +3,8 @@
   top: 0;
   left: 0;
   height: 100vh;
-  background-color: #2e2e2e;
-  color: #fff;
+  background-color: var(--control);
+  color: var(--on-control);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -29,7 +29,7 @@
 }
 
 .footer a {
-  color: #ffffff;
+  color: var(--on-control);
   margin: 5px;
   font-size: 18px;
 }

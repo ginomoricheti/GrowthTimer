@@ -93,26 +93,40 @@ h1 {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #444;
+  background: var(--border);
   border-radius: 4px;
   transition: background 0.3s ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #666;
+  background: var(--text-muted);
+}
+
+/* Form controls follow the theme; dialogs refine them with dialog.field. */
+@layer base {
+  input,
+  select {
+    background-color: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+  }
+  input::placeholder {
+    color: var(--text-muted);
+  }
 }
 
 input:-webkit-autofill,
 select:-webkit-autofill {
-  -webkit-box-shadow: 0 0 0px 1000px #374151 inset; /* bg-gray-700 */
-  -webkit-text-fill-color: #fff; /* text-white */
+  -webkit-box-shadow: 0 0 0px 1000px var(--surface-2) inset;
+  -webkit-text-fill-color: var(--text);
   transition: background-color 5000s ease-in-out 0s;
 }
 
 input:focus,
 select:focus {
   outline: none;
-  box-shadow: 0 0 0 2px #9ca3af; /* focus:ring-gray-300 equivalente */
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 /* Dialogs open out of the button that asked for them (see AnchoredPanel). */

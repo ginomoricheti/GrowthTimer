@@ -5,6 +5,7 @@ import { getErrorMessage } from '@/shared/utils/errors';
 import { useGoals, useProjects } from '@/shared/context/AppDataContext';
 import type { GoalGet } from '@/shared/types';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
+import dialog from '@/shared/ui/dialog.module.css';
 
 type EditGoalPopupProps = { isOpen: boolean; onClose: () => void };
 
@@ -35,7 +36,7 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
   return (
     <>
       <div>
-        <label htmlFor={`${id}-title`} className="block mb-1 text-sm font-medium text-white">
+        <label htmlFor={`${id}-title`} className={dialog.label}>
           Title
         </label>
         <input
@@ -44,12 +45,12 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
           value={title}
           disabled={submitting}
           onChange={(e) => setTitle(e.target.value)}
-          className="w-full rounded p-2 bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-gray-300"
+          className={dialog.field}
         />
       </div>
 
       <div>
-        <label htmlFor={`${id}-hours`} className="block mb-1 text-sm font-medium text-white">
+        <label htmlFor={`${id}-hours`} className={dialog.label}>
           Target (hours)
         </label>
         <input
@@ -60,19 +61,19 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
           value={targetHours}
           disabled={submitting}
           onChange={(e) => setTargetHours(Number(e.target.value))}
-          className="w-full rounded p-2 bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-gray-300"
+          className={dialog.field}
         />
-        <p className="mt-1 text-xs text-gray-400">
+        <p className={dialog.hint}>
           Done so far: {(goal.completedMinutes / 60).toFixed(1)} h. Progress follows the new target.
         </p>
       </div>
 
-      <div className="flex justify-end gap-4 mt-4">
-        <button className="px-4 py-2 bg-gray-600 rounded text-white hover:bg-gray-500" onClick={onClose}>
+      <div className={dialog.actions}>
+        <button className={dialog.btn} onClick={onClose}>
           Cancel
         </button>
         <button
-          className="px-4 py-2 bg-white rounded text-gray-900 font-medium cursor-pointer hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
+          className={`${dialog.btn} ${dialog.primary}`}
           disabled={!title.trim() || targetMinutes <= 0 || !changed || submitting}
           onClick={() => void handleSave()}
         >
@@ -101,22 +102,22 @@ const EditGoalPopup = ({ isOpen, onClose }: EditGoalPopupProps) => {
 
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex items-center justify-center p-4">
-        <AnchoredPanel className="relative bg-[#2e2e2e] text-white p-6 rounded-2xl shadow-lg w-full max-w-md space-y-6">
-          <Dialog.Title className="text-xl font-semibold">Edit Goal</Dialog.Title>
+      <div className={dialog.overlay} />
+      <div className={dialog.wrap}>
+        <AnchoredPanel className={dialog.panel}>
+          <Dialog.Title className={dialog.title}>Edit Goal</Dialog.Title>
 
           {selected ? (
             <>
               <div>
-                <label htmlFor={selectId} className="block mb-1 text-sm font-medium text-white">
+                <label htmlFor={selectId} className={dialog.label}>
                   Goal
                 </label>
                 <select
                   id={selectId}
                   value={selected.goal.id}
                   onChange={(e) => setSelectedId(Number(e.target.value))}
-                  className="w-full rounded p-2 bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-gray-300"
+                  className={dialog.field}
                 >
                   {options.map(({ goal, project }) => (
                     <option key={goal.id} value={goal.id}>
@@ -130,9 +131,9 @@ const EditGoalPopup = ({ isOpen, onClose }: EditGoalPopupProps) => {
             </>
           ) : (
             <>
-              <p className="text-sm text-gray-300">There are no goals to edit yet.</p>
-              <div className="flex justify-end">
-                <button className="px-4 py-2 bg-gray-600 rounded text-white hover:bg-gray-500" onClick={onClose}>
+              <p className={dialog.text}>There are no goals to edit yet.</p>
+              <div className={dialog.actions}>
+                <button className={dialog.btn} onClick={onClose}>
                   Close
                 </button>
               </div>

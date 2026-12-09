@@ -1,12 +1,8 @@
-/*
- * The dialogs are dark panels in both themes for now, so these are local
- * values; they move to the design tokens together with the dialogs.
- */
 .root {
-  --iw-text: #fff;
-  --iw-muted: #b4b4b4;
-  --iw-field: #374151;
-  --iw-focus: #d1d5db;
+  --iw-text: var(--text);
+  --iw-muted: var(--text-muted);
+  --iw-field: var(--surface-2);
+  --iw-focus: var(--accent);
 
   padding: 0;
   border: 0;

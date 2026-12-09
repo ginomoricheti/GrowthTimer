@@ -1,10 +1,9 @@
-/* Lives in the (always dark) settings dialog, so it has its own colours. */
 .group {
   display: inline-flex;
   gap: 4px;
   padding: 4px;
   border-radius: 999px;
-  background: #1f1f1f;
+  background: var(--surface-2);
 }
 
 .option {
@@ -12,16 +11,16 @@
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: #cfcfcf;
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 
 .option:hover {
-  background: #3a3a3a;
+  background: var(--border);
 }
 
 .active,
 .active:hover {
-  background: #f1f1f1;
-  color: #1a1a1a;
+  background: var(--control);
+  color: var(--on-control);
 }

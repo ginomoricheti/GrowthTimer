@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import type { CategoryGet, Intelligence, IntelligenceWeight } from '@/shared/types';
 import IntelligenceWeights from '@/features/intelligences/ui/IntelligenceWeights/IntelligenceWeights';
+import dialog from '@/shared/ui/dialog.module.css';
+import styles from './ProjectFields.module.css';
 
 export const DEFAULT_PROJECT_COLOR = '#3b82f6';
 
@@ -47,7 +49,7 @@ const ProjectFields = ({
   return (
     <>
       <div>
-        <label htmlFor={`${id}-name`} className="block mb-1 text-sm font-medium text-white">
+        <label htmlFor={`${id}-name`} className={dialog.label}>
           Project Name
         </label>
         <input
@@ -57,12 +59,12 @@ const ProjectFields = ({
           disabled={disabled}
           onChange={(e) => onNameChange(e.target.value)}
           placeholder="Enter project name..."
-          className="w-full rounded p-2 bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-300"
+          className={dialog.field}
         />
       </div>
 
       <div>
-        <label htmlFor={`${id}-category`} className="block mb-1 text-sm font-medium text-white">
+        <label htmlFor={`${id}-category`} className={dialog.label}>
           Category
         </label>
         <select
@@ -70,10 +72,10 @@ const ProjectFields = ({
           value={categoryId}
           disabled={disabled}
           onChange={(e) => onCategoryChange(Number(e.target.value))}
-          className="w-full rounded p-2 bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-gray-300"
+          className={dialog.field}
         >
           {categories.map((category) => (
-            <option key={category.id} value={category.id} className="bg-gray-700 text-white">
+            <option key={category.id} value={category.id}>
               {category.name}
             </option>
           ))}
@@ -92,31 +94,29 @@ const ProjectFields = ({
       )}
 
       <div>
-        <label htmlFor={`${id}-color`} className="block mb-2 text-sm font-medium text-white">
+        <label htmlFor={`${id}-color`} className={dialog.label}>
           Project Color (for the graph section)
         </label>
-        <div className="space-y-3">
-          <div className="flex items-center gap-3">
+        <div>
+          <div className={styles.colorRow}>
             <input
               id={`${id}-color`}
               type="color"
               value={color}
               disabled={disabled}
               onChange={(e) => onColorChange(e.target.value)}
-              className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer"
+              className={styles.colorInput}
             />
-            <span className="text-sm text-gray-300">Custom color: {color}</span>
+            <span className={dialog.text}>Custom color: {color}</span>
           </div>
-          <div className="grid grid-cols-6 gap-2">
+          <div className={styles.swatches}>
             {PRESET_COLORS.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 disabled={disabled}
                 onClick={() => onColorChange(preset)}
-                className={`w-8 h-8 p-0 rounded-full border-2 transition-all hover:scale-110 appearance-none outline-none ${
-                  color === preset ? 'border-white shadow-lg scale-110' : 'border-gray-600 hover:border-gray-400'
-                }`}
+                className={`${styles.swatch} ${color === preset ? styles.swatchActive : ''}`}
                 style={{ backgroundColor: preset }}
                 title={preset}
                 aria-label={`Use color ${preset}`}

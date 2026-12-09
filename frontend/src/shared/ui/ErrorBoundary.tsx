@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { getErrorMessage } from '@/shared/utils/errors';
+import dialog from '@/shared/ui/dialog.module.css';
 
 type State = { error: unknown };
 
@@ -19,11 +20,11 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
     if (this.state.error === null) return this.props.children;
 
     return (
-      <div role="alert" className="flex h-screen flex-col items-center justify-center gap-4 bg-[#1f1f1f] p-8 text-center text-white">
+      <div role="alert" className="flex h-screen flex-col items-center justify-center gap-4 bg-(--bg) p-8 text-center text-(color:--text)">
         <h1 className="text-xl font-semibold">Something went wrong</h1>
-        <p className="max-w-md text-sm text-gray-300">{getErrorMessage(this.state.error)}</p>
+        <p className="max-w-md text-sm text-(color:--text-muted)">{getErrorMessage(this.state.error)}</p>
         <button
-          className="rounded bg-white! px-4 py-2 text-black! hover:bg-gray-300!"
+          className={`${dialog.btn} ${dialog.primary}`}
           onClick={() => window.location.reload()}
         >
           Reload

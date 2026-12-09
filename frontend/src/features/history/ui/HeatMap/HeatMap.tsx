@@ -9,6 +9,7 @@ import { formatDay, formatDuration } from './format';
 import { cellPosition, findCellAt } from './layout';
 import { moveFocus } from './navigation';
 import { Skeleton } from '@/shared/ui/Skeleton';
+import { useResolvedTheme } from '@/shared/theme/theme';
 
 interface HeatMapProps {
   data: PomodoroRecordGet[];
@@ -20,11 +21,11 @@ interface HeatMapProps {
 const HIDE_DELAY_MS = 100;
 
 const BOX_STYLE = {
-  background: '#1a1a1a',
+  background: 'var(--surface)',
   borderRadius: '12px',
   padding: '10px 10px 0 5px',
-  border: '1px solid #333333',
-  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.7)',
+  border: '1px solid var(--border)',
+  boxShadow: 'var(--shadow-2)',
 } as const;
 
 /**
@@ -34,6 +35,7 @@ const BOX_STYLE = {
  */
 const HeatMap = ({ data, loading = false }: HeatMapProps) => {
   const year = new Date().getFullYear();
+  const theme = useResolvedTheme();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -53,8 +55,8 @@ const HeatMap = ({ data, loading = false }: HeatMapProps) => {
   const selectedDay = days.find((day) => day.date === selectedDate) ?? null;
 
   useEffect(() => {
-    if (isVisible && canvasRef.current) drawHeatMap(canvasRef.current, days, highlighted);
-  }, [isVisible, days, highlighted]);
+    if (isVisible && canvasRef.current) drawHeatMap(canvasRef.current, days, highlighted, theme);
+  }, [isVisible, days, highlighted, theme]);
 
   useEffect(() => () => clearTimeout(hideTimer.current), []);
 

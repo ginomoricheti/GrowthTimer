@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { ReportGet } from "@/shared/types";
-import { usePomodoros } from "@/shared/context/AppDataContext";
+import { usePomodoros, useProjects } from "@/shared/context/AppDataContext";
 import { formatDuration } from "@/shared/utils/duration";
 import { useIntelligenceSummary } from "@/features/intelligences/useIntelligenceSummary";
 import styles from "./Graphs.module.css"
@@ -10,7 +10,9 @@ import Panel from "./ui/Panel/Panel";
 import KpiCard from "./ui/KpiCard/KpiCard";
 import SkillRadar from "./ui/SkillRadar/SkillRadar";
 import TrendChart from "./ui/TrendChart/TrendChart";
-import { TREND_DAYS, dailySeries, periodStats, windowStart } from "./stats";
+import WeeklyChart from "./ui/WeeklyChart/WeeklyChart";
+import GoalProgress from "./ui/GoalProgress/GoalProgress";
+import { TREND_DAYS, WEEKS, dailySeries, periodStats, weeklySeries, windowStart } from "./stats";
 
 interface GraphsProps {
   data: ReportGet,
@@ -20,12 +22,15 @@ const RECENT_LABEL = `Last ${TREND_DAYS} days`;
 
 export const Graphs = ({ data }: GraphsProps) => {
   const { pomodoros } = usePomodoros();
+  const { projects } = useProjects();
   // The window follows the calendar day, so it is computed once per render of the data.
   const now = useMemo(() => new Date(), [pomodoros]); // eslint-disable-line react-hooks/exhaustive-deps
   const since = windowStart(now);
   const intelligences = useIntelligenceSummary(since);
 
   const series = useMemo(() => dailySeries(pomodoros, now), [pomodoros, now]);
+  const weekly = useMemo(() => weeklySeries(pomodoros, now), [pomodoros, now]);
+  const projectColors = useMemo(() => new Map(projects.map((project) => [project.id, project.color])), [projects]);
   const recent = useMemo(() => periodStats(pomodoros, now), [pomodoros, now]);
   const allTimeMinutes = data.byProject.reduce((sum, item) => sum + item.totalMinutes, 0);
 
@@ -44,6 +49,12 @@ export const Graphs = ({ data }: GraphsProps) => {
         </Panel>
         <Panel title="Daily time" subtitle={RECENT_LABEL} className={styles.trend}>
           <TrendChart data={series} />
+        </Panel>
+        <Panel title="Weekly time" subtitle={`Last ${WEEKS} weeks, by project`} className={styles.trend}>
+          <WeeklyChart data={weekly} colors={projectColors} />
+        </Panel>
+        <Panel title="Goals in progress" subtitle="Closest to done first" className={styles.radar}>
+          <GoalProgress projects={projects} />
         </Panel>
         <Panel title="By category" className={styles.third}>
           <SecondaryChart data={data.byCategory} chartKey="byCat" />

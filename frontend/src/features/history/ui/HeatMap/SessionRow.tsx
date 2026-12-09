@@ -7,6 +7,7 @@ import type { DayEntry } from './aggregate';
 import { formatDuration } from './format';
 import SessionEditor from './SessionEditor';
 import { staggerStyle } from '@/shared/ui/stagger';
+import dialog from '@/shared/ui/dialog.module.css';
 
 /** One session of a day, with the actions to fix or remove it. */
 const SessionRow = ({ entry, index = 0 }: { entry: DayEntry; index?: number }) => {
@@ -37,18 +38,18 @@ const SessionRow = ({ entry, index = 0 }: { entry: DayEntry; index?: number }) =
 
   return (
     <li
-      className="stagger-item snap-start scroll-mt-16 flex items-center justify-between gap-2 border-b border-[#333] py-1.5 text-sm"
+      className="stagger-item snap-start scroll-mt-16 flex items-center justify-between gap-2 border-b border-(color:--border) py-1.5 text-sm"
       style={staggerStyle(index)}
     >
       <span>
         {entry.taskName ?? '—'}
-        <span className="ml-2.5 text-xs text-[#888]">{time}</span>
+        <span className="ml-2.5 text-xs text-(color:--text-muted)">{time}</span>
       </span>
       <span className="flex items-center gap-2">
-        <span className="text-[#888]">{formatDuration(entry.minutes)}</span>
+        <span className="text-(color:--text-muted)">{formatDuration(entry.minutes)}</span>
         <button
           type="button"
-          className="rounded bg-transparent! px-1.5 py-0.5 text-xs text-[#aaa]! hover:bg-[#444]! hover:text-white!"
+          className={`${dialog.btn} ${dialog.xs} ${dialog.ghost}`}
           aria-label={`Edit session: ${description}`}
           onClick={() => setEditing(true)}
         >
@@ -56,7 +57,7 @@ const SessionRow = ({ entry, index = 0 }: { entry: DayEntry; index?: number }) =
         </button>
         <button
           type="button"
-          className="rounded bg-transparent! px-1.5 py-0.5 text-xs text-red-400! hover:bg-[#444]! hover:text-red-300!"
+          className={`${dialog.btn} ${dialog.xs} ${dialog.ghostDanger}`}
           aria-label={`Delete session: ${description}`}
           onClick={() => setConfirmingDelete(true)}
         >

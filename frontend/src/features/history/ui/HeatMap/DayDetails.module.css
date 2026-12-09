@@ -1,0 +1,12 @@
+.wide {
+  max-width: 32rem;
+  min-width: 320px;
+  padding: 32px;
+  gap: 0;
+}
+
+.close {
+  padding: 0 8px;
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
