@@ -223,6 +223,11 @@ def main() -> int:
         return 0
 
     new = format_version(version)
+    if git("tag", "--list", f"v{new}"):
+        # E.g. the tag sits on a release branch that was squash-merged, so it
+        # is not reachable from main: it still means "already released".
+        output(released="false")
+        return 0
     changelog, notes = release_changelog(
         CHANGELOG.read_text(encoding="utf-8"), new, datetime.date.today().isoformat(), commits
     )
