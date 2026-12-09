@@ -15,7 +15,7 @@
 
 GrowthTimer helps you structure your focus time, set measurable goals, and visualize progress — perfect for developers, students, and professionals working toward certifications or skill mastery.
 
-There are installers for Windows and Linux (AppImage and `.deb`); the code also builds on macOS (see [CONTRIBUTING.md](CONTRIBUTING.md)). Everything stays on your computer: there is no account and no network access is needed.
+There are installers for Windows, macOS (Apple silicon and Intel) and Linux (AppImage and `.deb`). Everything stays on your computer: there is no account and no network access is needed.
 
 ---
 
@@ -47,6 +47,8 @@ Ideal for:
 ## **Installation**
 
 Download the installer from the [latest release](https://github.com/ginomoricheti/GrowthTimer/releases/latest) and run it.
+
+**macOS:** the app is not signed yet, so the first time right-click it and choose **Open** (or run `xattr -cr "/Applications/Growth Timer.app"`).
 
 **Linux:**
 
