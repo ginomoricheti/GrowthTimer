@@ -6,6 +6,7 @@ import type {
   GoalGet,
   GoalPost,
   GoalPut,
+  IntelligenceCatalog,
   PomodoroRecordGet,
   PomodoroRecordPost,
   PomodoroRecordPut,
@@ -21,6 +22,8 @@ import { getErrorMessage } from '@/shared/utils/errors';
 
 type AppData = {
   categories: CategoryGet[];
+  /** Gardner's intelligences and each category's default weights. Fixed data: loaded once. */
+  catalog: IntelligenceCatalog;
   projects: ProjectGet[];
   tasks: TaskGet[];
   pomodoros: PomodoroRecordGet[];
@@ -28,7 +31,7 @@ type AppData = {
 };
 
 type DataKey = keyof AppData;
-const ALL_KEYS: readonly DataKey[] = ['categories', 'projects', 'tasks', 'pomodoros', 'summary'];
+const ALL_KEYS: readonly DataKey[] = ['categories', 'catalog', 'projects', 'tasks', 'pomodoros', 'summary'];
 
 /** A command that takes longer than this makes the interface feel slow (Doherty threshold). */
 const SLOW_IPC_MS = 400;
@@ -49,6 +52,7 @@ const call = async <T,>(command: string, args?: Record<string, unknown>): Promis
 // One query per dataset, so each can be reloaded on its own.
 const loaders: { [K in DataKey]: () => Promise<AppData[K]> } = {
   categories: () => call<CategoryGet[]>('get_categories'),
+  catalog: () => call<IntelligenceCatalog>('get_intelligences'),
   projects: () => call<ProjectGet[]>('get_projects'),
   tasks: () => call<TaskGet[]>('get_tasks'),
   // Only this year's sessions: the heatmap and today's total need no more.
@@ -66,11 +70,13 @@ const AFFECTS = {
   goal: ['projects'],
   goalDelete: ['projects', 'pomodoros'],
   task: ['tasks'],
-  everything: ALL_KEYS,
+  // The catalogue never changes, so it is not part of any reload.
+  everything: ['categories', 'projects', 'tasks', 'pomodoros', 'summary'],
 } as const satisfies Record<string, readonly DataKey[]>;
 
 const emptyData: AppData = {
   categories: [],
+  catalog: { intelligences: [], categoryDefaults: [] },
   projects: [],
   tasks: [],
   pomodoros: [],
@@ -112,7 +118,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [refreshing, setRefreshing] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<DataKey, string>>>({});
   // Per dataset, so a newer answer is never overwritten by an older one that arrives late.
-  const latestRequest = useRef<Record<DataKey, number>>({ categories: 0, projects: 0, tasks: 0, pomodoros: 0, summary: 0 });
+  const latestRequest = useRef<Record<DataKey, number>>({ categories: 0, catalog: 0, projects: 0, tasks: 0, pomodoros: 0, summary: 0 });
   const attempted = useRef(new Set<DataKey>());
   const inFlight = useRef(0);
 
@@ -215,6 +221,11 @@ export const useGoals = () => {
   const { projects, createGoal, updateGoal, deleteGoal } = useAppData();
   const goals = useMemo(() => projects.flatMap(project => project.goals ?? []), [projects]);
   return { goals, createGoal, updateGoal, deleteGoal };
+};
+
+export const useIntelligenceCatalog = () => {
+  const { catalog } = useAppData();
+  return catalog;
 };
 
 export const useCategories = () => ({ categories: useAppData().categories });

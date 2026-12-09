@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'react-toastify';
 import EditProjectPopup from './EditProjectPopup';
@@ -14,16 +14,30 @@ const project = (id: number, name: string, extra: Partial<ProjectGet> = {}): Pro
   categoryName: 'Studies',
   archived: false,
   color: '#3b82f6',
+  intelligences: [{ idIntelligence: 2, weight: 60 }, { idIntelligence: 1, weight: 40 }],
   goals: [],
   totalTimeMinutes: 0,
   ...extra,
 });
 
+const catalog = vi.hoisted(() => ({
+  intelligences: [
+    { id: 1, key: 'linguistic', name: 'Linguistic', color: '#6366F1' },
+    { id: 2, key: 'logical_mathematical', name: 'Logical-mathematical', color: '#3B82F6' },
+    { id: 3, key: 'intrapersonal', name: 'Intrapersonal', color: '#8B5CF6' },
+    { id: 4, key: 'musical', name: 'Musical', color: '#F59E0B' },
+  ],
+  categoryDefaults: [
+    { idCategory: 1, weights: [{ idIntelligence: 2, weight: 60 }, { idIntelligence: 1, weight: 40 }] },
+    { idCategory: 2, weights: [{ idIntelligence: 4, weight: 100 }] },
+  ],
+}));
 const state = vi.hoisted(() => ({ projects: [] as ProjectGet[] }));
 const updateProject = vi.hoisted(() => vi.fn());
 const setProjectArchived = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/context/AppDataContext', () => ({
   useProjects: () => ({ projects: state.projects, updateProject, setProjectArchived }),
+  useIntelligenceCatalog: () => catalog,
   useCategories: () => ({
     categories: [
       { id: 1, name: 'Studies', color: '#fff', totalTimeMinutes: 0 },
@@ -134,6 +148,47 @@ describe('EditProjectPopup', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The category no longer exists.'));
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Project Name')).toHaveValue('Java 2');
+  });
+
+  it('shows the project weights and saves them only when they change', async () => {
+    setup();
+    await screen.findByRole('dialog');
+    expect(screen.getByRole('slider', { name: 'Logical-mathematical weight' })).toHaveValue('60');
+    expect(save()).toBeDisabled();
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Logical-mathematical weight' }), { target: { value: '80' } });
+    expect(screen.getByRole('slider', { name: 'Linguistic weight' })).toHaveValue('20');
+    await userEvent.click(save());
+
+    await waitFor(() =>
+      expect(updateProject).toHaveBeenCalledWith({
+        id: 1,
+        name: 'Java',
+        idCategory: 1,
+        color: '#3b82f6',
+        intelligences: [
+          { idIntelligence: 2, weight: 80 },
+          { idIntelligence: 1, weight: 20 },
+        ],
+      })
+    );
+  });
+
+  it('keeps the weights when only the category changes, and offers the new defaults', async () => {
+    setup();
+    await screen.findByRole('dialog');
+
+    await userEvent.selectOptions(screen.getByLabelText('Category'), '2');
+    expect(screen.getByRole('slider', { name: 'Logical-mathematical weight' })).toHaveValue('60');
+    await userEvent.click(screen.getByRole('button', { name: 'Use Hobbies defaults' }));
+
+    expect(screen.getByRole('slider', { name: 'Musical weight' })).toBeInTheDocument();
+    await userEvent.click(save());
+    await waitFor(() =>
+      expect(updateProject).toHaveBeenCalledWith(
+        expect.objectContaining({ idCategory: 2, intelligences: [{ idIntelligence: 4, weight: 100 }] })
+      )
+    );
   });
 
   it('says so when there is nothing to edit', async () => {

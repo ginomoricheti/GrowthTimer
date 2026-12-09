@@ -21,6 +21,7 @@ vi.mock('@/shared/context/AppDataContext', () => ({
   }),
   useGoals: () => ({ goals: [], createGoal: vi.fn(), updateGoal: vi.fn(), deleteGoal: vi.fn() }),
   useCategories: () => ({ categories: [] }),
+  useIntelligenceCatalog: () => ({ intelligences: [], categoryDefaults: [] }),
 }));
 
 /** The sidebar unfolds on hover; open one of its sections. */

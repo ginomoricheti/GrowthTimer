@@ -35,6 +35,7 @@ const callsTo = (command: string) =>
 
 const baseFixtures: Record<string, unknown> = {
   get_categories: [{ id: 1, name: 'Personal', color: '#fff', totalTimeMinutes: 0 }],
+  get_intelligences: { intelligences: [], categoryDefaults: [] },
   get_projects: [project(1, [goal])],
   get_tasks: [{ id: 1, name: 'Read', totalTimeMinutes: 0 }],
   get_pomodoros: [],
@@ -67,7 +68,7 @@ describe('AppDataProvider', () => {
     expect(result.current.projects).toHaveLength(1);
     expect(result.current.tasks).toHaveLength(1);
     expect(result.current.error).toBeNull();
-    expect(vi.mocked(invoke)).toHaveBeenCalledTimes(5);
+    expect(vi.mocked(invoke)).toHaveBeenCalledTimes(6);
   });
 
   it('asks the backend only for the current year of sessions', async () => {

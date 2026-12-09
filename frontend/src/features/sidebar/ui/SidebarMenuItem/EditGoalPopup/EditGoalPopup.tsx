@@ -72,7 +72,7 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
           Cancel
         </button>
         <button
-          className="px-4 py-2 bg-white rounded text-white cursor-pointer hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
+          className="px-4 py-2 bg-white rounded text-gray-900 font-medium cursor-pointer hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
           disabled={!title.trim() || targetMinutes <= 0 || !changed || submitting}
           onClick={() => void handleSave()}
         >

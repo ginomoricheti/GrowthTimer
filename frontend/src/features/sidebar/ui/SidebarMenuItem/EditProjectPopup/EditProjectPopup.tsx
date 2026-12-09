@@ -2,8 +2,9 @@ import { useEffect, useId, useState } from 'react';
 import { Dialog } from '@headlessui/react';
 import { toast } from 'react-toastify';
 import { getErrorMessage } from '@/shared/utils/errors';
-import { useCategories, useProjects } from '@/shared/context/AppDataContext';
-import type { ProjectGet } from '@/shared/types';
+import { useCategories, useIntelligenceCatalog, useProjects } from '@/shared/context/AppDataContext';
+import type { IntelligenceWeight, ProjectGet } from '@/shared/types';
+import { defaultsFor, sameWeights } from '@/features/intelligences/weights';
 import ProjectFields, { DEFAULT_PROJECT_COLOR } from '../ProjectFields/ProjectFields';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
 
@@ -13,13 +14,19 @@ type EditProjectPopupProps = { isOpen: boolean; onClose: () => void };
 const EditProjectForm = ({ project, onClose }: { project: ProjectGet; onClose: () => void }) => {
   const { updateProject, setProjectArchived } = useProjects();
   const { categories } = useCategories();
+  const { intelligences: catalog, categoryDefaults } = useIntelligenceCatalog();
 
   const [name, setName] = useState(project.name);
   const [categoryId, setCategoryId] = useState(project.idCategory);
   const [color, setColor] = useState(project.color ?? DEFAULT_PROJECT_COLOR);
+  const [weights, setWeights] = useState<IntelligenceWeight[]>(project.intelligences ?? []);
   const [submitting, setSubmitting] = useState(false);
 
+  const weightsChanged = !sameWeights(weights, project.intelligences ?? []);
+  const categoryName = categories.find((category) => category.id === categoryId)?.name;
+
   const changed =
+    weightsChanged ||
     name.trim() !== project.name ||
     categoryId !== project.idCategory ||
     color.toLowerCase() !== (project.color ?? DEFAULT_PROJECT_COLOR).toLowerCase();
@@ -45,6 +52,13 @@ const EditProjectForm = ({ project, onClose }: { project: ProjectGet; onClose: (
         categoryId={categoryId}
         color={color}
         categories={categories}
+        intelligences={{
+          catalog,
+          value: weights,
+          suggested: defaultsFor(categoryDefaults, categoryId),
+          suggestedLabel: categoryName,
+          onChange: setWeights,
+        }}
         disabled={submitting}
         onNameChange={setName}
         onCategoryChange={setCategoryId}
@@ -73,10 +87,17 @@ const EditProjectForm = ({ project, onClose }: { project: ProjectGet; onClose: (
           {project.archived ? 'Unarchive' : 'Archive'}
         </button>
         <button
-          className="px-4 py-2 bg-white rounded text-white cursor-pointer hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
+          className="px-4 py-2 bg-white rounded text-gray-900 font-medium cursor-pointer hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
           disabled={!name.trim() || !changed || submitting}
           onClick={() =>
-            void run(() => updateProject({ id: project.id, name, idCategory: categoryId, color }), 'Project updated.')
+            void run(() => updateProject({
+                id: project.id,
+                name,
+                idCategory: categoryId,
+                color,
+                // Left out when untouched, so the backend keeps what the project has.
+                intelligences: weightsChanged ? weights : undefined,
+              }), 'Project updated.')
           }
         >
           Save

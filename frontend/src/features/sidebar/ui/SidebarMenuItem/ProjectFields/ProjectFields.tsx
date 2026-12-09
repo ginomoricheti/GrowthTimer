@@ -1,5 +1,6 @@
 import { useId } from 'react';
-import type { CategoryGet } from '@/shared/types';
+import type { CategoryGet, Intelligence, IntelligenceWeight } from '@/shared/types';
+import IntelligenceWeights from '@/features/intelligences/ui/IntelligenceWeights/IntelligenceWeights';
 
 export const DEFAULT_PROJECT_COLOR = '#3b82f6';
 
@@ -9,23 +10,33 @@ const PRESET_COLORS = [
   '#84cc16', '#6366f1', '#eab308', '#14b8a6',
 ];
 
+export type ProjectIntelligencesField = {
+  catalog: Intelligence[];
+  value: IntelligenceWeight[];
+  suggested: IntelligenceWeight[];
+  suggestedLabel?: string;
+  onChange: (next: IntelligenceWeight[]) => void;
+};
+
 type ProjectFieldsProps = {
   name: string;
   categoryId: number;
   color: string;
   categories: CategoryGet[];
+  intelligences?: ProjectIntelligencesField;
   disabled?: boolean;
   onNameChange: (name: string) => void;
   onCategoryChange: (categoryId: number) => void;
   onColorChange: (color: string) => void;
 };
 
-/** The three things a project is made of; shared by the create and edit dialogs. */
+/** What a project is made of (name, category, intelligences, colour); shared by the create and edit dialogs. */
 const ProjectFields = ({
   name,
   categoryId,
   color,
   categories,
+  intelligences,
   disabled = false,
   onNameChange,
   onCategoryChange,
@@ -69,6 +80,17 @@ const ProjectFields = ({
         </select>
       </div>
 
+      {intelligences && (
+        <IntelligenceWeights
+          catalog={intelligences.catalog}
+          value={intelligences.value}
+          suggested={intelligences.suggested}
+          suggestedLabel={intelligences.suggestedLabel}
+          disabled={disabled}
+          onChange={intelligences.onChange}
+        />
+      )}
+
       <div>
         <label htmlFor={`${id}-color`} className="block mb-2 text-sm font-medium text-white">
           Project Color (for the graph section)
@@ -92,7 +114,7 @@ const ProjectFields = ({
                 type="button"
                 disabled={disabled}
                 onClick={() => onColorChange(preset)}
-                className={`w-8 h-8 rounded-full border-2 transition-all hover:scale-110 appearance-none outline-none ${
+                className={`w-8 h-8 p-0 rounded-full border-2 transition-all hover:scale-110 appearance-none outline-none ${
                   color === preset ? 'border-white shadow-lg scale-110' : 'border-gray-600 hover:border-gray-400'
                 }`}
                 style={{ backgroundColor: preset }}
