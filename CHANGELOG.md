@@ -10,6 +10,11 @@ they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-10
+
+### Fixed
+- **ui:** keep the session-saved card in the window and stop the project card stretching
+
 ## [0.5.0] - 2026-12-09
 
 ### Added
