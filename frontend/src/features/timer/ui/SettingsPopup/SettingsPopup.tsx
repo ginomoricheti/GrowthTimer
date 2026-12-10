@@ -14,8 +14,8 @@ interface SettingsPopupProps {
   currentBreakTime: number;
 }
 
-const SettingsPopup: React.FC<SettingsPopupProps> = ({
-  isOpen,
+/** The form is only mounted while open, so it always starts from the current values. */
+const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
   onClose,
   onSave,
   currentWorkTime,
@@ -48,8 +48,6 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
     { work: 15, break: 5, name: "Short session" },
     { work: 45, break: 15, name: "Deep work" },
   ];
-
-  if (!isOpen) return null;
 
   return (
     <div className={styles.overlay}>
@@ -140,5 +138,8 @@ const SettingsPopup: React.FC<SettingsPopupProps> = ({
     </div>
   );
 };
+
+const SettingsPopup: React.FC<SettingsPopupProps> = ({ isOpen, ...dialogProps }) =>
+  isOpen ? <SettingsDialog {...dialogProps} /> : null;
 
 export default SettingsPopup;
