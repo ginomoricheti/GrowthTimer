@@ -3,7 +3,7 @@
 *A goal-oriented Pomodoro application to track and achieve your professional learning objectives.*
 
 [![GitHub release](https://img.shields.io/github/v/release/ginomoricheti/GrowthTimer?color=blue&style=flat-square)](https://github.com/ginomoricheti/GrowthTimer/releases/latest)
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-blue)](https://github.com/ginomoricheti/GrowthTimer/releases/latest)
+[![Download](https://img.shields.io/badge/Download-latest%20release-blue?style=flat-square)](https://github.com/ginomoricheti/GrowthTimer/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![Issues](https://img.shields.io/github/issues/ginomoricheti/GrowthTimer?style=flat-square&color=red)](https://github.com/ginomoricheti/GrowthTimer/issues)
 [![Backend with Rust](https://img.shields.io/badge/Made%20with-Rust-orange?style=flat-square)](https://www.rust-lang.org/)
