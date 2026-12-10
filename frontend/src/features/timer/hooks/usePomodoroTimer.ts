@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import sound from '@/assets/sounds/sound_6.mp3';
+import { playAlarm, playPreWarning } from '../audio';
+import { DEFAULT_SETTINGS, type TimerSettings } from '../storage';
 import { invoke } from '@tauri-apps/api/core';
 import { toast } from 'react-toastify';
 import { getErrorMessage } from '@/shared/utils/errors';
 
-type UsePomodoroTimerProps = {
-  /** Minutes */
-  workTime: number;
-  /** Minutes */
-  breakTime: number;
-  /** Seconds of extra work offered after the work phase ends, before the break. 0 goes straight to the break. */
-  wrapUpTime?: number;
-};
+/** Lengths in minutes (wrap-up and pre-warning in seconds), plus how the alarm sounds. Whatever is left out takes its default. */
+type UsePomodoroTimerProps = Pick<TimerSettings, 'workTime' | 'breakTime'> & Partial<TimerSettings>;
 
 type Durations = { workMs: number; breakMs: number; wrapUpMs: number };
 
@@ -158,15 +153,9 @@ const reducer = (state: TimerState, action: Action): TimerState => {
   }
 };
 
-const playAlarm = () => {
-  const alarm = new Audio(sound);
-  alarm.volume = 0.07;
-  alarm.play().catch(() => {
-    // Autoplay can be blocked; the visual phase change is still shown.
-  });
-};
-
-const usePomodoroTimer = ({ workTime, breakTime, wrapUpTime = 0 }: UsePomodoroTimerProps) => {
+const usePomodoroTimer = (props: UsePomodoroTimerProps) => {
+  const { workTime, breakTime } = props;
+  const { wrapUpTime, preWarning, sound, volume, muted } = { ...DEFAULT_SETTINGS, ...props };
   const durations = useMemo<Durations>(
     () => ({ workMs: toMs(workTime), breakMs: toMs(breakTime), wrapUpMs: Math.max(0, Math.round(wrapUpTime * 1000)) }),
     [workTime, breakTime, wrapUpTime]
@@ -188,14 +177,38 @@ const usePomodoroTimer = ({ workTime, breakTime, wrapUpTime = 0 }: UsePomodoroTi
     return () => clearInterval(interval);
   }, [state.status, durations]);
 
+  // Read when a sound plays, so a changed sound, volume or mute applies to the next one
+  // without restarting anything.
+  const audio = useRef({ sound, volume, muted });
+  useEffect(() => {
+    audio.current = { sound, volume, muted };
+  }, [sound, volume, muted]);
+
   // The alarm is a reaction to the phase flipping, not part of the state update.
   const alarmsPlayed = useRef(0);
   useEffect(() => {
     if (state.phaseChanges > alarmsPlayed.current) {
       alarmsPlayed.current = state.phaseChanges;
-      playAlarm();
+      playAlarm(audio.current);
     }
   }, [state.phaseChanges]);
+
+  // The soft warning: once per phase, when it gets within `preWarning` seconds of the end.
+  // The flag is re-armed whenever the phase is seen with more time left than that, which
+  // happens at the start of every phase and after a reset, but not on pause and resume.
+  const warned = useRef(false);
+  useEffect(() => {
+    if (preWarning === 0 || state.status !== 'running' || state.wrapUp) return;
+    const phaseMs = state.isBreak ? durations.breakMs : durations.workMs;
+    if (phaseMs <= preWarning * 1000) return; // it would sound the moment the phase starts
+
+    if (secondsLeft(state) > preWarning) {
+      warned.current = false;
+    } else if (!warned.current) {
+      warned.current = true;
+      playPreWarning(audio.current);
+    }
+  }, [state, preWarning, durations]);
 
   const start = useCallback(() => {
     if (state.status === 'running') return;

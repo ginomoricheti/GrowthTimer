@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import styles from './SettingsPopup.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTimes, faCheck } from '@fortawesome/free-solid-svg-icons';
+import { faTimes, faCheck, faPlay } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
+import { SOUNDS, playAlarm } from '../../audio';
 import { SETTINGS_LIMITS, isValidSettings, type TimerSettings } from '../../storage';
 import ThemeSelector from '@/shared/theme/ThemeSelector';
 
@@ -22,9 +23,13 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
   const [workTime, setWorkTime] = useState(current.workTime);
   const [breakTime, setBreakTime] = useState(current.breakTime);
   const [wrapUpTime, setWrapUpTime] = useState(current.wrapUpTime);
+  const [sound, setSound] = useState(current.sound);
+  const [volume, setVolume] = useState(current.volume);
+  const [muted, setMuted] = useState(current.muted);
+  const [preWarning, setPreWarning] = useState(current.preWarning);
 
   const handleSave = () => {
-    if (!isValidSettings({ workTime, breakTime, wrapUpTime })) {
+    if (!isValidSettings({ workTime, breakTime, wrapUpTime, sound, volume, muted, preWarning })) {
       toast.warning(
         `Use whole numbers: work ${SETTINGS_LIMITS.workTime.min}-${SETTINGS_LIMITS.workTime.max} min, ` +
           `break ${SETTINGS_LIMITS.breakTime.min}-${SETTINGS_LIMITS.breakTime.max} min, ` +
@@ -32,7 +37,7 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
       );
       return;
     }
-    onSave({ workTime, breakTime, wrapUpTime });
+    onSave({ workTime, breakTime, wrapUpTime, sound, volume, muted, preWarning });
     onClose();
   };
 
@@ -40,6 +45,10 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
     setWorkTime(current.workTime);
     setBreakTime(current.breakTime);
     setWrapUpTime(current.wrapUpTime);
+    setSound(current.sound);
+    setVolume(current.volume);
+    setMuted(current.muted);
+    setPreWarning(current.preWarning);
     onClose();
   };
 
@@ -102,6 +111,75 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
                 className={styles.input}
               />
               <small>When work ends you get this much extra time, counted as work, before the break starts.</small>
+            </div>
+          </div>
+
+          <div className={styles.section}>
+            <h3>Sound</h3>
+
+            <div className={styles.inputGroup}>
+              <label htmlFor="alarmSound">Alarm sound:</label>
+              <div className={styles.row}>
+                <select
+                  id="alarmSound"
+                  value={sound}
+                  onChange={(e) => setSound(e.target.value)}
+                  className={styles.input}
+                  disabled={muted}
+                >
+                  {SOUNDS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className={styles.previewButton}
+                  onClick={() => playAlarm({ sound, volume, muted })}
+                  disabled={muted}
+                  aria-label="Preview the alarm sound"
+                >
+                  <FontAwesomeIcon icon={faPlay} />
+                </button>
+              </div>
+            </div>
+
+            <div className={styles.inputGroup}>
+              <label htmlFor="alarmVolume">Volume: {volume}%</label>
+              <input
+                type="range"
+                id="alarmVolume"
+                min={SETTINGS_LIMITS.volume.min}
+                max={SETTINGS_LIMITS.volume.max}
+                value={volume}
+                onChange={(e) => setVolume(Number(e.target.value))}
+                disabled={muted}
+                className={styles.range}
+              />
+            </div>
+
+            <div className={styles.inputGroup}>
+              <label className={styles.checkbox}>
+                <input type="checkbox" checked={muted} onChange={(e) => setMuted(e.target.checked)} />
+                Mute the alarm and the warning
+              </label>
+            </div>
+
+            <div className={styles.inputGroup}>
+              <label htmlFor="preWarning">Soft warning before the end of a phase:</label>
+              <select
+                id="preWarning"
+                value={preWarning}
+                onChange={(e) => setPreWarning(Number(e.target.value))}
+                className={styles.input}
+                disabled={muted}
+              >
+                <option value={0}>Off</option>
+                <option value={30}>30 seconds before</option>
+                <option value={60}>1 minute before</option>
+                <option value={120}>2 minutes before</option>
+              </select>
             </div>
           </div>
 

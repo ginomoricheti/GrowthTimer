@@ -45,7 +45,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState(false);
 
   const [settings, setSettings] = useState(loadSettings);
-  const { workTime, breakTime, wrapUpTime } = settings;
+  const { workTime, breakTime } = settings;
 
   // Work that a previous run left unsaved (crash, killed process): offered again
   // before anything else, since the new timer starts from zero.
@@ -87,7 +87,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     keepGoing,
     reset: resetTimer,
     workedSeconds: sessionWorkedSeconds,
-  } = usePomodoroTimer({ workTime, breakTime, wrapUpTime });
+  } = usePomodoroTimer(settings);
 
   useTimerShortcuts({ isActive, start, stop, reset: resetTimer });
 
@@ -168,6 +168,17 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const handleSettingsSave = (newSettings: TimerSettings) => {
     setSettings(newSettings);
     saveSettings(newSettings);
+
+    // Only a change of lengths restarts the timer; sound, volume and mute apply to the
+    // next alarm and must not throw away the session in progress.
+    const lengthsChanged =
+      newSettings.workTime !== settings.workTime ||
+      newSettings.breakTime !== settings.breakTime ||
+      newSettings.wrapUpTime !== settings.wrapUpTime;
+    if (!lengthsChanged) {
+      toast.success('Settings saved');
+      return;
+    }
 
     const summary = `Settings update: ${newSettings.workTime}m work, ${newSettings.breakTime}m break`;
     if (isActive) {

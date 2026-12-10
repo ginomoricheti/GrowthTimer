@@ -17,9 +17,10 @@ describe('timer settings', () => {
   });
 
   it('remembers what was saved', () => {
-    saveSettings({ workTime: 25, breakTime: 5, wrapUpTime: 45 });
+    const saved = { workTime: 25, breakTime: 5, wrapUpTime: 45, preWarning: 60, sound: 'sound_2', volume: 80, muted: true };
+    saveSettings(saved);
 
-    expect(loadSettings()).toEqual({ workTime: 25, breakTime: 5, wrapUpTime: 45 });
+    expect(loadSettings()).toEqual(saved);
   });
 
   it.each([
@@ -28,6 +29,7 @@ describe('timer settings', () => {
     ['out of range', JSON.stringify({ workTime: 9999, breakTime: 0 })],
     ['not integers', JSON.stringify({ workTime: 12.5, breakTime: '5', wrapUpTime: 1.5 })],
     ['wrap-up out of range', JSON.stringify({ wrapUpTime: 121 })],
+    ['unknown sound, bad volume and mute', JSON.stringify({ sound: 'sound_99', volume: 'loud', muted: 'yes' })],
   ])('ignores corrupt storage (%s)', (_name, raw) => {
     localStorage.setItem('growthtimer.settings', raw);
 
@@ -35,15 +37,19 @@ describe('timer settings', () => {
   });
 
   it('validates with the same limits the dialog uses', () => {
-    const ok = { workTime: 25, breakTime: 5, wrapUpTime: 0 };
-    expect(isValidSettings({ workTime: 120, breakTime: 60, wrapUpTime: 120 })).toBe(true);
-    expect(isValidSettings({ workTime: 1, breakTime: 1, wrapUpTime: 0 })).toBe(true);
+    const ok = DEFAULT_SETTINGS;
+    expect(isValidSettings({ ...ok, workTime: 120, breakTime: 60, wrapUpTime: 120, preWarning: 120, volume: 100 })).toBe(true);
+    expect(isValidSettings({ ...ok, workTime: 1, breakTime: 1, wrapUpTime: 0, preWarning: 0, volume: 0 })).toBe(true);
     expect(isValidSettings({ ...ok, workTime: 121 })).toBe(false);
     expect(isValidSettings({ ...ok, breakTime: 61 })).toBe(false);
     expect(isValidSettings({ ...ok, workTime: 0 })).toBe(false);
     expect(isValidSettings({ ...ok, workTime: 25.5 })).toBe(false);
     expect(isValidSettings({ ...ok, wrapUpTime: 121 })).toBe(false);
     expect(isValidSettings({ ...ok, wrapUpTime: -1 })).toBe(false);
+    expect(isValidSettings({ ...ok, preWarning: 121 })).toBe(false);
+    expect(isValidSettings({ ...ok, volume: 101 })).toBe(false);
+    expect(isValidSettings({ ...ok, sound: 'sound_99' })).toBe(false);
+    expect(isValidSettings({ ...ok, muted: 'yes' as unknown as boolean })).toBe(false);
   });
 
   it('keeps a valid half when the other one is corrupt', () => {
@@ -93,7 +99,7 @@ describe('pending session', () => {
 
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
     expect(loadPendingSession()).toBeNull();
-    expect(() => saveSettings({ workTime: 25, breakTime: 5, wrapUpTime: 0 })).not.toThrow();
+    expect(() => saveSettings(DEFAULT_SETTINGS)).not.toThrow();
     expect(() => savePendingSession(60)).not.toThrow();
     expect(() => clearPendingSession()).not.toThrow();
   });

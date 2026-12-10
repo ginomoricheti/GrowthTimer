@@ -6,13 +6,26 @@ import { toast } from 'react-toastify';
 import usePomodoroTimer from './usePomodoroTimer';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
-vi.mock('@/assets/sounds/sound_6.mp3', () => ({ default: 'alarm.mp3' }));
 vi.mock('react-toastify', () => ({ toast: { warning: vi.fn() } }));
+
+const preWarning = vi.hoisted(() => vi.fn());
+vi.mock('../audio', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../audio')>()),
+  playPreWarning: preWarning,
+}));
 
 const playAlarm = vi.fn();
 
+const played: AudioStub[] = [];
+
 class AudioStub {
   volume = 1;
+  src: string;
+  constructor(src: string) {
+    this.src = src;
+    played.push(this);
+  }
+  pause() {}
   play() {
     playAlarm();
     return Promise.resolve();
@@ -47,6 +60,7 @@ describe('usePomodoroTimer', () => {
   });
 
   afterEach(() => {
+    played.length = 0;
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
@@ -355,6 +369,127 @@ describe('usePomodoroTimer', () => {
       tick(60);
       expect(result.current.isWrapUp).toBe(true);
       expect(result.current.workedSeconds).toBe(60 + 20 + 60);
+    });
+  });
+
+  describe('alarm sound settings', () => {
+    it('plays the chosen sound at the chosen volume', () => {
+      const { result } = renderHook(() => usePomodoroTimer({ workTime: 1, breakTime: 2, sound: 'sound_3', volume: 100 }));
+      act(() => result.current.start());
+
+      tick(60);
+
+      expect(played).toHaveLength(1);
+      expect(played[0].src).toMatch(/sound_3/);
+      expect(played[0].volume).toBe(1);
+    });
+
+    it('keeps the loudness it always had by default', () => {
+      const { result } = setup();
+      act(() => result.current.start());
+
+      tick(60);
+
+      expect(played[0].src).toMatch(/sound_6/);
+      expect(played[0].volume).toBeCloseTo(0.07, 2);
+    });
+
+    it('plays nothing while muted, but the phase still changes', () => {
+      const { result } = renderHook(() => usePomodoroTimer({ workTime: 1, breakTime: 2, muted: true }));
+      act(() => result.current.start());
+
+      tick(60);
+
+      expect(played).toHaveLength(0);
+      expect(result.current.isBreak).toBe(true);
+    });
+
+    it('applies a changed sound or mute to the next alarm without touching the running timer', () => {
+      let sound = 'sound_1';
+      let muted = false;
+      const { result, rerender } = renderHook(() => usePomodoroTimer({ workTime: 1, breakTime: 1, sound, muted }));
+      act(() => result.current.start());
+      tick(60);
+      expect(played.map((p) => p.src.match(/sound_\d+/)![0])).toEqual(['sound_1']);
+
+      sound = 'sound_4';
+      rerender();
+      tick(60); // the break ends: alarm with the new sound
+      expect(played.map((p) => p.src.match(/sound_\d+/)![0])).toEqual(['sound_1', 'sound_4']);
+
+      muted = true;
+      rerender();
+      tick(60);
+      expect(played).toHaveLength(2);
+      expect(result.current.isActive).toBe(true);
+    });
+  });
+
+  describe('soft pre-warning', () => {
+    // 3 minutes of work, 2 of break, warning 60 s before the end.
+    const warnAt60 = () =>
+      renderHook(() => usePomodoroTimer({ workTime: 3, breakTime: 2, preWarning: 60, volume: 40 }));
+
+    it('is off by default', () => {
+      const { result } = setup(3, 2);
+      act(() => result.current.start());
+
+      tick(170);
+
+      expect(preWarning).not.toHaveBeenCalled();
+    });
+
+    it('sounds once, when the phase gets within the set time of its end', () => {
+      const { result } = warnAt60();
+      act(() => result.current.start());
+
+      tick(119);
+      expect(preWarning).not.toHaveBeenCalled();
+
+      tick(2); // 59 s left
+      expect(preWarning).toHaveBeenCalledTimes(1);
+      expect(preWarning).toHaveBeenCalledWith(expect.objectContaining({ volume: 40, muted: false }));
+
+      tick(50);
+      expect(preWarning).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not sound again when paused and resumed inside the window', () => {
+      const { result } = warnAt60();
+      act(() => result.current.start());
+      tick(130);
+      expect(preWarning).toHaveBeenCalledTimes(1);
+
+      act(() => result.current.stop());
+      tick(5);
+      act(() => result.current.start());
+      tick(5);
+
+      expect(preWarning).toHaveBeenCalledTimes(1);
+    });
+
+    it('sounds once in every phase, break included, and again after a reset', () => {
+      const { result } = renderHook(() => usePomodoroTimer({ workTime: 3, breakTime: 2, preWarning: 30 }));
+      act(() => result.current.start());
+
+      tick(160); // work: warned at 150 s
+      expect(preWarning).toHaveBeenCalledTimes(1);
+      tick(20 + 95); // into the break, which is warned 30 s before its end (at 270 s)
+      expect(preWarning).toHaveBeenCalledTimes(2);
+
+      act(() => result.current.reset());
+      act(() => result.current.start());
+      tick(160);
+      expect(preWarning).toHaveBeenCalledTimes(3);
+    });
+
+    it('is skipped for a phase shorter than the warning, which would sound as it starts', () => {
+      const { result } = renderHook(() => usePomodoroTimer({ workTime: 1, breakTime: 1, preWarning: 60 }));
+      act(() => result.current.start());
+
+      tick(110);
+
+      expect(preWarning).not.toHaveBeenCalled();
     });
   });
 
