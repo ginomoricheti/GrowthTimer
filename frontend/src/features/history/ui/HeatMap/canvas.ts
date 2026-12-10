@@ -1,4 +1,4 @@
-import { colorFor, LEGEND_MINUTES } from './colors';
+import { colorFor, paletteFor } from './colors';
 import {
   BOX,
   CANVAS_HEIGHT,
@@ -123,10 +123,11 @@ export const drawHeatMap = (
   const legendLabel = { fontSize: 8, color: palette.muted, baseline: 'middle' as const };
 
   drawText(ctx, 'Less', legendX - 25, legendY + BOX / 2, { ...legendLabel, align: 'right' });
-  LEGEND_MINUTES.forEach((minutes, i) => {
-    drawSquare(ctx, legendX + i * CELL, legendY, colorFor(minutes, theme), outline);
+  const legend = paletteFor(theme);
+  legend.forEach((color, i) => {
+    drawSquare(ctx, legendX + i * CELL, legendY, color, outline);
   });
-  drawText(ctx, 'More', legendX + LEGEND_MINUTES.length * CELL + 5, legendY + BOX / 2, {
+  drawText(ctx, 'More', legendX + legend.length * CELL + 5, legendY + BOX / 2, {
     ...legendLabel,
     align: 'left',
   });
