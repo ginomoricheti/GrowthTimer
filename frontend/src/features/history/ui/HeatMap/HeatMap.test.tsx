@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PomodoroRecordGet } from '@/shared/types';
 import HeatMap from './HeatMap';
+import { cellPosition } from './layout';
 
 vi.mock('@/shared/context/AppDataContext', () => ({
   useProjects: () => ({ projects: [] }),
@@ -66,8 +67,8 @@ describe('HeatMap', () => {
   it('opens the details of a day that is clicked', async () => {
     render(<HeatMap data={data} />);
 
-    // Aug 27, 2025 sits at x = 449, y = 44 on the canvas (see layout.ts).
-    fireEvent.click(heatmap(), { clientX: 451, clientY: 46 });
+    const { x, y } = cellPosition(new Date(2025, 7, 27));
+    fireEvent.click(heatmap(), { clientX: x + 2, clientY: y + 2 });
 
     expect(await screen.findByRole('dialog', { name: 'Daily activity' })).toHaveTextContent('August 27, 2025');
   });

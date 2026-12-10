@@ -3,7 +3,7 @@
  * per weekday (Sunday on top), with a margin for the labels.
  */
 
-export const BOX = 7;
+export const BOX = 8;
 export const GAP = 1;
 export const CELL = BOX + GAP;
 
@@ -39,6 +39,9 @@ export const cellPosition = (day: Date): Point => {
   };
 };
 
-/** The cell under a point (canvas coordinates), if any. */
+/**
+ * The cell under a point (canvas coordinates), if any. Each cell owns its whole
+ * pitch (box plus the gap after it), so moving across a gap never drops the highlight.
+ */
 export const findCellAt = <T extends Point>(cells: T[], x: number, y: number): T | undefined =>
-  cells.find((cell) => x >= cell.x && x <= cell.x + BOX && y >= cell.y && y <= cell.y + BOX);
+  cells.find((cell) => x >= cell.x && x < cell.x + CELL && y >= cell.y && y < cell.y + CELL);

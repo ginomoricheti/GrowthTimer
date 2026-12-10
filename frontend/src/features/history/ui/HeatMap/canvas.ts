@@ -60,7 +60,9 @@ const drawSquare = (
 
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.roundRect(x, y, BOX, BOX, 1);
+  // roundRect is missing on older WebViews; a square corner is better than a blank heatmap.
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, BOX, BOX, 1);
+  else ctx.rect(x, y, BOX, BOX);
   ctx.fill();
 
   if (highlighted) {
@@ -86,8 +88,6 @@ export const drawHeatMap = (
   const dpr = window.devicePixelRatio || 1;
   canvas.width = CANVAS_WIDTH * dpr;
   canvas.height = CANVAS_HEIGHT * dpr;
-  canvas.style.width = `${CANVAS_WIDTH}px`;
-  canvas.style.height = `${CANVAS_HEIGHT}px`;
   ctx.scale(dpr, dpr);
 
   ctx.fillStyle = palette.surface;

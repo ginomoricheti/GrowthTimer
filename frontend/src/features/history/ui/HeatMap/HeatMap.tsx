@@ -6,7 +6,7 @@ import { summarizeYear } from './aggregate';
 import { drawHeatMap } from './canvas';
 import DayDetails from './DayDetails';
 import { formatDay, formatDuration } from './format';
-import { cellPosition, findCellAt } from './layout';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, cellPosition, findCellAt } from './layout';
 import { moveFocus } from './navigation';
 import { Skeleton } from '@/shared/ui/Skeleton';
 import { useResolvedTheme } from '@/shared/theme/theme';
@@ -20,7 +20,10 @@ interface HeatMapProps {
 /** The box stays up this long after the pointer leaves, so crossing a gap doesn't flicker it. */
 const HIDE_DELAY_MS = 100;
 
+const BOX_PADDING = { x: 15, border: 2 };
+
 const BOX_STYLE = {
+  width: CANVAS_WIDTH + BOX_PADDING.x + BOX_PADDING.border,
   background: 'var(--surface)',
   borderRadius: '12px',
   padding: '10px 10px 0 5px',
@@ -69,8 +72,11 @@ const HeatMap = ({ data, loading = false }: HeatMapProps) => {
   };
 
   const dayAt = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    // The canvas shrinks with a narrow window, so map the pointer back to canvas units.
     const rect = event.currentTarget.getBoundingClientRect();
-    return findCellAt(days, event.clientX - rect.left, event.clientY - rect.top);
+    const scaleX = rect.width ? CANVAS_WIDTH / rect.width : 1;
+    const scaleY = rect.height ? CANVAS_HEIGHT / rect.height : 1;
+    return findCellAt(days, (event.clientX - rect.left) * scaleX, (event.clientY - rect.top) * scaleY);
   };
 
   const handleFocus = () => {
@@ -128,7 +134,7 @@ const HeatMap = ({ data, loading = false }: HeatMapProps) => {
           onFocus={handleFocus}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
-          style={{ display: 'block', borderRadius: '8px', cursor: hoveredDate ? 'pointer' : 'default' }}
+          style={{ display: 'block', width: '100%', height: 'auto', borderRadius: '8px', cursor: hoveredDate ? 'pointer' : 'default' }}
         />
         {loading && (
           <div style={{ position: 'absolute', inset: '10px 10px 0 5px' }} role="status" aria-busy="true">
