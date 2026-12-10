@@ -10,9 +10,9 @@ const everyDayOf = (year: number) => {
 describe('cellPosition', () => {
   it('puts the first and last day of 2025 where the weekday and month say', () => {
     // Jan 1, 2025 is a Wednesday (row 3) in the first column of January.
-    expect(cellPosition(new Date(2025, 0, 1))).toEqual({ x: 25, y: 47 });
+    expect(cellPosition(new Date(2025, 0, 1))).toEqual({ x: 25, y: 44 });
     // Dec 31, 2025 is also a Wednesday, in the fifth column of December's block.
-    expect(cellPosition(new Date(2025, 11, 31))).toEqual({ x: 754, y: 47 });
+    expect(cellPosition(new Date(2025, 11, 31))).toEqual({ x: 673, y: 44 });
   });
 
   it('gives every day of a year (leap years too) its own cell inside the canvas', () => {

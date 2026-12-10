@@ -14,7 +14,8 @@
   font-family: "Montserrat Variable", sans-serif;
   user-select: none;
   color: var(--text);
-  max-width: calc(100vw - 16px);
+  /* Never wider than the space left of the sidebar, mirrored so the box stays centred. */
+  max-width: calc(100vw - 112px);
   box-sizing: border-box;
   opacity: 0;
   /* Hidden, the box must not catch the pointer or cover what is under it. */
@@ -23,8 +24,13 @@
   z-index: 101;
 }
 
+/*
+ * Absolute, not fixed: the page slider is transformed, which turns `fixed` into
+ * "relative to the 200%-wide slider" and pushes a `left: 50%` zone off-screen.
+ * Inside the page, 50% is the same centre as the box below.
+ */
 .hoverHistoryZone {
-  position: fixed;
+  position: absolute;
   left: 50%;
   bottom: 0;
   transform: translateX(-50%);

@@ -3,7 +3,7 @@
  * per weekday (Sunday on top), with a margin for the labels.
  */
 
-export const BOX = 8;
+export const BOX = 7;
 export const GAP = 1;
 export const CELL = BOX + GAP;
 
