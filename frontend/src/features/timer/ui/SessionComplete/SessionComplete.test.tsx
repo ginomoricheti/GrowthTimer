@@ -24,6 +24,13 @@ describe('SessionComplete', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('renders in <body>, outside the transformed page slider', () => {
+    const { container } = render(<SessionComplete completion={plain} onDismiss={() => {}} />);
+
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.getByRole('status').parentElement).toBe(document.body);
+  });
+
   it('confirms the session without a goal, quietly', () => {
     render(<SessionComplete completion={plain} onDismiss={() => {}} />);
 

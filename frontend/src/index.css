@@ -168,13 +168,52 @@ select:focus {
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* The box morphs, but the two snapshots have very different proportions: the
+   default cross-fade would stretch the small card's text across the whole panel.
+   So the card's picture is gone almost at once and the panel's only shows up once
+   the box is close to its final size. */
+::view-transition-old(project-card),
+::view-transition-new(project-card) {
+  animation-duration: 400ms;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(project-card) {
+  animation-name: project-card-out;
+  animation-duration: 110ms;
+}
+
+::view-transition-new(project-card) {
+  animation-name: project-card-in;
+}
+
+@keyframes project-card-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes project-card-in {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anchored-panel,
   .stagger-item {
     animation: none;
   }
 
-  ::view-transition-group(*) {
+  ::view-transition-group(*),
+  ::view-transition-old(project-card),
+  ::view-transition-new(project-card) {
     animation-duration: 0.01ms;
   }
 }

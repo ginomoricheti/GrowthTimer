@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faTrophy } from '@fortawesome/free-solid-svg-icons';
 import { formatDuration } from '@/shared/utils/duration';
@@ -49,7 +50,10 @@ const SessionComplete = ({ completion, onDismiss }: SessionCompleteProps) => {
     return () => clearTimeout(timeout);
   }, [paused, isMilestone]);
 
-  return (
+  // Rendered in <body>: the page slider is transformed, and a transformed ancestor
+  // becomes the containing block of `position: fixed`, which would pin the card to
+  // the seam between the two views instead of the window.
+  return createPortal(
     <div
       className={`${styles.card} ${milestone ? styles.milestone : ''}`}
       role="status"
@@ -91,7 +95,8 @@ const SessionComplete = ({ completion, onDismiss }: SessionCompleteProps) => {
       <button type="button" className={styles.close} onClick={onDismiss} aria-label="Dismiss">
         ×
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
