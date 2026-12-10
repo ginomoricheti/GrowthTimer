@@ -15,15 +15,17 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
   const id = useId();
   const [title, setTitle] = useState(goal.title);
   const [targetHours, setTargetHours] = useState(goal.targetMinutes / 60);
+  const [dueDate, setDueDate] = useState(goal.dueDate ?? '');
   const [submitting, setSubmitting] = useState(false);
 
   const targetMinutes = Math.round(targetHours * 60);
-  const changed = title.trim() !== goal.title || targetMinutes !== goal.targetMinutes;
+  const changed =
+    title.trim() !== goal.title || targetMinutes !== goal.targetMinutes || dueDate !== (goal.dueDate ?? '');
 
   const handleSave = async () => {
     setSubmitting(true);
     try {
-      await updateGoal({ id: goal.id, title, targetMinutes });
+      await updateGoal({ id: goal.id, title, targetMinutes, dueDate: dueDate || null });
       toast.success('Goal updated.');
       onClose();
     } catch (error) {
@@ -66,6 +68,21 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
         <p className={dialog.hint}>
           Done so far: {(goal.completedMinutes / 60).toFixed(1)} h. Progress follows the new target.
         </p>
+      </div>
+
+      <div>
+        <label htmlFor={`${id}-due`} className={dialog.label}>
+          Due date (optional)
+        </label>
+        <input
+          id={`${id}-due`}
+          type="date"
+          value={dueDate}
+          disabled={submitting}
+          onChange={(e) => setDueDate(e.target.value)}
+          className={dialog.field}
+        />
+        <p className={dialog.hint}>Clear it to remove the deadline. A new date cannot be in the past.</p>
       </div>
 
       <div className={dialog.actions}>

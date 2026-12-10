@@ -53,34 +53,57 @@ pub fn get_all_projects(conn: &Connection) -> Result<Vec<ProjectDTO>> {
     Ok(projects)
 }
 
+/// A goal with its progress and, when it has a deadline, what the pace needs.
+/// Days are local (`date('now', 'localtime')`), like every date the app stores.
+const GOAL_SELECT: &str = "
+    SELECT
+        g.id, g.title, g.id_project, g.target_minutes,
+        COALESCE(gt.total_minutes, 0),
+        COALESCE(gt.total_minutes, 0) > 0
+            AND COALESCE(gt.total_minutes, 0) >= g.target_minutes,
+        g.created_at, g.updated_at,
+        g.due_date,
+        CASE WHEN g.due_date IS NULL THEN NULL
+             ELSE CAST(ROUND(julianday(g.due_date) - julianday(date('now', 'localtime'))) AS INTEGER)
+        END,
+        COALESCE((
+            SELECT SUM(p.minutes) FROM pomodoros p
+            WHERE p.id_goal = g.id AND p.created_at >= date('now', 'localtime', '-6 days')
+        ), 0)
+    FROM goals g
+    LEFT JOIN goal_totals gt ON gt.id = g.id
+";
+
+fn goal_from_row(row: &rusqlite::Row) -> Result<GoalEntity> {
+    Ok(GoalEntity {
+        id: row.get(0)?,
+        title: row.get(1)?,
+        id_project: row.get(2)?,
+        target_minutes: row.get(3)?,
+        completed_minutes: row.get(4)?,
+        is_completed: row.get(5)?,
+        created_at: row.get(6)?,
+        updated_at: row.get(7)?,
+        due_date: row.get(8)?,
+        days_until_due: row.get(9)?,
+        last_7_days_minutes: row.get(10)?,
+    })
+}
+
+pub fn get_goal(conn: &Connection, id: i32) -> Result<GoalDTO> {
+    conn.query_row(
+        &format!("{GOAL_SELECT} WHERE g.id = ?1"),
+        [id],
+        goal_from_row,
+    )
+    .map(GoalDTO::from)
+}
+
 fn goals_by_project(conn: &Connection) -> Result<HashMap<i32, Vec<GoalDTO>>> {
-    let mut stmt = conn.prepare(
-        "
-        SELECT
-            g.id, g.title, g.id_project, g.target_minutes,
-            COALESCE(gt.total_minutes, 0),
-            COALESCE(gt.total_minutes, 0) > 0
-                AND COALESCE(gt.total_minutes, 0) >= g.target_minutes,
-            g.created_at, g.updated_at
-        FROM goals g
-        LEFT JOIN goal_totals gt ON gt.id = g.id
-        ORDER BY g.id
-        ",
-    )?;
+    let mut stmt = conn.prepare(&format!("{GOAL_SELECT} ORDER BY g.id"))?;
 
     let mut grouped: HashMap<i32, Vec<GoalDTO>> = HashMap::new();
-    let rows = stmt.query_map([], |row| {
-        Ok(GoalEntity {
-            id: row.get(0)?,
-            title: row.get(1)?,
-            id_project: row.get(2)?,
-            target_minutes: row.get(3)?,
-            completed_minutes: row.get(4)?,
-            is_completed: row.get(5)?,
-            created_at: row.get(6)?,
-            updated_at: row.get(7)?,
-        })
-    })?;
+    let rows = stmt.query_map([], goal_from_row)?;
     for entity in rows {
         let entity = entity?;
         grouped

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import GoalProgress from './GoalProgress';
-import type { GoalGet, ProjectGet } from '@/shared/types';
+import type { GoalGet, GoalPace, ProjectGet } from '@/shared/types';
 
 const goal = (id: number, title: string, targetMinutes: number, completedMinutes: number, isCompleted = false): GoalGet => ({
   id, title, targetMinutes, completedMinutes, isCompleted, createdAt: '', updatedAt: '',
@@ -22,6 +22,47 @@ describe('GoalProgress', () => {
     expect(bars.map((bar) => bar.getAttribute('aria-valuenow'))).toEqual(['80', '25']);
     expect(screen.getByRole('progressbar', { name: 'Spring, Java' })).toBeInTheDocument();
     expect(screen.queryByText('Done')).not.toBeInTheDocument();
+  });
+
+  describe('goals with a deadline', () => {
+    const pace = (overrides: Partial<GoalPace>): GoalPace => ({
+      status: 'behind',
+      daysLeft: 10,
+      remainingMinutes: 600,
+      requiredMinutesPerDay: 60,
+      last7DaysMinutes: 330,
+      behindMinutes: 90,
+      ...overrides,
+    });
+    const withDue = (dueDate: string, p: GoalPace) => ({ ...goal(1, 'Exam', 1000, 400), dueDate, pace: p });
+    const show = (g: GoalGet) => render(<GoalProgress projects={[project(1, 'Java', [g])]} />);
+
+    it('says how many days are left and what the pace needs, when behind', () => {
+      show(withDue('2099-12-20', pace({})));
+
+      expect(screen.getByText(/due Dec 20 \(10 days left\)/)).toHaveTextContent('needs 1h/day, 1h 30m behind this week');
+    });
+
+    it('says so when the pace is on track', () => {
+      show(withDue('2099-12-20', pace({ status: 'onTrack', behindMinutes: 0 })));
+
+      expect(screen.getByText(/needs 1h\/day, on track/)).toHaveAttribute('data-status', 'onTrack');
+    });
+
+    it('says a goal is due today and how much is left once overdue', () => {
+      const { unmount } = show(withDue('2099-12-20', pace({ daysLeft: 1, requiredMinutesPerDay: 600 })));
+      expect(screen.getByText(/due today/)).toBeInTheDocument();
+      unmount();
+
+      show(withDue('2020-01-05', pace({ status: 'overdue', daysLeft: 0, requiredMinutesPerDay: 0 })));
+      expect(screen.getByText(/was due Jan 5/)).toHaveTextContent('10h still to go');
+    });
+
+    it('shows nothing extra for a goal without a deadline', () => {
+      show(goal(1, 'Exam', 1000, 400));
+
+      expect(screen.queryByText(/due /)).not.toBeInTheDocument();
+    });
   });
 
   it('skips archived projects and goals without a target', () => {

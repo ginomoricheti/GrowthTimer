@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'react-toastify';
 import EditGoalPopup from './EditGoalPopup';
@@ -79,9 +79,37 @@ describe('EditGoalPopup', () => {
     await userEvent.type(screen.getByLabelText('Target (hours)'), '1.5');
     await userEvent.click(save());
 
-    await waitFor(() => expect(updateGoal).toHaveBeenCalledWith({ id: 10, title: 'Java expert', targetMinutes: 90 }));
+    await waitFor(() => expect(updateGoal).toHaveBeenCalledWith({ id: 10, title: 'Java expert', targetMinutes: 90, dueDate: null }));
     expect(toast.success).toHaveBeenCalledWith('Goal updated.');
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('shows the deadline, and saves a new one, changed or removed', async () => {
+    state.projects = [project(1, 'Java', [{ ...goal(10, 'Master Java', 600, 90), dueDate: '2099-01-31' }])];
+    setup();
+    await screen.findByRole('dialog');
+    const due = screen.getByLabelText('Due date (optional)');
+    expect(due).toHaveValue('2099-01-31');
+    expect(save()).toBeDisabled();
+
+    fireEvent.change(due, { target: { value: '2099-02-15' } });
+    await userEvent.click(save());
+    await waitFor(() =>
+      expect(updateGoal).toHaveBeenLastCalledWith({ id: 10, title: 'Master Java', targetMinutes: 600, dueDate: '2099-02-15' })
+    );
+  });
+
+  it('removes the deadline when the date is cleared', async () => {
+    state.projects = [project(1, 'Java', [{ ...goal(10, 'Master Java', 600, 90), dueDate: '2099-01-31' }])];
+    setup();
+    await screen.findByRole('dialog');
+
+    fireEvent.change(screen.getByLabelText('Due date (optional)'), { target: { value: '' } });
+    await userEvent.click(save());
+
+    await waitFor(() =>
+      expect(updateGoal).toHaveBeenLastCalledWith({ id: 10, title: 'Master Java', targetMinutes: 600, dueDate: null })
+    );
   });
 
   it('will not save an empty title or a target of zero', async () => {

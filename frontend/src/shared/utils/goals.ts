@@ -1,9 +1,38 @@
-import type { GoalGet, ProjectGet } from '@/shared/types';
+import type { GoalGet, GoalPace, ProjectGet } from '@/shared/types';
+import { formatDuration } from './duration';
 
 /** How far a goal is, as a whole percentage between 0 and 100. */
 export const progressPercent = ({ targetMinutes, completedMinutes }: Pick<GoalGet, 'targetMinutes' | 'completedMinutes'>): number => {
   if (targetMinutes <= 0) return 0;
   return Math.min(100, Math.floor((completedMinutes / targetMinutes) * 100));
+};
+
+/** 'YYYY-MM-DD' as a short local date, e.g. "Dec 20". */
+export const formatDueDate = (date: string): string => {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+
+/** "due Dec 20 (10 days left)" for a goal with a deadline. */
+export const dueSummary = (dueDate: string, pace: GoalPace): string => {
+  const when = formatDueDate(dueDate);
+  if (pace.status === 'overdue') return `was due ${when}`;
+  if (pace.daysLeft <= 1) return `due ${pace.daysLeft === 1 ? 'today' : when}`;
+  return `due ${when} (${pace.daysLeft} days left)`;
+};
+
+/** What the deadline asks for: "needs 45m/day, 1h 30m behind this week". Empty once completed. */
+export const paceSummary = (pace: GoalPace): string => {
+  switch (pace.status) {
+    case 'completed':
+      return '';
+    case 'overdue':
+      return `${formatDuration(pace.remainingMinutes)} still to go`;
+    case 'behind':
+      return `needs ${formatDuration(pace.requiredMinutesPerDay)}/day, ${formatDuration(pace.behindMinutes)} behind this week`;
+    case 'onTrack':
+      return `needs ${formatDuration(pace.requiredMinutesPerDay)}/day, on track`;
+  }
 };
 
 /** The goal a project is working towards now: the first one not yet completed. */

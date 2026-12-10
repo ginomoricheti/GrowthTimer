@@ -82,6 +82,18 @@ pub fn date(value: &str) -> Result<String, AppError> {
     Ok(value.to_string())
 }
 
+/// A calendar date that exists (`2026-02-31` does not), by asking SQLite, which
+/// also is the one that later does date arithmetic on it.
+pub fn real_date(conn: &rusqlite::Connection, value: &str) -> Result<String, AppError> {
+    let value = date(value)?;
+    let canonical: Option<String> =
+        conn.query_row("SELECT date(?1)", [&value], |row| row.get(0))?;
+    if canonical.as_deref() != Some(value.as_str()) {
+        return Err(AppError::Validation(format!("{value} is not a real date.")));
+    }
+    Ok(value)
+}
+
 /// A period as its first and last day, both included. Either end can be left
 /// open (`None`); a closed one must be a real date, and the start cannot come
 /// after the end.

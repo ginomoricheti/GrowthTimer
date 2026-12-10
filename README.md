@@ -33,7 +33,7 @@ There are installers for Windows, macOS (Apple silicon and Intel) and Linux (App
 ## **Features**
 
 * **Pomodoro Timer** – Customizable work/break lengths, which are remembered between launches. Start/pause with `Space`, reset with `R`. Before a phase starts, scroll over the timer (hold `Shift` for 5 minutes) or press `+` / `-` to change its length. An optional wrap-up (0–120 s, off by default) gives you extra time, counted as work, when a work phase ends, so a break never cuts you off mid-thought. Pick the alarm from the 11 bundled sounds (with preview), set its volume or mute it, and optionally get a soft chime 30 s to 2 min before a phase ends.
-* **Custom Goals** – Define optional targets (e.g., *"1000 hours of Java practice"*) and attach a session to one when you finish it.
+* **Custom Goals** – Define optional targets (e.g., *"1000 hours of Java practice"*) and attach a session to one when you finish it. Give a goal a due date and the dashboard shows the daily pace it needs and how far behind the last week left you.
 * **Projects and categories** – Organize sessions by project, each with a category and a color.
 * **Dashboard** – KPIs, time per day/week/month and by project, charts by category and task, and a yearly activity heatmap, in light or dark theme (follows your system, or pick one).
 * **Period filter and comparison** – Look at all time, this year, this quarter, this month or any past quarter, and compare it with the previous period.

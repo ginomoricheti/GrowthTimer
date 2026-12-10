@@ -45,6 +45,21 @@
   color: var(--text-muted);
 }
 
+.pace {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.pace[data-status='behind'],
+.pace[data-status='overdue'] {
+  color: var(--danger);
+}
+
+.pace[data-status='onTrack'] {
+  color: var(--positive);
+}
+
 .empty {
   margin: 0;
   padding: 40px 0;
