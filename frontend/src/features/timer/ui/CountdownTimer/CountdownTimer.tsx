@@ -200,7 +200,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     setIsPopupOpen(true);
   };
 
-  const handleEndSession = async ({ project, goal, task }: EndSessionData) => {
+  const handleEndSession = async ({ project, goal, task, note }: EndSessionData) => {
     const workedMinutes = Math.floor((recovered?.workedSeconds ?? sessionWorkedSeconds) / 60);
 
     // A failure propagates to the popup, which shows it and stays open; the
@@ -210,6 +210,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       idProject: project.id,
       idTask: Number(task),
       idGoal: goal?.id,
+      note: note || undefined,
     });
     setCompletion(
       buildCompletion({

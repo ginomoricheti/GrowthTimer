@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { toast } from 'react-toastify';
 import { usePomodoros, useProjects, useTasks } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
+import { MAX_NOTE_LENGTH } from '@/shared/types';
 import type { DayEntry } from './aggregate';
 import dialog from '@/shared/ui/dialog.module.css';
 
@@ -24,6 +25,7 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
   const [projectId, setProjectId] = useState(entry.projectId);
   const [taskId, setTaskId] = useState(entry.taskId);
   const [goalId, setGoalId] = useState(entry.goalId ?? NO_GOAL);
+  const [note, setNote] = useState(entry.note ?? '');
   const [submitting, setSubmitting] = useState(false);
 
   // An archived project is still offered when the session already belongs to it.
@@ -35,7 +37,8 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
     minutes !== entry.minutes ||
     projectId !== entry.projectId ||
     taskId !== entry.taskId ||
-    goalId !== (entry.goalId ?? NO_GOAL);
+    goalId !== (entry.goalId ?? NO_GOAL) ||
+    note.trim() !== (entry.note ?? '');
 
   const changeProject = (newProjectId: number) => {
     setProjectId(newProjectId);
@@ -53,6 +56,7 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
         idProject: projectId,
         idTask: taskId,
         idGoal: goalId === NO_GOAL ? undefined : goalId,
+        note: note.trim() || undefined,
       });
       toast.success('Session updated.');
       onDone();
@@ -147,6 +151,21 @@ const SessionEditor = ({ entry, onDone }: SessionEditorProps) => {
         </select>
       </div>
 
+      </div>
+
+      <div className="mt-3">
+        <label htmlFor={`${id}-note`} className="mb-1 block text-xs text-(color:--text-muted)">
+          Note (optional)
+        </label>
+        <input
+          id={`${id}-note`}
+          type="text"
+          maxLength={MAX_NOTE_LENGTH}
+          value={note}
+          disabled={submitting}
+          onChange={(e) => setNote(e.target.value)}
+          className={dialog.field}
+        />
       </div>
 
       <div className="mt-3 flex justify-end gap-2">

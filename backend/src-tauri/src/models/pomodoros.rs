@@ -10,6 +10,8 @@ pub struct PomodoroCreate {
     /// A session does not have to count towards a goal.
     pub id_goal: Option<i32>,
     pub id_task: i32,
+    /// What the session got done; optional, short.
+    pub note: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -20,6 +22,7 @@ pub struct PomodoroUpdate {
     pub id_project: i32,
     pub id_goal: Option<i32>,
     pub id_task: i32,
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -32,4 +35,17 @@ pub struct PomodoroDTO {
     pub project: String,
     pub goal_id: Option<i32>,
     pub task: TaskDTO,
+    pub note: Option<String>,
+}
+
+/// One session of a task that has a note, for the task's timeline.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskNoteDTO {
+    pub id: i32,
+    /// Local time, `YYYY-MM-DD HH:MM:SS`.
+    pub date: String,
+    pub minutes: i32,
+    pub project: String,
+    pub note: String,
 }

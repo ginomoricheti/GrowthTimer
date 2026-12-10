@@ -49,6 +49,7 @@ pub fn run() {
             commands::get_tasks,
             commands::create_task,
             commands::get_pomodoros,
+            commands::get_task_notes,
             commands::get_projects,
             commands::create_project,
             commands::create_goal,

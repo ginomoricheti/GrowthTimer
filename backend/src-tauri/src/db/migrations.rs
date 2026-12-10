@@ -18,6 +18,7 @@ const MIGRATIONS: &[Migration] = &[
     m003_derived_totals,
     m004_archive_projects,
     m005_intelligences,
+    m006_session_note,
 ];
 
 pub const LATEST_VERSION: usize = MIGRATIONS.len();
@@ -101,6 +102,11 @@ fn m004_archive_projects(tx: &Transaction) -> rusqlite::Result<()> {
 /// Gardner's intelligences, and the weights that spread each project over them.
 fn m005_intelligences(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(include_str!("migrations/005_intelligences.sql"))
+}
+
+/// An optional note on each session.
+fn m006_session_note(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/006_session_note.sql"))
 }
 
 #[cfg(test)]
