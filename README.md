@@ -9,6 +9,17 @@
 [![Backend with Rust](https://img.shields.io/badge/Made%20with-Rust-orange?style=flat-square)](https://www.rust-lang.org/)
 [![Frontend with React](https://img.shields.io/badge/Made%20with-React-61DAFB?style=flat-square)](https://react.dev/)
 
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="GrowthTimer: a work session, ending it, the yearly heatmap and the dashboard" width="720">
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-dark.png" alt="Timer and yearly heatmap, dark theme" width="49%">
+  <img src="docs/assets/screenshot-light.png" alt="Timer and yearly heatmap, light theme" width="49%">
+</p>
+
+<sub>Screenshots use sample data.</sub>
+
 ## **Overview**
 
 **Current version: <!-- version -->0.5.0<!-- /version -->** — see the [changelog](CHANGELOG.md). This line is updated automatically on every release.
