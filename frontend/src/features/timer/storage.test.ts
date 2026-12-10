@@ -17,16 +17,17 @@ describe('timer settings', () => {
   });
 
   it('remembers what was saved', () => {
-    saveSettings({ workTime: 25, breakTime: 5 });
+    saveSettings({ workTime: 25, breakTime: 5, wrapUpTime: 45 });
 
-    expect(loadSettings()).toEqual({ workTime: 25, breakTime: 5 });
+    expect(loadSettings()).toEqual({ workTime: 25, breakTime: 5, wrapUpTime: 45 });
   });
 
   it.each([
     ['not JSON', 'oops'],
     ['not an object', '42'],
     ['out of range', JSON.stringify({ workTime: 9999, breakTime: 0 })],
-    ['not integers', JSON.stringify({ workTime: 12.5, breakTime: '5' })],
+    ['not integers', JSON.stringify({ workTime: 12.5, breakTime: '5', wrapUpTime: 1.5 })],
+    ['wrap-up out of range', JSON.stringify({ wrapUpTime: 121 })],
   ])('ignores corrupt storage (%s)', (_name, raw) => {
     localStorage.setItem('growthtimer.settings', raw);
 
@@ -34,18 +35,21 @@ describe('timer settings', () => {
   });
 
   it('validates with the same limits the dialog uses', () => {
-    expect(isValidSettings({ workTime: 120, breakTime: 60 })).toBe(true);
-    expect(isValidSettings({ workTime: 1, breakTime: 1 })).toBe(true);
-    expect(isValidSettings({ workTime: 121, breakTime: 5 })).toBe(false);
-    expect(isValidSettings({ workTime: 25, breakTime: 61 })).toBe(false);
-    expect(isValidSettings({ workTime: 0, breakTime: 5 })).toBe(false);
-    expect(isValidSettings({ workTime: 25.5, breakTime: 5 })).toBe(false);
+    const ok = { workTime: 25, breakTime: 5, wrapUpTime: 0 };
+    expect(isValidSettings({ workTime: 120, breakTime: 60, wrapUpTime: 120 })).toBe(true);
+    expect(isValidSettings({ workTime: 1, breakTime: 1, wrapUpTime: 0 })).toBe(true);
+    expect(isValidSettings({ ...ok, workTime: 121 })).toBe(false);
+    expect(isValidSettings({ ...ok, breakTime: 61 })).toBe(false);
+    expect(isValidSettings({ ...ok, workTime: 0 })).toBe(false);
+    expect(isValidSettings({ ...ok, workTime: 25.5 })).toBe(false);
+    expect(isValidSettings({ ...ok, wrapUpTime: 121 })).toBe(false);
+    expect(isValidSettings({ ...ok, wrapUpTime: -1 })).toBe(false);
   });
 
   it('keeps a valid half when the other one is corrupt', () => {
     localStorage.setItem('growthtimer.settings', JSON.stringify({ workTime: 30, breakTime: -1 }));
 
-    expect(loadSettings()).toEqual({ workTime: 30, breakTime: DEFAULT_SETTINGS.breakTime });
+    expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, workTime: 30 });
   });
 });
 
@@ -89,7 +93,7 @@ describe('pending session', () => {
 
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
     expect(loadPendingSession()).toBeNull();
-    expect(() => saveSettings({ workTime: 25, breakTime: 5 })).not.toThrow();
+    expect(() => saveSettings({ workTime: 25, breakTime: 5, wrapUpTime: 0 })).not.toThrow();
     expect(() => savePendingSession(60)).not.toThrow();
     expect(() => clearPendingSession()).not.toThrow();
   });

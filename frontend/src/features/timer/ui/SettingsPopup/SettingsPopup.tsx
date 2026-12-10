@@ -3,42 +3,43 @@ import styles from './SettingsPopup.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTimes, faCheck } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
-import { SETTINGS_LIMITS, isValidSettings } from '../../storage';
+import { SETTINGS_LIMITS, isValidSettings, type TimerSettings } from '../../storage';
 import ThemeSelector from '@/shared/theme/ThemeSelector';
 
 interface SettingsPopupProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (workTime: number, breakTime: number) => void;
-  currentWorkTime: number;
-  currentBreakTime: number;
+  onSave: (settings: TimerSettings) => void;
+  current: TimerSettings;
 }
 
 /** The form is only mounted while open, so it always starts from the current values. */
 const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
   onClose,
   onSave,
-  currentWorkTime,
-  currentBreakTime
+  current,
 }) => {
-  const [workTime, setWorkTime] = useState(currentWorkTime);
-  const [breakTime, setBreakTime] = useState(currentBreakTime);
+  const [workTime, setWorkTime] = useState(current.workTime);
+  const [breakTime, setBreakTime] = useState(current.breakTime);
+  const [wrapUpTime, setWrapUpTime] = useState(current.wrapUpTime);
 
   const handleSave = () => {
-    if (!isValidSettings({ workTime, breakTime })) {
+    if (!isValidSettings({ workTime, breakTime, wrapUpTime })) {
       toast.warning(
-        `Use whole minutes: work ${SETTINGS_LIMITS.workTime.min}-${SETTINGS_LIMITS.workTime.max}, ` +
-          `break ${SETTINGS_LIMITS.breakTime.min}-${SETTINGS_LIMITS.breakTime.max}.`
+        `Use whole numbers: work ${SETTINGS_LIMITS.workTime.min}-${SETTINGS_LIMITS.workTime.max} min, ` +
+          `break ${SETTINGS_LIMITS.breakTime.min}-${SETTINGS_LIMITS.breakTime.max} min, ` +
+          `wrap-up ${SETTINGS_LIMITS.wrapUpTime.min}-${SETTINGS_LIMITS.wrapUpTime.max} s.`
       );
       return;
     }
-    onSave(workTime, breakTime);
+    onSave({ workTime, breakTime, wrapUpTime });
     onClose();
   };
 
   const handleCancel = () => {
-    setWorkTime(currentWorkTime);
-    setBreakTime(currentBreakTime);
+    setWorkTime(current.workTime);
+    setBreakTime(current.breakTime);
+    setWrapUpTime(current.wrapUpTime);
     onClose();
   };
 
@@ -87,6 +88,20 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
                 onChange={(e) => setBreakTime(Number(e.target.value))}
                 className={styles.input}
               />
+            </div>
+
+            <div className={styles.inputGroup}>
+              <label htmlFor="wrapUpTime">Wrap-up before the break (seconds, 0 = off):</label>
+              <input
+                type="number"
+                id="wrapUpTime"
+                min={SETTINGS_LIMITS.wrapUpTime.min}
+                max={SETTINGS_LIMITS.wrapUpTime.max}
+                value={wrapUpTime}
+                onChange={(e) => setWrapUpTime(Number(e.target.value))}
+                className={styles.input}
+              />
+              <small>When work ends you get this much extra time, counted as work, before the break starts.</small>
             </div>
           </div>
 

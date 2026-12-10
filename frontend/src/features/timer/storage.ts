@@ -10,11 +10,18 @@
 export const SETTINGS_LIMITS = {
   workTime: { min: 1, max: 120 },
   breakTime: { min: 1, max: 60 },
+  /** Seconds. 0 turns the wrap-up off. */
+  wrapUpTime: { min: 0, max: 120 },
 } as const;
 
-export type TimerSettings = { workTime: number; breakTime: number };
+export type TimerSettings = {
+  workTime: number;
+  breakTime: number;
+  /** Seconds of extra work offered when the work phase ends, before the break starts. */
+  wrapUpTime: number;
+};
 
-export const DEFAULT_SETTINGS: TimerSettings = { workTime: 50, breakTime: 10 };
+export const DEFAULT_SETTINGS: TimerSettings = { workTime: 50, breakTime: 10, wrapUpTime: 0 };
 
 /** Work done in a session that has not been saved yet. */
 export type PendingSession = { workedSeconds: number; savedAt: number };
@@ -57,12 +64,17 @@ export const loadSettings = (): TimerSettings => {
     breakTime: isIntegerIn(stored?.breakTime, SETTINGS_LIMITS.breakTime)
       ? stored.breakTime
       : DEFAULT_SETTINGS.breakTime,
+    wrapUpTime: isIntegerIn(stored?.wrapUpTime, SETTINGS_LIMITS.wrapUpTime)
+      ? stored.wrapUpTime
+      : DEFAULT_SETTINGS.wrapUpTime,
   };
 };
 
 /** The rule the settings dialog and the stored values must both obey. */
-export const isValidSettings = ({ workTime, breakTime }: TimerSettings) =>
-  isIntegerIn(workTime, SETTINGS_LIMITS.workTime) && isIntegerIn(breakTime, SETTINGS_LIMITS.breakTime);
+export const isValidSettings = ({ workTime, breakTime, wrapUpTime }: TimerSettings) =>
+  isIntegerIn(workTime, SETTINGS_LIMITS.workTime) &&
+  isIntegerIn(breakTime, SETTINGS_LIMITS.breakTime) &&
+  isIntegerIn(wrapUpTime, SETTINGS_LIMITS.wrapUpTime);
 
 export const saveSettings = (settings: TimerSettings) => write(SETTINGS_KEY, settings);
 

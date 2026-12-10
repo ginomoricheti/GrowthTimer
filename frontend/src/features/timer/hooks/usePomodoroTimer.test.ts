@@ -36,8 +36,8 @@ const jumpClock = (seconds: number) => {
   });
 };
 
-const setup = (workTime = 1, breakTime = 2) =>
-  renderHook(() => usePomodoroTimer({ workTime, breakTime }));
+const setup = (workTime = 1, breakTime = 2, wrapUpTime = 0) =>
+  renderHook(() => usePomodoroTimer({ workTime, breakTime, wrapUpTime }));
 
 describe('usePomodoroTimer', () => {
   beforeEach(() => {
@@ -221,6 +221,141 @@ describe('usePomodoroTimer', () => {
 
     expect(result.current.isBreak).toBe(true);
     expect(playAlarm).toHaveBeenCalledTimes(1);
+  });
+
+  describe('wrap-up buffer', () => {
+    // 1 min of work, a 2 min break and a 20 s buffer in between.
+    const withBuffer = () => setup(1, 2, 20);
+
+    it('is off by default: the break follows the work phase straight away', () => {
+      const { result } = setup(1, 2);
+      act(() => result.current.start());
+
+      tick(60);
+
+      expect(result.current.isBreak).toBe(true);
+      expect(result.current.isWrapUp).toBe(false);
+      expect(result.current.timeLeft).toBe(120);
+    });
+
+    it('counts down after the work phase, and that time is worked time', () => {
+      const { result } = withBuffer();
+      act(() => result.current.start());
+
+      tick(60);
+      expect(result.current.isWrapUp).toBe(true);
+      expect(result.current.isBreak).toBe(false);
+      expect(result.current.timeLeft).toBe(20);
+      expect(result.current.workedSeconds).toBe(60);
+
+      tick(5);
+      expect(result.current.timeLeft).toBe(15);
+      expect(result.current.workedSeconds).toBe(65);
+    });
+
+    it('plays the alarm when the work ends and again when the break starts', () => {
+      const { result } = withBuffer();
+      act(() => result.current.start());
+
+      tick(60);
+      expect(playAlarm).toHaveBeenCalledTimes(1);
+
+      tick(20);
+      expect(result.current.isBreak).toBe(true);
+      expect(result.current.isWrapUp).toBe(false);
+      expect(result.current.timeLeft).toBe(120);
+      expect(result.current.workedSeconds).toBe(80);
+      expect(playAlarm).toHaveBeenCalledTimes(2);
+    });
+
+    it('"Start break now" skips the rest of the buffer, keeps what was worked and plays no extra alarm', () => {
+      const { result } = withBuffer();
+      act(() => result.current.start());
+      tick(60 + 8);
+
+      act(() => result.current.startBreak());
+
+      expect(result.current.isBreak).toBe(true);
+      expect(result.current.isWrapUp).toBe(false);
+      expect(result.current.timeLeft).toBe(120);
+      expect(result.current.workedSeconds).toBe(68);
+      expect(playAlarm).toHaveBeenCalledTimes(1);
+
+      tick(10);
+      expect(result.current.workedSeconds).toBe(68); // the break is not work
+    });
+
+    it('"Keep going" starts the buffer again, still counted as work', () => {
+      const { result } = withBuffer();
+      act(() => result.current.start());
+      tick(60 + 15);
+
+      act(() => result.current.keepGoing());
+      expect(result.current.isWrapUp).toBe(true);
+      expect(result.current.timeLeft).toBe(20);
+
+      tick(20);
+      expect(result.current.isBreak).toBe(true);
+      expect(result.current.workedSeconds).toBe(60 + 15 + 20);
+    });
+
+    it('does nothing outside the buffer', () => {
+      const { result } = withBuffer();
+      act(() => result.current.start());
+      tick(10);
+
+      act(() => result.current.startBreak());
+      act(() => result.current.keepGoing());
+
+      expect(result.current.isBreak).toBe(false);
+      expect(result.current.isWrapUp).toBe(false);
+      expect(result.current.timeLeft).toBe(50);
+    });
+
+    it('can be paused and resumed, and the paused time is not worked', () => {
+      const { result } = withBuffer();
+      act(() => result.current.start());
+      tick(60 + 5);
+
+      act(() => result.current.stop());
+      tick(30);
+      expect(result.current.workedSeconds).toBe(65);
+      expect(result.current.timeLeft).toBe(15);
+
+      act(() => result.current.start());
+      tick(15);
+      expect(result.current.isBreak).toBe(true);
+      expect(result.current.workedSeconds).toBe(80);
+    });
+
+    it('accounts for a buffer that elapsed while the window was hidden', () => {
+      const { result } = withBuffer();
+      act(() => result.current.start());
+
+      // 60 s work + 20 s buffer + 30 s into the break, with no tick in between.
+      jumpClock(110);
+
+      expect(result.current.isBreak).toBe(true);
+      expect(result.current.isWrapUp).toBe(false);
+      expect(result.current.timeLeft).toBe(90);
+      expect(result.current.workedSeconds).toBe(80);
+      expect(playAlarm).toHaveBeenCalledTimes(1); // one alarm however many phases went by
+    });
+
+    it('is walked through again on the next cycle', () => {
+      const { result } = withBuffer();
+      act(() => result.current.start());
+
+      tick(60 + 20 + 120); // work, buffer, break
+
+      expect(result.current.isBreak).toBe(false);
+      expect(result.current.isWrapUp).toBe(false);
+      expect(result.current.timeLeft).toBe(60);
+
+      tick(60);
+      expect(result.current.isWrapUp).toBe(true);
+      expect(result.current.workedSeconds).toBe(60 + 20 + 60);
+    });
   });
 
   describe('settings changes', () => {

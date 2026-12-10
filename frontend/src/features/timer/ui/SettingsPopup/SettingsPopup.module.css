@@ -95,6 +95,13 @@
   margin-bottom: 16px;
 }
 
+.inputGroup small {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
 .inputGroup label {
   display: block;
   margin-bottom: 8px;

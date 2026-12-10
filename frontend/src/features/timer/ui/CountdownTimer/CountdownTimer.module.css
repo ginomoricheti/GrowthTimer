@@ -140,6 +140,29 @@
   cursor: default;
 }
 
+.wrapUpActions {
+  position: absolute;
+  bottom: -72px;
+  display: flex;
+  gap: 12px;
+}
+
+.wrapUpActions button {
+  min-height: 40px;
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-control);
+  background: var(--control);
+  border: 0;
+  border-radius: 100px;
+  cursor: pointer;
+}
+
+.wrapUpActions button:hover {
+  filter: brightness(1.15);
+}
+
 .offButton {
   position: absolute;
   bottom: -18px;

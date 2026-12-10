@@ -53,8 +53,8 @@ vi.mock('../EndSessionPopup/EndSessionPopup', () => ({
   },
 }));
 vi.mock('../SettingsPopup/SettingsPopup', () => ({
-  default: ({ onSave }: { onSave: (work: number, rest: number) => void }) => (
-    <button onClick={() => onSave(30, 7)}>save settings</button>
+  default: ({ onSave }: { onSave: (settings: { workTime: number; breakTime: number; wrapUpTime: number }) => void }) => (
+    <button onClick={() => onSave({ workTime: 30, breakTime: 7, wrapUpTime: 20 })}>save settings</button>
   ),
 }));
 
@@ -97,12 +97,12 @@ describe('CountdownTimer persistence', () => {
       render(<CountdownTimer pomodoros={[]} />);
 
       fireEvent.wheel(screen.getByRole('timer'), { deltaY: -100 });
-      expect(stored()).toEqual({ workTime: 51, breakTime: 10 });
-      expect(usePomodoroTimer).toHaveBeenLastCalledWith({ workTime: 51, breakTime: 10 });
+      expect(stored()).toEqual({ workTime: 51, breakTime: 10, wrapUpTime: 0 });
+      expect(usePomodoroTimer).toHaveBeenLastCalledWith({ workTime: 51, breakTime: 10, wrapUpTime: 0 });
       expect(screen.getByRole('status')).toHaveTextContent('Ready · 51 min');
 
       fireEvent.keyDown(window, { key: '-' });
-      expect(stored()).toEqual({ workTime: 50, breakTime: 10 });
+      expect(stored()).toEqual({ workTime: 50, breakTime: 10, wrapUpTime: 0 });
     });
 
     it('stays inside the settings limits', () => {
@@ -121,7 +121,7 @@ describe('CountdownTimer persistence', () => {
 
       fireEvent.wheel(screen.getByRole('timer'), { deltaY: -100 });
 
-      expect(stored()).toEqual({ workTime: 50, breakTime: 11 });
+      expect(stored()).toEqual({ workTime: 50, breakTime: 11, wrapUpTime: 0 });
     });
 
     it.each([
@@ -140,11 +140,11 @@ describe('CountdownTimer persistence', () => {
 
   describe('settings', () => {
     it('starts from the saved settings', () => {
-      localStorage.setItem('growthtimer.settings', JSON.stringify({ workTime: 25, breakTime: 5 }));
+      localStorage.setItem('growthtimer.settings', JSON.stringify({ workTime: 25, breakTime: 5, wrapUpTime: 30 }));
 
       render(<CountdownTimer pomodoros={[]} />);
 
-      expect(usePomodoroTimer).toHaveBeenCalledWith({ workTime: 25, breakTime: 5 });
+      expect(usePomodoroTimer).toHaveBeenCalledWith({ workTime: 25, breakTime: 5, wrapUpTime: 30 });
     });
 
     it('remembers new settings for the next launch', async () => {
@@ -152,7 +152,7 @@ describe('CountdownTimer persistence', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'save settings' }));
 
-      expect(JSON.parse(localStorage.getItem('growthtimer.settings')!)).toEqual({ workTime: 30, breakTime: 7 });
+      expect(JSON.parse(localStorage.getItem('growthtimer.settings')!)).toEqual({ workTime: 30, breakTime: 7, wrapUpTime: 20 });
     });
   });
 
