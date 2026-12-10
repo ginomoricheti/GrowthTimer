@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isKeyTakenElsewhere } from './keyboardGuard';
 
 type TimerControls = {
   isActive: boolean;
@@ -6,9 +7,6 @@ type TimerControls = {
   stop: () => void;
   reset: () => void;
 };
-
-/** Elements where a key press means something else (typing, activating a control). */
-const OWN_KEYS = 'input, textarea, select, button, a, [contenteditable="true"]';
 
 /**
  * Space starts / pauses the timer and R resets it.
@@ -22,8 +20,7 @@ const useTimerShortcuts = ({ isActive, start, stop, reset }: TimerControls) => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.defaultPrevented) return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-      if (event.target instanceof Element && event.target.closest(OWN_KEYS)) return;
-      if (document.querySelector('[role="dialog"]')) return;
+      if (isKeyTakenElsewhere(event)) return;
 
       if (event.code === 'Space') {
         event.preventDefault(); // don't scroll the page

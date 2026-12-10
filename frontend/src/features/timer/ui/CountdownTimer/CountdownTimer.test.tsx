@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CountdownTimer from './CountdownTimer';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
@@ -71,6 +71,71 @@ describe('CountdownTimer persistence', () => {
     vi.mocked(usePomodoroTimer).mockClear();
     vi.mocked(useCloseGuard).mockClear();
     vi.mocked(closeWindow).mockReset().mockResolvedValue(undefined);
+  });
+
+  describe('adjusting the length in place', () => {
+    const defaultTimer = vi.mocked(usePomodoroTimer).getMockImplementation()!;
+    afterEach(() => {
+      vi.mocked(usePomodoroTimer).mockImplementation(defaultTimer);
+    });
+
+    const phase = (status: string, timeLeft: number, isBreak = false) =>
+      vi.mocked(usePomodoroTimer).mockReturnValue({
+        timeLeft,
+        isBreak,
+        isActive: status === 'running',
+        status,
+        start: vi.fn(),
+        stop: vi.fn(),
+        reset: vi.fn(),
+        workedSeconds: 0,
+      } as unknown as ReturnType<typeof usePomodoroTimer>);
+    const stored = () => JSON.parse(localStorage.getItem('growthtimer.settings')!);
+
+    it('changes and remembers the work length with the wheel and the keys', () => {
+      phase('idle', 3000);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      fireEvent.wheel(screen.getByRole('timer'), { deltaY: -100 });
+      expect(stored()).toEqual({ workTime: 51, breakTime: 10 });
+      expect(usePomodoroTimer).toHaveBeenLastCalledWith({ workTime: 51, breakTime: 10 });
+      expect(screen.getByRole('status')).toHaveTextContent('Ready · 51 min');
+
+      fireEvent.keyDown(window, { key: '-' });
+      expect(stored()).toEqual({ workTime: 50, breakTime: 10 });
+    });
+
+    it('stays inside the settings limits', () => {
+      localStorage.setItem('growthtimer.settings', JSON.stringify({ workTime: 120, breakTime: 10 }));
+      phase('idle', 7200);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      fireEvent.wheel(screen.getByRole('timer'), { deltaY: -100, shiftKey: true });
+
+      expect(stored().workTime).toBe(120);
+    });
+
+    it('adjusts the break length when a break is about to start', () => {
+      phase('paused', 600, true);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      fireEvent.wheel(screen.getByRole('timer'), { deltaY: -100 });
+
+      expect(stored()).toEqual({ workTime: 50, breakTime: 11 });
+    });
+
+    it.each([
+      ['running', 'running', 2900],
+      ['paused in the middle of a phase', 'paused', 1234],
+    ])('is ignored while %s', (_name, status, timeLeft) => {
+      phase(status, timeLeft);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      fireEvent.wheel(screen.getByRole('timer'), { deltaY: -100 });
+      fireEvent.keyDown(window, { key: '+' });
+
+      expect(localStorage.getItem('growthtimer.settings')).toBeNull();
+    });
   });
 
   describe('settings', () => {

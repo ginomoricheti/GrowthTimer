@@ -1,10 +1,11 @@
 import styles from './CountdownTimer.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import useTimerShortcuts from '../../hooks/useTimerShortcuts';
+import useDurationAdjust, { adjustedMinutes } from '../../hooks/useDurationAdjust';
 import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
 import {
   clearPendingSession,
@@ -12,6 +13,7 @@ import {
   loadSettings,
   savePendingSession,
   saveSettings,
+  SETTINGS_LIMITS,
 } from '../../storage';
 import ConfirmDialog from '@/shared/ui/ConfirmDialog';
 import { Skeleton } from '@/shared/ui/Skeleton';
@@ -29,6 +31,9 @@ import { minutesWorkedOn } from '@/shared/utils/pomodoros';
 
 /** Sessions are stored in whole minutes, so shorter ones can't be saved. */
 const MIN_SESSION_SECONDS = 60;
+
+/** How long the new length stays next to the phase name after it is adjusted. */
+const ADJUSTED_HINT_MS = 1500;
 
 interface CountdownTimerProps {
   pomodoros: PomodoroRecordGet[],
@@ -80,6 +85,32 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   } = usePomodoroTimer({ workTime, breakTime });
 
   useTimerShortcuts({ isActive, start, stop, reset: resetTimer });
+
+  // The length of the phase about to start can be changed in place (wheel over the
+  // timer, + / - keys); a phase in progress keeps the length it started with.
+  const phaseMinutes = isBreak ? breakTime : workTime;
+  const atPhaseStart = status === 'idle' || (status === 'paused' && timeLeft === phaseMinutes * 60);
+  const [adjustedTo, setAdjustedTo] = useState<number | null>(null);
+  const adjustedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(adjustedTimer.current), []);
+
+  const adjustDuration = useCallback(
+    (delta: number) => {
+      const key = isBreak ? 'breakTime' : 'workTime';
+      const next = adjustedMinutes(phaseMinutes, delta, SETTINGS_LIMITS[key]);
+      if (next !== phaseMinutes) {
+        const settings = { workTime, breakTime, [key]: next };
+        setSettings(settings);
+        saveSettings(settings);
+      }
+      // Shown even at a limit, so the user sees why nothing moved.
+      setAdjustedTo(next);
+      clearTimeout(adjustedTimer.current);
+      adjustedTimer.current = setTimeout(() => setAdjustedTo(null), ADJUSTED_HINT_MS);
+    },
+    [isBreak, phaseMinutes, workTime, breakTime]
+  );
+  const { onWheel } = useDurationAdjust({ enabled: atPhaseStart, onAdjust: adjustDuration });
 
   // Keep the session in progress on disk, so a crash does not lose it.
   const hadWork = useRef(false);
@@ -206,11 +237,13 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
         <p className={styles.phaseLabel} role="status">
           <span key={phaseLabel} className={styles.fadeIn}>{phaseLabel}</span>
+          {adjustedTo !== null && ` · ${adjustedTo} min`}
         </p>
 
         <div
           className={styles.timerDisplay}
           role="timer"
+          onWheel={onWheel}
           aria-label={`${minutesLeft} minutes ${secondsLeft} seconds left`}
         >
           <RollingDigits value={minutesLeft} />
