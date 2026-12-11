@@ -42,10 +42,10 @@ const PomodoroPage = () => {
 
   const openProject = (projectId: number) => {
     flushSync(() => setOriginId(projectId)); // the old state needs the card named
-    void withViewTransition(() => setExpandedId(projectId));
+    void withProjectMotion('open', () => setExpandedId(projectId));
   };
   const closeProject = () => {
-    void withViewTransition(() => setExpandedId(null)).then(() => setOriginId(null));
+    void withProjectMotion('close', () => setExpandedId(null)).then(() => setOriginId(null));
   };
   const { pomodoros } = usePomodoros();
   const { summary, loading, refreshing } = useReports();
@@ -53,6 +53,17 @@ const PomodoroPage = () => {
   return (
     <div className={styles.viewport}>
       <LoadStatus />
+  // The stylesheet animates opening and closing differently; it reads which one runs.
+  const withProjectMotion = async (motion: 'open' | 'close', update: () => void) => {
+    const root = document.documentElement;
+    root.dataset.projectMotion = motion;
+    try {
+      await withViewTransition(update);
+    } finally {
+      delete root.dataset.projectMotion;
+    }
+  };
+
       {/* Reloading after the first load shows a subtle bar, and only when it takes a while. */}
       <BusyBar label={refreshing && !loading ? "Updating your summary…" : null} />
       <div

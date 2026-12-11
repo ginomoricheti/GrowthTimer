@@ -162,45 +162,65 @@ select:focus {
   animation-delay: calc(var(--i, 0) * 45ms);
 }
 
-/* A goal card and its detail view share a name, so the browser morphs one into the other. */
+/*
+ * A goal card and its detail view share a name, so the browser morphs one into the
+ * other. They have very different proportions: by default each snapshot is scaled to
+ * the size of the morphing box, which blows the card's text up and shrinks the panel's
+ * to a speck. Here the snapshots keep their own size, pinned to the top-left, and the
+ * box that morphs clips them: it reads as the card opening up into the panel (and
+ * closing back), with the text never distorted.
+ * PomodoroPage sets data-project-motion to "open" or "close" while it runs.
+ */
 ::view-transition-group(project-card) {
   animation-duration: 400ms;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* The box morphs, but the two snapshots have very different proportions: the
-   default cross-fade would stretch the small card's text across the whole panel.
-   So the card's picture is gone almost at once and the panel's only shows up once
-   the box is close to its final size. */
+/* The box clips the snapshots (a clip-path: `overflow` does not apply to these). */
+::view-transition-image-pair(project-card) {
+  clip-path: inset(0 round var(--radius-lg));
+}
+
 ::view-transition-old(project-card),
 ::view-transition-new(project-card) {
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: none;
   animation-duration: 400ms;
   animation-timing-function: ease-out;
   animation-fill-mode: both;
+  /* A plain overlay, not the default cross-fade blend: nothing behind shows through. */
   mix-blend-mode: normal;
 }
 
-::view-transition-old(project-card) {
-  animation-name: project-card-out;
-  animation-duration: 110ms;
+/* Opening: the card stays under the panel, which fades in over it at once, so the
+   box is never see-through while it grows. */
+:root[data-project-motion='open']::view-transition-old(project-card) {
+  animation: none;
 }
 
-::view-transition-new(project-card) {
+:root[data-project-motion='open']::view-transition-new(project-card) {
   animation-name: project-card-in;
+  animation-duration: 100ms;
 }
 
-@keyframes project-card-out {
-  to {
-    opacity: 0;
-  }
+/* Closing: the panel shrinks away and the card only shows up once the box is about
+   its size. */
+:root[data-project-motion='close']::view-transition-old(project-card) {
+  animation: none;
+}
+
+:root[data-project-motion='close']::view-transition-new(project-card) {
+  animation-name: project-card-in;
+  animation-delay: 220ms;
+  animation-duration: 140ms;
 }
 
 @keyframes project-card-in {
-  0%,
-  45% {
+  from {
     opacity: 0;
   }
-  100% {
+  to {
     opacity: 1;
   }
 }
