@@ -59,7 +59,7 @@ Ideal for:
 
 Download the installer from the [latest release](https://github.com/ginomoricheti/GrowthTimer/releases/latest) and run it.
 
-**Windows:** the installer is not signed yet, so SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**. Each release lists the SHA-256 of every file so you can verify your download.
+**Windows:** the installer is not signed yet (see the [code signing policy](#code-signing-policy)), so SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**. Each release lists the SHA-256 of every file so you can verify your download.
 
 **macOS:** the app is not signed yet, so the first time right-click it and choose **Open** (or run `xattr -cr "/Applications/Growth Timer.app"`).
 
@@ -104,6 +104,18 @@ To build it yourself or contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
    * Review your progress in the summary page (the arrows on the sides of the screen).
 
 ---
+
+## **Code signing policy**
+
+Windows installers are not signed yet. The project has applied to the
+[SignPath Foundation](https://signpath.org), which signs open source releases for
+free; this section will carry the attribution it requires once the application is
+approved, and the SmartScreen note under *Installation* will go.
+
+* **Authors and reviewers:** the maintainer, [@ginomoricheti](https://github.com/ginomoricheti), writes the code, and every change from anyone else goes through a pull request that the maintainer reviews.
+* **Approver:** the maintainer approves each release before it is signed.
+* **Builds:** installers are built from this repository by the [release workflow](.github/workflows/release.yml) on GitHub-hosted runners; nothing is signed that was built elsewhere.
+* **Privacy:** this program will not transfer any information to other networked systems unless specifically requested by the user. See [Your data](#your-data).
 
 ## **Your data**
 
