@@ -106,6 +106,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
+      # The signing action reads this run's artifacts.
+      actions: read
     steps:
       # The commit that carries the new version, not the one that was pushed.
       - uses: actions/checkout@v4
@@ -145,6 +147,60 @@ jobs:
           args: ${{ matrix.args }}
           # Version-less asset names, so download links don't change per release.
           assetNamePattern: GrowthTimer_[platform]_[arch][setup][ext]
+
+      # Windows installers are signed through SignPath Foundation (docs/RELEASING.md).
+      # These steps only run once the repository has the SIGNPATH_* settings, so until
+      # then releases go out unsigned exactly as before. The installers are uploaded
+      # to the release first and replaced by the signed ones when SignPath is done
+      # (it needs a person to approve every release), so the checksums written
+      # afterwards are the signed files'.
+      - name: Keep the Windows installers for signing
+        id: unsigned
+        if: matrix.name == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers-unsigned
+          path: |
+            backend/src-tauri/target/release/bundle/nsis/*.exe
+            backend/src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+      - name: Sign the Windows installers
+        if: matrix.name == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'growthtimer' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # The approval is manual: give the approver time (the job limit is 6 hours).
+          wait-for-completion-timeout-in-seconds: 18000
+          output-artifact-directory: signed
+      - name: Check the signatures and replace the unsigned installers in the release
+        if: matrix.name == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          $files = Get-ChildItem signed -Recurse -File -Include *.exe, *.msi
+          if ($files.Count -ne 2) { throw "Expected one .exe and one .msi from SignPath, got $($files.Count)." }
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature $file.FullName
+            if ($signature.Status -ne 'Valid') { throw "$($file.Name) is not validly signed: $($signature.Status)" }
+            Write-Host "$($file.Name): signed by $($signature.SignerCertificate.Subject)"
+          }
+
+          # Each signed file takes the name of the release asset it replaces.
+          $assets = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name'
+          New-Item -ItemType Directory -Force upload | Out-Null
+          foreach ($file in $files) {
+            $match = @($assets | Where-Object { $_ -like 'GrowthTimer_windows*' -and $_ -like "*$($file.Extension)" })
+            if ($match.Count -ne 1) { throw "Expected one release asset for $($file.Extension), found $($match.Count)." }
+            Copy-Item $file.FullName (Join-Path upload $match[0])
+          }
+          gh release upload $env:TAG (Get-ChildItem upload -File).FullName --repo $env:GITHUB_REPOSITORY --clobber
 
   notes:
     name: Write the release notes

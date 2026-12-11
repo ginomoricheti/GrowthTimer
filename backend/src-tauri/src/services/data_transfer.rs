@@ -51,6 +51,7 @@ pub struct SessionRow {
     pub category: String,
     pub task: String,
     pub goal: Option<String>,
+    pub note: Option<String>,
 }
 
 fn io_error(action: &str, path: &Path, error: std::io::Error) -> AppError {
@@ -60,7 +61,7 @@ fn io_error(action: &str, path: &Path, error: std::io::Error) -> AppError {
 pub fn fetch_session_rows(conn: &Connection) -> Result<Vec<SessionRow>, AppError> {
     let mut stmt = conn.prepare(
         "
-        SELECT p.created_at, p.minutes, pr.name, c.name, t.name, g.title
+        SELECT p.created_at, p.minutes, pr.name, c.name, t.name, g.title, p.note
         FROM pomodoros p
         JOIN projects pr ON pr.id = p.id_project
         JOIN categories c ON c.id = pr.id_category
@@ -79,6 +80,7 @@ pub fn fetch_session_rows(conn: &Connection) -> Result<Vec<SessionRow>, AppError
                 category: row.get(3)?,
                 task: row.get(4)?,
                 goal: row.get(5)?,
+                note: row.get(6)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -103,7 +105,9 @@ fn to_csv(rows: &[SessionRow]) -> Result<Vec<u8>, AppError> {
 
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer
-        .write_record(["date", "minutes", "project", "category", "task", "goal"])
+        .write_record([
+            "date", "minutes", "project", "category", "task", "goal", "note",
+        ])
         .map_err(|e| internal(&e))?;
     for row in rows {
         writer
@@ -114,6 +118,7 @@ fn to_csv(rows: &[SessionRow]) -> Result<Vec<u8>, AppError> {
                 &spreadsheet_safe(&row.category),
                 &spreadsheet_safe(&row.task),
                 &spreadsheet_safe(row.goal.as_deref().unwrap_or("")),
+                &spreadsheet_safe(row.note.as_deref().unwrap_or("")),
             ])
             .map_err(|e| internal(&e))?;
     }
@@ -346,7 +351,7 @@ mod tests {
 
             assert!(text.starts_with('\u{FEFF}'));
             let lines: Vec<_> = text.trim_start_matches('\u{FEFF}').lines().collect();
-            assert_eq!(lines[0], "date,minutes,project,category,task,goal");
+            assert_eq!(lines[0], "date,minutes,project,category,task,goal,note");
             assert!(lines[1].starts_with("2025-08-27 09:30:00,45,Java,"));
             assert_eq!(lines.len(), 2);
         }
@@ -387,6 +392,36 @@ mod tests {
             assert_eq!(json[0]["project"], "Java");
             assert_eq!(json[0]["task"], "Study");
             assert!(json[0]["goal"].is_null());
+        }
+
+        #[test]
+        fn notes_are_exported_and_neutralised_like_names() {
+            let mut db = db_with(&[("Java", "Study")]);
+            db.get_conn()
+                .execute("UPDATE pomodoros SET note = '=1+1, \"done\"'", [])
+                .unwrap();
+
+            let csv = String::from_utf8(export_sessions(db.get_conn(), ExportFormat::Csv).unwrap())
+                .unwrap();
+            let json: serde_json::Value = serde_json::from_slice(
+                &export_sessions(db.get_conn(), ExportFormat::Json).unwrap(),
+            )
+            .unwrap();
+
+            assert!(csv.contains(",\"'=1+1, \"\"done\"\"\""));
+            assert_eq!(json[0]["note"], "=1+1, \"done\"");
+        }
+
+        #[test]
+        fn a_session_without_a_note_exports_null() {
+            let mut db = db_with(&[("Java", "Study")]);
+
+            let json: serde_json::Value = serde_json::from_slice(
+                &export_sessions(db.get_conn(), ExportFormat::Json).unwrap(),
+            )
+            .unwrap();
+
+            assert!(json[0]["note"].is_null());
         }
 
         #[test]

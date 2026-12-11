@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/shared/utils/errors';
 import type { DayEntry } from './aggregate';
 import { formatDuration } from './format';
 import SessionEditor from './SessionEditor';
+import TaskTimeline from '../TaskTimeline/TaskTimeline';
 import { staggerStyle } from '@/shared/ui/stagger';
 import dialog from '@/shared/ui/dialog.module.css';
 
@@ -14,6 +15,7 @@ const SessionRow = ({ entry, index = 0 }: { entry: DayEntry; index?: number }) =
   const { deletePomodoro } = usePomodoros();
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [showingTimeline, setShowingTimeline] = useState(false);
 
   const time = entry.at.toLocaleTimeString();
   const description = `${formatDuration(entry.minutes)} on ${entry.projectName} at ${time}`;
@@ -41,12 +43,23 @@ const SessionRow = ({ entry, index = 0 }: { entry: DayEntry; index?: number }) =
       className="stagger-item snap-start scroll-mt-16 flex items-center justify-between gap-2 border-b border-(color:--border) py-1.5 text-sm"
       style={staggerStyle(index)}
     >
-      <span>
+      <span className="min-w-0">
         {entry.taskName ?? '—'}
         <span className="ml-2.5 text-xs text-(color:--text-muted)">{time}</span>
+        {entry.note && <span className="block break-words text-xs italic text-(color:--text-muted)">{entry.note}</span>}
       </span>
       <span className="flex items-center gap-2">
         <span className="text-(color:--text-muted)">{formatDuration(entry.minutes)}</span>
+        {entry.taskId > 0 && (
+          <button
+            type="button"
+            className={`${dialog.btn} ${dialog.xs} ${dialog.ghost}`}
+            aria-label={`Notes of the task ${entry.taskName ?? ''}`}
+            onClick={() => setShowingTimeline(true)}
+          >
+            Notes
+          </button>
+        )}
         <button
           type="button"
           className={`${dialog.btn} ${dialog.xs} ${dialog.ghost}`}
@@ -64,6 +77,10 @@ const SessionRow = ({ entry, index = 0 }: { entry: DayEntry; index?: number }) =
           Delete
         </button>
       </span>
+
+      {showingTimeline && (
+        <TaskTimeline taskId={entry.taskId} taskName={entry.taskName ?? ''} onClose={() => setShowingTimeline(false)} />
+      )}
 
       <ConfirmDialog
         isOpen={confirmingDelete}

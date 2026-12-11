@@ -39,6 +39,9 @@ export const cellPosition = (day: Date): Point => {
   };
 };
 
-/** The cell under a point (canvas coordinates), if any. */
+/**
+ * The cell under a point (canvas coordinates), if any. Each cell owns its whole
+ * pitch (box plus the gap after it), so moving across a gap never drops the highlight.
+ */
 export const findCellAt = <T extends Point>(cells: T[], x: number, y: number): T | undefined =>
-  cells.find((cell) => x >= cell.x && x <= cell.x + BOX && y >= cell.y && y <= cell.y + BOX);
+  cells.find((cell) => x >= cell.x && x < cell.x + CELL && y >= cell.y && y < cell.y + CELL);

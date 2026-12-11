@@ -3,11 +3,22 @@
 *A goal-oriented Pomodoro application to track and achieve your professional learning objectives.*
 
 [![GitHub release](https://img.shields.io/github/v/release/ginomoricheti/GrowthTimer?color=blue&style=flat-square)](https://github.com/ginomoricheti/GrowthTimer/releases/latest)
-[![Download for Windows](https://img.shields.io/badge/Download-Windows-blue)](https://github.com/ginomoricheti/GrowthTimer/releases/latest)
+[![Download](https://img.shields.io/badge/Download-latest%20release-blue?style=flat-square)](https://github.com/ginomoricheti/GrowthTimer/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![Issues](https://img.shields.io/github/issues/ginomoricheti/GrowthTimer?style=flat-square&color=red)](https://github.com/ginomoricheti/GrowthTimer/issues)
 [![Backend with Rust](https://img.shields.io/badge/Made%20with-Rust-orange?style=flat-square)](https://www.rust-lang.org/)
 [![Frontend with React](https://img.shields.io/badge/Made%20with-React-61DAFB?style=flat-square)](https://react.dev/)
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="GrowthTimer: a work session, ending it, the yearly heatmap and the dashboard" width="720">
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-dark.png" alt="Timer and yearly heatmap, dark theme" width="49%">
+  <img src="docs/assets/screenshot-light.png" alt="Timer and yearly heatmap, light theme" width="49%">
+</p>
+
+<sub>Screenshots use sample data.</sub>
 
 ## **Overview**
 
@@ -21,13 +32,13 @@ There are installers for Windows, macOS (Apple silicon and Intel) and Linux (App
 
 ## **Features**
 
-* **Pomodoro Timer** – Customizable work/break lengths, which are remembered between launches. Start/pause with `Space`, reset with `R`.
-* **Custom Goals** – Define optional targets (e.g., *"1000 hours of Java practice"*) and attach a session to one when you finish it.
+* **Pomodoro Timer** – Customizable work/break lengths, which are remembered between launches. Start/pause with `Space`, reset with `R`. Before a phase starts, scroll over the timer (hold `Shift` for 5 minutes) or press `+` / `-` to change its length. An optional wrap-up (0–120 s, off by default) gives you extra time, counted as work, when a work phase ends, so a break never cuts you off mid-thought. Pick the alarm from the 11 bundled sounds (with preview), set its volume or mute it, and optionally get a soft chime 30 s to 2 min before a phase ends.
+* **Custom Goals** – Define optional targets (e.g., *"1000 hours of Java practice"*) and attach a session to one when you finish it. Give a goal a due date and the dashboard shows the daily pace it needs and how far behind the last week left you.
 * **Projects and categories** – Organize sessions by project, each with a category and a color.
 * **Dashboard** – KPIs, time per day/week/month and by project, charts by category and task, and a yearly activity heatmap, in light or dark theme (follows your system, or pick one).
 * **Period filter and comparison** – Look at all time, this year, this quarter, this month or any past quarter, and compare it with the previous period.
 * **Intelligences radar** – Each project splits its time over up to three of Gardner's multiple intelligences; the radar draws every project inside the total. It is a way to see *how you split your time*, not a measure of ability.
-* **Detailed Tracking** – Every finished session is recorded with its project, task and goal.
+* **Detailed Tracking** – Every finished session is recorded with its project, task and goal. Add an optional one-line note about what you got done (it is exported too), and open a task's notes as a timeline from the day details.
 * **Export and backup** – Export your sessions to CSV/JSON, back up the database and restore it.
 * **Doesn't lose work** – Closing the window with an unsaved session asks first, and if the app ever dies unexpectedly it offers to save those minutes on the next launch.
 
@@ -48,7 +59,7 @@ Ideal for:
 
 Download the installer from the [latest release](https://github.com/ginomoricheti/GrowthTimer/releases/latest) and run it.
 
-**Windows:** the installer is not signed yet, so SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**. Each release lists the SHA-256 of every file so you can verify your download.
+**Windows:** the installer is not signed yet (see the [code signing policy](#code-signing-policy)), so SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**. Each release lists the SHA-256 of every file so you can verify your download.
 
 **macOS:** the app is not signed yet, so the first time right-click it and choose **Open** (or run `xattr -cr "/Applications/Growth Timer.app"`).
 
@@ -93,6 +104,18 @@ To build it yourself or contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
    * Review your progress in the summary page (the arrows on the sides of the screen).
 
 ---
+
+## **Code signing policy**
+
+Windows installers are not signed yet. The project has applied to the
+[SignPath Foundation](https://signpath.org), which signs open source releases for
+free; this section will carry the attribution it requires once the application is
+approved, and the SmartScreen note under *Installation* will go.
+
+* **Authors and reviewers:** the maintainer, [@ginomoricheti](https://github.com/ginomoricheti), writes the code, and every change from anyone else goes through a pull request that the maintainer reviews.
+* **Approver:** the maintainer approves each release before it is signed.
+* **Builds:** installers are built from this repository by the [release workflow](.github/workflows/release.yml) on GitHub-hosted runners; nothing is signed that was built elsewhere.
+* **Privacy:** this program will not transfer any information to other networked systems unless specifically requested by the user. See [Your data](#your-data).
 
 ## **Your data**
 

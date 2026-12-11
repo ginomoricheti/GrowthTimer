@@ -1,10 +1,11 @@
 import styles from './CountdownTimer.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import useTimerShortcuts from '../../hooks/useTimerShortcuts';
+import useDurationAdjust, { adjustedMinutes } from '../../hooks/useDurationAdjust';
 import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
 import {
   clearPendingSession,
@@ -12,6 +13,8 @@ import {
   loadSettings,
   savePendingSession,
   saveSettings,
+  SETTINGS_LIMITS,
+  type TimerSettings,
 } from '../../storage';
 import ConfirmDialog from '@/shared/ui/ConfirmDialog';
 import { Skeleton } from '@/shared/ui/Skeleton';
@@ -30,6 +33,9 @@ import { minutesWorkedOn } from '@/shared/utils/pomodoros';
 /** Sessions are stored in whole minutes, so shorter ones can't be saved. */
 const MIN_SESSION_SECONDS = 60;
 
+/** How long the new length stays next to the phase name after it is adjusted. */
+const ADJUSTED_HINT_MS = 1500;
+
 interface CountdownTimerProps {
   pomodoros: PomodoroRecordGet[],
 }
@@ -38,7 +44,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState(false);
 
-  const [{ workTime, breakTime }, setSettings] = useState(loadSettings);
+  const [settings, setSettings] = useState(loadSettings);
+  const { workTime, breakTime } = settings;
 
   // Work that a previous run left unsaved (crash, killed process): offered again
   // before anything else, since the new timer starts from zero.
@@ -72,14 +79,43 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     timeLeft,
     isActive,
     isBreak,
+    isWrapUp,
     status,
     start,
     stop,
+    startBreak,
+    keepGoing,
     reset: resetTimer,
     workedSeconds: sessionWorkedSeconds,
-  } = usePomodoroTimer({ workTime, breakTime });
+  } = usePomodoroTimer(settings);
 
   useTimerShortcuts({ isActive, start, stop, reset: resetTimer });
+
+  // The length of the phase about to start can be changed in place (wheel over the
+  // timer, + / - keys); a phase in progress keeps the length it started with.
+  const phaseMinutes = isBreak ? breakTime : workTime;
+  const atPhaseStart = status === 'idle' || (status === 'paused' && timeLeft === phaseMinutes * 60);
+  const [adjustedTo, setAdjustedTo] = useState<number | null>(null);
+  const adjustedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(adjustedTimer.current), []);
+
+  const adjustDuration = useCallback(
+    (delta: number) => {
+      const key = isBreak ? 'breakTime' : 'workTime';
+      const next = adjustedMinutes(phaseMinutes, delta, SETTINGS_LIMITS[key]);
+      if (next !== phaseMinutes) {
+        const adjusted = { ...settings, [key]: next };
+        setSettings(adjusted);
+        saveSettings(adjusted);
+      }
+      // Shown even at a limit, so the user sees why nothing moved.
+      setAdjustedTo(next);
+      clearTimeout(adjustedTimer.current);
+      adjustedTimer.current = setTimeout(() => setAdjustedTo(null), ADJUSTED_HINT_MS);
+    },
+    [isBreak, phaseMinutes, settings]
+  );
+  const { onWheel } = useDurationAdjust({ enabled: atPhaseStart, onAdjust: adjustDuration });
 
   // Keep the session in progress on disk, so a crash does not lose it.
   const hadWork = useRef(false);
@@ -100,7 +136,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   // Colour is not the only signal of the phase: it is also written out (and
   // announced to screen readers when it changes).
   const phaseLabel =
-    status === 'idle' ? 'Ready' : status === 'paused' ? 'Paused' : isBreak ? 'Break' : 'Work';
+    status === 'idle' ? 'Ready' : status === 'paused' ? 'Paused' : isBreak ? 'Break' : isWrapUp ? 'Wrap up' : 'Work';
   const minutesLeft = Math.floor(timeLeft / 60);
   const secondsLeft = timeLeft % 60;
 
@@ -129,18 +165,29 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const minutes = Math.floor((totalWorkedSeconds % 3600) / 60);
   const formattedWorkedTime = `${hours}h ${minutes}m`;
 
-  const handleSettingsSave = (newWorkTime: number, newBreakTime: number) => {
-    const settings = { workTime: newWorkTime, breakTime: newBreakTime };
-    setSettings(settings);
-    saveSettings(settings);
+  const handleSettingsSave = (newSettings: TimerSettings) => {
+    setSettings(newSettings);
+    saveSettings(newSettings);
 
+    // Only a change of lengths restarts the timer; sound, volume and mute apply to the
+    // next alarm and must not throw away the session in progress.
+    const lengthsChanged =
+      newSettings.workTime !== settings.workTime ||
+      newSettings.breakTime !== settings.breakTime ||
+      newSettings.wrapUpTime !== settings.wrapUpTime;
+    if (!lengthsChanged) {
+      toast.success('Settings saved');
+      return;
+    }
+
+    const summary = `Settings update: ${newSettings.workTime}m work, ${newSettings.breakTime}m break`;
     if (isActive) {
       stop();
       resetTimer();
-      toast.info(`Settings update: ${newWorkTime}m work, ${newBreakTime}m break`);
+      toast.info(summary);
     } else {
       resetTimer();
-      toast.success(`Settings update: ${newWorkTime}m work, ${newBreakTime}m break`);
+      toast.success(summary);
     }
   };
 
@@ -153,7 +200,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     setIsPopupOpen(true);
   };
 
-  const handleEndSession = async ({ project, goal, task }: EndSessionData) => {
+  const handleEndSession = async ({ project, goal, task, note }: EndSessionData) => {
     const workedMinutes = Math.floor((recovered?.workedSeconds ?? sessionWorkedSeconds) / 60);
 
     // A failure propagates to the popup, which shows it and stays open; the
@@ -163,6 +210,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       idProject: project.id,
       idTask: Number(task),
       idGoal: goal?.id,
+      note: note || undefined,
     });
     setCompletion(
       buildCompletion({
@@ -206,11 +254,13 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
         <p className={styles.phaseLabel} role="status">
           <span key={phaseLabel} className={styles.fadeIn}>{phaseLabel}</span>
+          {adjustedTo !== null && ` · ${adjustedTo} min`}
         </p>
 
         <div
           className={styles.timerDisplay}
           role="timer"
+          onWheel={onWheel}
           aria-label={`${minutesLeft} minutes ${secondsLeft} seconds left`}
         >
           <RollingDigits value={minutesLeft} />
@@ -246,6 +296,13 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
             <FontAwesomeIcon icon={faRotateRight} />
           </button>
         </div>
+
+        {isWrapUp && (
+          <div className={styles.wrapUpActions}>
+            <button onClick={startBreak}>Start break now</button>
+            <button onClick={keepGoing}>Keep going</button>
+          </div>
+        )}
 
         <button className={styles.offButton} onClick={handleOpenEndSession}>
           END SESSION
@@ -299,8 +356,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           isOpen={isSettingsPopupOpen}
           onClose={() => setIsSettingsPopupOpen(false)}
           onSave={handleSettingsSave}
-          currentWorkTime={workTime}
-          currentBreakTime={breakTime}
+          current={settings}
         />
       </div>
 

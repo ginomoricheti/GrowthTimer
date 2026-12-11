@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Dialog } from '@headlessui/react';
 import { toast } from 'react-toastify';
 import { useGoals, useProjects } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
+import { toLocalDateStr } from '@/shared/utils/date';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
 import dialog from '@/shared/ui/dialog.module.css';
 
@@ -13,10 +14,12 @@ type CreateGoalPopupProps = {
 
 const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
   const { createGoal } = useGoals();
+  const id = useId();
   const { activeProjects: projects } = useProjects();
   const [title, setTitle] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [targetHours, setTargetHours] = useState<number>(0);
+  const [dueDate, setDueDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Reset fields on open/close popup
@@ -24,6 +27,7 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
     if (!isOpen) {
       setTitle('');
       setTargetHours(0);
+      setDueDate('');
       setSelectedProjectId(projects.length > 0 ? projects[0].id : null);
     }
   }, [isOpen, projects]);
@@ -43,6 +47,7 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
         title,
         idProject: selectedProjectId,
         targetMinutes: Math.round(targetHours * 60),
+        dueDate: dueDate || undefined,
       });
       onClose();
     } catch (error) {
@@ -62,8 +67,9 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
 
           {/* Title */}
           <div>
-            <label className={dialog.label}>Title</label>
+            <label htmlFor={`${id}-title`} className={dialog.label}>Title</label>
             <input
+              id={`${id}-title`}
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -73,8 +79,9 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
 
           {/* Project */}
           <div>
-            <label className={dialog.label}>Project</label>
+            <label htmlFor={`${id}-project`} className={dialog.label}>Project</label>
             <select
+              id={`${id}-project`}
               value={selectedProjectId ?? ''}
               onChange={(e) => setSelectedProjectId(Number(e.target.value))}
               disabled={projects.length === 0}
@@ -90,14 +97,28 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
 
           {/* Target Hours */}
           <div>
-            <label className={dialog.label}>Target Hours</label>
+            <label htmlFor={`${id}-hours`} className={dialog.label}>Target Hours</label>
             <input
+              id={`${id}-hours`}
               type="number"
               value={targetHours}
               onChange={(e) => setTargetHours(Number(e.target.value))}
               className={dialog.field}
               min={0}
               step={0.1}
+            />
+          </div>
+
+          {/* Due date */}
+          <div>
+            <label htmlFor={`${id}-due`} className={dialog.label}>Due date (optional)</label>
+            <input
+              id={`${id}-due`}
+              type="date"
+              value={dueDate}
+              min={toLocalDateStr(new Date())}
+              onChange={(e) => setDueDate(e.target.value)}
+              className={dialog.field}
             />
           </div>
 

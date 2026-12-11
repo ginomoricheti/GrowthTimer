@@ -1,4 +1,4 @@
-import { colorFor, LEGEND_MINUTES } from './colors';
+import { colorFor, paletteFor } from './colors';
 import {
   BOX,
   CANVAS_HEIGHT,
@@ -60,7 +60,9 @@ const drawSquare = (
 
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.roundRect(x, y, BOX, BOX, 1);
+  // roundRect is missing on older WebViews; a square corner is better than a blank heatmap.
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, BOX, BOX, 1);
+  else ctx.rect(x, y, BOX, BOX);
   ctx.fill();
 
   if (highlighted) {
@@ -86,8 +88,6 @@ export const drawHeatMap = (
   const dpr = window.devicePixelRatio || 1;
   canvas.width = CANVAS_WIDTH * dpr;
   canvas.height = CANVAS_HEIGHT * dpr;
-  canvas.style.width = `${CANVAS_WIDTH}px`;
-  canvas.style.height = `${CANVAS_HEIGHT}px`;
   ctx.scale(dpr, dpr);
 
   ctx.fillStyle = palette.surface;
@@ -123,10 +123,11 @@ export const drawHeatMap = (
   const legendLabel = { fontSize: 8, color: palette.muted, baseline: 'middle' as const };
 
   drawText(ctx, 'Less', legendX - 25, legendY + BOX / 2, { ...legendLabel, align: 'right' });
-  LEGEND_MINUTES.forEach((minutes, i) => {
-    drawSquare(ctx, legendX + i * CELL, legendY, colorFor(minutes, theme), outline);
+  const legend = paletteFor(theme);
+  legend.forEach((color, i) => {
+    drawSquare(ctx, legendX + i * CELL, legendY, color, outline);
   });
-  drawText(ctx, 'More', legendX + LEGEND_MINUTES.length * CELL + 5, legendY + BOX / 2, {
+  drawText(ctx, 'More', legendX + legend.length * CELL + 5, legendY + BOX / 2, {
     ...legendLabel,
     align: 'left',
   });

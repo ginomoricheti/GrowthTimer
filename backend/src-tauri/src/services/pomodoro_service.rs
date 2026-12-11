@@ -1,7 +1,7 @@
 use crate::db::pomodoro_queries;
 use crate::db::Database;
 use crate::error::AppError;
-use crate::models::pomodoros::{PomodoroCreate, PomodoroDTO, PomodoroUpdate};
+use crate::models::pomodoros::{PomodoroCreate, PomodoroDTO, PomodoroUpdate, TaskNoteDTO};
 use crate::services::validation;
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -22,12 +22,19 @@ pub fn fetch_pomodoros_of_year(db: &mut Database, year: i32) -> Result<Vec<Pomod
     )?)
 }
 
+/// The sessions of a task that have a note, oldest first.
+pub fn fetch_task_notes(db: &mut Database, task_id: i32) -> Result<Vec<TaskNoteDTO>, AppError> {
+    let task_id = validation::positive("Task", task_id)?;
+    Ok(pomodoro_queries::get_task_notes(db.get_conn(), task_id)?)
+}
+
 /// What a saved session holds, checked.
 struct Session {
     minutes: i32,
     id_project: i32,
     id_task: i32,
     id_goal: Option<i32>,
+    note: Option<String>,
 }
 
 /// The rules for creating and for editing a session are the same.
@@ -37,6 +44,7 @@ fn validate_session(
     id_project: i32,
     id_task: i32,
     id_goal: Option<i32>,
+    note: Option<&str>,
 ) -> Result<Session, AppError> {
     let minutes = validation::positive("Minutes", minutes)?;
     if minutes > validation::MAX_SESSION_MINUTES {
@@ -73,6 +81,7 @@ fn validate_session(
         id_project,
         id_task,
         id_goal,
+        note: validation::note(note)?,
     })
 }
 
@@ -84,15 +93,17 @@ pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(
         pomodoro.id_project,
         pomodoro.id_task,
         pomodoro.id_goal,
+        pomodoro.note.as_deref(),
     )?;
 
     conn.execute(
-        "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal) VALUES (?1, ?2, ?3, ?4)",
+        "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal, note) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![
             session.minutes,
             session.id_project,
             session.id_task,
-            session.id_goal
+            session.id_goal,
+            session.note
         ],
     )?;
 
@@ -109,15 +120,17 @@ pub fn update_pomodoro(db: &mut Database, pomodoro: &PomodoroUpdate) -> Result<(
         pomodoro.id_project,
         pomodoro.id_task,
         pomodoro.id_goal,
+        pomodoro.note.as_deref(),
     )?;
 
     let changed = conn.execute(
-        "UPDATE pomodoros SET minutes = ?1, id_project = ?2, id_task = ?3, id_goal = ?4 WHERE id = ?5",
+        "UPDATE pomodoros SET minutes = ?1, id_project = ?2, id_task = ?3, id_goal = ?4, note = ?5 WHERE id = ?6",
         params![
             session.minutes,
             session.id_project,
             session.id_task,
             session.id_goal,
+            session.note,
             id
         ],
     )?;
@@ -159,6 +172,7 @@ mod tests {
             id_project,
             id_goal,
             id_task,
+            note: None,
         }
     }
 
@@ -343,6 +357,7 @@ mod update_tests {
             id_project,
             id_goal,
             id_task,
+            note: None,
         }
     }
 
@@ -454,6 +469,7 @@ mod update_tests {
                 id_project: 1,
                 id_goal: Some(2),
                 id_task: 1,
+                note: None,
             },
         );
 
@@ -469,5 +485,150 @@ mod update_tests {
         let result = update_pomodoro(&mut db, &edit(id, 30, 1, None, 1));
 
         assert!(matches!(result, Err(AppError::Validation(m)) if m.contains("no longer exists")));
+    }
+}
+
+#[cfg(test)]
+mod note_tests {
+    use super::*;
+    use crate::db::migrations;
+
+    fn migrated_db() -> Database {
+        let mut db = Database::new_in_memory().unwrap();
+        migrations::migrate(db.get_conn()).unwrap();
+        db
+    }
+
+    fn with_note(note: Option<&str>) -> PomodoroCreate {
+        PomodoroCreate {
+            minutes: 25,
+            id_project: 1,
+            id_goal: None,
+            id_task: 1,
+            note: note.map(str::to_string),
+        }
+    }
+
+    fn stored_note(db: &mut Database, id: i64) -> Option<String> {
+        db.get_conn()
+            .query_row("SELECT note FROM pomodoros WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap()
+    }
+
+    fn last_id(db: &mut Database) -> i64 {
+        db.get_conn().last_insert_rowid()
+    }
+
+    fn count(db: &mut Database) -> i64 {
+        db.get_conn()
+            .query_row("SELECT COUNT(*) FROM pomodoros", [], |r| r.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_session_saves_its_trimmed_note() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(&mut db, &with_note(Some("  Wired up the cache  "))).unwrap();
+
+        let id = last_id(&mut db);
+        assert_eq!(
+            stored_note(&mut db, id).as_deref(),
+            Some("Wired up the cache")
+        );
+    }
+
+    #[test]
+    fn the_note_is_optional_and_a_blank_one_is_no_note() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(&mut db, &with_note(None)).unwrap();
+        let first = last_id(&mut db);
+        insert_pomodoro(&mut db, &with_note(Some("   "))).unwrap();
+        let second = last_id(&mut db);
+
+        assert_eq!(stored_note(&mut db, first), None);
+        assert_eq!(stored_note(&mut db, second), None);
+    }
+
+    #[test]
+    fn a_note_that_is_too_long_is_rejected_and_nothing_is_saved() {
+        let mut db = migrated_db();
+        let before = count(&mut db);
+
+        let result = insert_pomodoro(
+            &mut db,
+            &with_note(Some(&"a".repeat(validation::MAX_NOTE_LEN + 1))),
+        );
+
+        assert!(matches!(result, Err(AppError::Validation(m)) if m.contains("note")));
+        assert_eq!(count(&mut db), before);
+    }
+
+    #[test]
+    fn a_note_can_be_added_changed_and_removed_when_editing() {
+        let mut db = migrated_db();
+        insert_pomodoro(&mut db, &with_note(None)).unwrap();
+        let id = last_id(&mut db);
+        let edit = |note: Option<&str>| PomodoroUpdate {
+            id: id as i32,
+            minutes: 25,
+            id_project: 1,
+            id_goal: None,
+            id_task: 1,
+            note: note.map(str::to_string),
+        };
+
+        update_pomodoro(&mut db, &edit(Some("First draft"))).unwrap();
+        assert_eq!(stored_note(&mut db, id).as_deref(), Some("First draft"));
+
+        update_pomodoro(&mut db, &edit(Some("Second draft"))).unwrap();
+        assert_eq!(stored_note(&mut db, id).as_deref(), Some("Second draft"));
+
+        update_pomodoro(&mut db, &edit(None)).unwrap();
+        assert_eq!(stored_note(&mut db, id), None);
+    }
+
+    #[test]
+    fn the_year_listing_carries_the_note() {
+        let mut db = migrated_db();
+        db.get_conn()
+            .execute_batch(
+                "DELETE FROM pomodoros;
+                 INSERT INTO pomodoros (minutes, id_project, id_task, created_at, note)
+                 VALUES (30, 1, 1, '2025-03-01 10:00:00', 'Read the spec');",
+            )
+            .unwrap();
+
+        let sessions = fetch_pomodoros_of_year(&mut db, 2025).unwrap();
+
+        assert_eq!(sessions[0].note.as_deref(), Some("Read the spec"));
+    }
+
+    #[test]
+    fn a_tasks_timeline_lists_only_its_notes_oldest_first_across_years() {
+        let mut db = migrated_db();
+        db.get_conn()
+            .execute_batch(
+                "DELETE FROM pomodoros;
+                 INSERT INTO tasks (name, color) VALUES ('Other', '#000000');
+                 INSERT INTO pomodoros (minutes, id_project, id_task, created_at, note) VALUES (30, 1, 1, '2026-02-01 10:00:00', 'Second');
+                 INSERT INTO pomodoros (minutes, id_project, id_task, created_at, note) VALUES (20, 1, 1, '2025-12-31 23:30:00', 'First');
+                 INSERT INTO pomodoros (minutes, id_project, id_task, created_at, note) VALUES (45, 1, 1, '2026-03-01 09:00:00', NULL);
+                 INSERT INTO pomodoros (minutes, id_project, id_task, created_at, note) VALUES (15, 1, 2, '2026-03-02 09:00:00', 'Not this task');",
+            )
+            .unwrap();
+
+        let notes = fetch_task_notes(&mut db, 1).unwrap();
+
+        let shown: Vec<_> = notes.iter().map(|n| (n.note.as_str(), n.minutes)).collect();
+        assert_eq!(shown, [("First", 20), ("Second", 30)]);
+        assert_eq!(notes[0].date, "2025-12-31 23:30:00");
+        assert!(matches!(
+            fetch_task_notes(&mut db, 0),
+            Err(AppError::Validation(_))
+        ));
     }
 }

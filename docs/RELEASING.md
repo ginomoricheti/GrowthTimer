@@ -61,6 +61,65 @@ take the version you want. This is how 0.4.0 ships.
 - Merge `dev` into `main` with a **merge commit**, not a squash: the release
   reads every commit, and a squash would collapse them into one line.
 
+## Signing the Windows installers
+
+Windows installers are signed with a free certificate from the
+[SignPath Foundation](https://signpath.org) (open source projects only). Until
+the project is approved nothing changes: the signing steps in `release.yml` are
+skipped and the installers are published unsigned, as before.
+
+**To turn it on**
+
+1. Apply at <https://signpath.org/apply>. The project must be open source
+   (MIT, yes), maintained, already released in the form that is signed, and every
+   person on the signing team must use two-factor authentication on SignPath and
+   GitHub. The README has a "Code signing policy" section for this.
+2. In SignPath: add the *GitHub.com* trusted build system to the organization and
+   link it to the project; create the artifact configuration below and a signing
+   policy with **manual approval** (SignPath requires it for every release).
+3. In the GitHub repository settings add the secret `SIGNPATH_API_TOKEN` (the
+   token of a user allowed to submit to that policy) and these *variables*:
+   `SIGNPATH_ORGANIZATION_ID` (this one switches the steps on),
+   `SIGNPATH_PROJECT_SLUG` (default `growthtimer`) and
+   `SIGNPATH_SIGNING_POLICY_SLUG` (default `release-signing`).
+4. In the README, replace the "applied for, not signed yet" wording of the
+   *Code signing policy* with the sentence SignPath requires (it is quoted
+   there) and drop the SmartScreen note under *Installation*.
+
+**Artifact configuration** (the installers are uploaded as one zip):
+
+```xml
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="*.exe">
+      <authenticode-sign/>
+    </pe-file>
+    <msi-file path="*.msi">
+      <authenticode-sign/>
+    </msi-file>
+  </zip-file>
+</artifact-configuration>
+```
+
+SignPath also checks that the product name is the project's (`Growth Timer`) and
+that the product version is the release's, so the project's metadata restrictions
+should say so.
+
+**What happens on a release.** The Windows job builds the installers and the
+release is created with them unsigned. The job then uploads them, submits them to
+SignPath and waits (up to five hours) for the approver; it checks the signatures
+are valid and replaces the two release assets with the signed ones, and only then
+the notes job writes the SHA-256 sums. So a Windows download can be unsigned for
+the first minutes or hours of a release.
+
+**What signing does not do.** It makes Windows show the publisher (SignPath
+Foundation) instead of "Unknown publisher", but SmartScreen also judges
+*reputation*, which a new certificate builds up as people download and run the
+installers: the warning can stay for a while after the first signed release. The
+program inside the installer is not signed separately, and a false positive from
+Microsoft Defender is a different matter: if it ever happens, send the file to
+<https://www.microsoft.com/en-us/wdsi/filesubmission>.
+
 ## When something goes wrong
 
 - **An installer build failed** after the tag was pushed: re-run the failed

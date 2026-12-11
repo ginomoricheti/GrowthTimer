@@ -2,3 +2,5 @@ node_modules/
 dist/
 target/
 *.log
+__pycache__/
+*.pyc

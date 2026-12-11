@@ -1,7 +1,9 @@
 .viewport {
   width: 100vw;
   height: 100vh;
-  overflow: hidden;
+  /* clip, not hidden: `hidden` still lets focus or scrollIntoView scroll the box, which
+     slid the other page into view with the slider still on the first one. */
+  overflow: clip;
   position: relative;
 }
 

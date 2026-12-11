@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import sound from '@/assets/sounds/sound_6.mp3';
+import { playAlarm, playPreWarning } from '../audio';
+import { DEFAULT_SETTINGS, type TimerSettings } from '../storage';
 import { invoke } from '@tauri-apps/api/core';
 import { toast } from 'react-toastify';
 import { getErrorMessage } from '@/shared/utils/errors';
 
-type UsePomodoroTimerProps = {
-  /** Minutes */
-  workTime: number;
-  /** Minutes */
-  breakTime: number;
-};
+/** Lengths in minutes (wrap-up and pre-warning in seconds), plus how the alarm sounds. Whatever is left out takes its default. */
+type UsePomodoroTimerProps = Pick<TimerSettings, 'workTime' | 'breakTime'> & Partial<TimerSettings>;
 
-type Durations = { workMs: number; breakMs: number };
+type Durations = { workMs: number; breakMs: number; wrapUpMs: number };
 
 type TimerState = {
   status: 'idle' | 'running' | 'paused';
   isBreak: boolean;
+  /**
+   * The work phase is over and the wrap-up buffer is counting down. It is still
+   * worked time; when it runs out (or the user asks) the break starts.
+   */
+  wrapUp: boolean;
   /** Running: wall-clock ms at which the current phase ends. */
   phaseEndsAt: number;
   /** Idle/paused: ms left in the current phase. */
@@ -30,6 +32,8 @@ type TimerState = {
 
 type Action =
   | { type: 'start'; now: number }
+  | { type: 'startBreak'; now: number; durations: Durations }
+  | { type: 'keepGoing'; now: number; durations: Durations }
   | { type: 'stop'; now: number; durations: Durations }
   | { type: 'tick'; now: number; durations: Durations }
   | { type: 'reset'; durations: Durations }
@@ -43,6 +47,7 @@ const toMs = (minutes: number) => Math.max(MIN_PHASE_MS, Math.round(minutes * 60
 const initialState = ({ workMs }: Durations): TimerState => ({
   status: 'idle',
   isBreak: false,
+  wrapUp: false,
   phaseEndsAt: 0,
   remainingMs: workMs,
   workedMs: 0,
@@ -55,22 +60,29 @@ const initialState = ({ workMs }: Durations): TimerState => ({
  * wall clock, so a throttled or suspended window can't make it fall behind;
  * if several phases elapsed meanwhile they are all accounted for.
  */
-const advance = (state: TimerState, now: number, { workMs, breakMs }: Durations): TimerState => {
+const advance = (state: TimerState, now: number, { workMs, breakMs, wrapUpMs }: Durations): TimerState => {
   if (state.status !== 'running') return state;
 
-  let { isBreak, phaseEndsAt, workedMs, phaseChanges } = state;
+  let { isBreak, wrapUp, phaseEndsAt, workedMs, phaseChanges } = state;
   let cursor = state.updatedAt;
 
   while (now >= phaseEndsAt) {
+    // The wrap-up is worked time too: only the break is not.
     if (!isBreak) workedMs += phaseEndsAt - cursor;
     cursor = phaseEndsAt;
-    isBreak = !isBreak;
-    phaseEndsAt += isBreak ? breakMs : workMs;
+    if (!isBreak && !wrapUp && wrapUpMs > 0) {
+      wrapUp = true;
+      phaseEndsAt += wrapUpMs;
+    } else {
+      wrapUp = false;
+      isBreak = !isBreak;
+      phaseEndsAt += isBreak ? breakMs : workMs;
+    }
     phaseChanges += 1;
   }
   if (!isBreak) workedMs += now - cursor;
 
-  return { ...state, isBreak, phaseEndsAt, workedMs, phaseChanges, updatedAt: now };
+  return { ...state, isBreak, wrapUp, phaseEndsAt, workedMs, phaseChanges, updatedAt: now };
 };
 
 const secondsLeft = (state: TimerState) =>
@@ -82,6 +94,7 @@ const workedSecondsOf = (state: TimerState) => Math.floor(state.workedMs / 1000)
 
 const looksTheSame = (a: TimerState, b: TimerState) =>
   a.isBreak === b.isBreak &&
+  a.wrapUp === b.wrapUp &&
   a.phaseChanges === b.phaseChanges &&
   secondsLeft(a) === secondsLeft(b) &&
   workedSecondsOf(a) === workedSecondsOf(b);
@@ -96,6 +109,19 @@ const reducer = (state: TimerState, action: Action): TimerState => {
         phaseEndsAt: action.now + state.remainingMs,
         updatedAt: action.now,
       };
+
+    case 'startBreak': {
+      const current = advance(state, action.now, action.durations);
+      if (current.status !== 'running' || !current.wrapUp) return current;
+      // The user's own choice, so no alarm: `phaseChanges` is left alone.
+      return { ...current, wrapUp: false, isBreak: true, phaseEndsAt: action.now + action.durations.breakMs };
+    }
+
+    case 'keepGoing': {
+      const current = advance(state, action.now, action.durations);
+      if (current.status !== 'running' || !current.wrapUp) return current;
+      return { ...current, phaseEndsAt: action.now + action.durations.wrapUpMs };
+    }
 
     case 'stop': {
       if (state.status !== 'running') return state;
@@ -120,24 +146,19 @@ const reducer = (state: TimerState, action: Action): TimerState => {
     case 'durations': {
       // A running timer keeps the phase it started with.
       if (state.status === 'running') return state;
-      const remainingMs = state.isBreak ? action.durations.breakMs : action.durations.workMs;
+      const { workMs, breakMs, wrapUpMs } = action.durations;
+      const remainingMs = state.isBreak ? breakMs : state.wrapUp ? wrapUpMs : workMs;
       return remainingMs === state.remainingMs ? state : { ...state, remainingMs };
     }
   }
 };
 
-const playAlarm = () => {
-  const alarm = new Audio(sound);
-  alarm.volume = 0.07;
-  alarm.play().catch(() => {
-    // Autoplay can be blocked; the visual phase change is still shown.
-  });
-};
-
-const usePomodoroTimer = ({ workTime, breakTime }: UsePomodoroTimerProps) => {
+const usePomodoroTimer = (props: UsePomodoroTimerProps) => {
+  const { workTime, breakTime } = props;
+  const { wrapUpTime, preWarning, sound, volume, muted } = { ...DEFAULT_SETTINGS, ...props };
   const durations = useMemo<Durations>(
-    () => ({ workMs: toMs(workTime), breakMs: toMs(breakTime) }),
-    [workTime, breakTime]
+    () => ({ workMs: toMs(workTime), breakMs: toMs(breakTime), wrapUpMs: Math.max(0, Math.round(wrapUpTime * 1000)) }),
+    [workTime, breakTime, wrapUpTime]
   );
   const [state, dispatch] = useReducer(reducer, durations, initialState);
 
@@ -156,14 +177,38 @@ const usePomodoroTimer = ({ workTime, breakTime }: UsePomodoroTimerProps) => {
     return () => clearInterval(interval);
   }, [state.status, durations]);
 
+  // Read when a sound plays, so a changed sound, volume or mute applies to the next one
+  // without restarting anything.
+  const audio = useRef({ sound, volume, muted });
+  useEffect(() => {
+    audio.current = { sound, volume, muted };
+  }, [sound, volume, muted]);
+
   // The alarm is a reaction to the phase flipping, not part of the state update.
   const alarmsPlayed = useRef(0);
   useEffect(() => {
     if (state.phaseChanges > alarmsPlayed.current) {
       alarmsPlayed.current = state.phaseChanges;
-      playAlarm();
+      playAlarm(audio.current);
     }
   }, [state.phaseChanges]);
+
+  // The soft warning: once per phase, when it gets within `preWarning` seconds of the end.
+  // The flag is re-armed whenever the phase is seen with more time left than that, which
+  // happens at the start of every phase and after a reset, but not on pause and resume.
+  const warned = useRef(false);
+  useEffect(() => {
+    if (preWarning === 0 || state.status !== 'running' || state.wrapUp) return;
+    const phaseMs = state.isBreak ? durations.breakMs : durations.workMs;
+    if (phaseMs <= preWarning * 1000) return; // it would sound the moment the phase starts
+
+    if (secondsLeft(state) > preWarning) {
+      warned.current = false;
+    } else if (!warned.current) {
+      warned.current = true;
+      playPreWarning(audio.current);
+    }
+  }, [state, preWarning, durations]);
 
   const start = useCallback(() => {
     if (state.status === 'running') return;
@@ -182,6 +227,9 @@ const usePomodoroTimer = ({ workTime, breakTime }: UsePomodoroTimerProps) => {
     );
   }, [durations]);
 
+  const startBreak = useCallback(() => dispatch({ type: 'startBreak', now: Date.now(), durations }), [durations]);
+  const keepGoing = useCallback(() => dispatch({ type: 'keepGoing', now: Date.now(), durations }), [durations]);
+
   const reset = useCallback(() => {
     stop();
     dispatch({ type: 'reset', durations });
@@ -190,11 +238,14 @@ const usePomodoroTimer = ({ workTime, breakTime }: UsePomodoroTimerProps) => {
   return {
     timeLeft: secondsLeft(state),
     isBreak: state.isBreak,
+    isWrapUp: state.wrapUp,
     isActive: state.status === 'running',
     status: state.status,
     start,
     stop,
     reset,
+    startBreak,
+    keepGoing,
     workedSeconds: workedSecondsOf(state),
   };
 };

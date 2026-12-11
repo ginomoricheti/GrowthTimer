@@ -95,12 +95,60 @@
   margin-bottom: 16px;
 }
 
+.inputGroup small {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
 .inputGroup label {
   display: block;
   margin-bottom: 8px;
   color: var(--text);
   font-weight: 500;
   font-size: 0.9rem;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.previewButton {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.previewButton:hover:not(:disabled) {
+  background: var(--border);
+}
+
+.previewButton:disabled,
+.input:disabled,
+.range:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.range {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.inputGroup label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+  cursor: pointer;
 }
 
 .input {

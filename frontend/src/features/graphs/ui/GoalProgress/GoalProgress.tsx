@@ -1,5 +1,5 @@
 import type { ProjectGet } from '@/shared/types';
-import { progressPercent } from '@/shared/utils/goals';
+import { dueSummary, paceSummary, progressPercent } from '@/shared/utils/goals';
 import { formatDuration } from '@/shared/utils/duration';
 import styles from './GoalProgress.module.css';
 
@@ -48,6 +48,12 @@ const GoalProgress = ({ projects, limit = 6 }: GoalProgressProps) => {
           <span className={styles.meta}>
             {project.name} · {formatDuration(goal.completedMinutes)} of {formatDuration(goal.targetMinutes)}
           </span>
+          {goal.dueDate && goal.pace && (
+            <span className={styles.pace} data-status={goal.pace.status}>
+              {dueSummary(goal.dueDate, goal.pace)}
+              {paceSummary(goal.pace) && ` · ${paceSummary(goal.pace)}`}
+            </span>
+          )}
         </li>
       ))}
     </ul>

@@ -20,6 +20,22 @@ pub fn name(field: &str, value: &str) -> Result<String, AppError> {
     Ok(trimmed.to_string())
 }
 
+/// A session note can't be longer than this: it is one line about what got done.
+pub const MAX_NOTE_LEN: usize = 280;
+
+/// An optional note: trimmed, and a blank one is no note at all.
+pub fn note(value: Option<&str>) -> Result<Option<String>, AppError> {
+    let Some(text) = value.map(str::trim).filter(|text| !text.is_empty()) else {
+        return Ok(None);
+    };
+    if text.chars().count() > MAX_NOTE_LEN {
+        return Err(AppError::Validation(format!(
+            "A note cannot be longer than {MAX_NOTE_LEN} characters."
+        )));
+    }
+    Ok(Some(text.to_string()))
+}
+
 /// An id or amount that must be greater than zero.
 pub fn positive(field: &str, value: i32) -> Result<i32, AppError> {
     if value <= 0 {
@@ -64,6 +80,18 @@ pub fn date(value: &str) -> Result<String, AppError> {
         ));
     }
     Ok(value.to_string())
+}
+
+/// A calendar date that exists (`2026-02-31` does not), by asking SQLite, which
+/// also is the one that later does date arithmetic on it.
+pub fn real_date(conn: &rusqlite::Connection, value: &str) -> Result<String, AppError> {
+    let value = date(value)?;
+    let canonical: Option<String> =
+        conn.query_row("SELECT date(?1)", [&value], |row| row.get(0))?;
+    if canonical.as_deref() != Some(value.as_str()) {
+        return Err(AppError::Validation(format!("{value} is not a real date.")));
+    }
+    Ok(value)
 }
 
 /// A period as its first and last day, both included. Either end can be left
@@ -132,6 +160,21 @@ mod tests {
     fn names_have_a_maximum_length() {
         assert!(name("Name", &"a".repeat(255)).is_ok());
         assert!(name("Name", &"a".repeat(256)).is_err());
+    }
+
+    #[test]
+    fn a_note_is_optional_trimmed_and_short() {
+        assert_eq!(note(None).unwrap(), None);
+        assert_eq!(note(Some("")).unwrap(), None);
+        assert_eq!(note(Some("  \n\t ")).unwrap(), None);
+        assert_eq!(
+            note(Some("  Fixed the bug  ")).unwrap().as_deref(),
+            Some("Fixed the bug")
+        );
+        assert!(note(Some(&"a".repeat(MAX_NOTE_LEN))).is_ok());
+        assert!(note(Some(&"a".repeat(MAX_NOTE_LEN + 1))).is_err());
+        // Characters, not bytes: accents and emoji must not count double.
+        assert!(note(Some(&"é".repeat(MAX_NOTE_LEN))).is_ok());
     }
 
     #[test]

@@ -14,19 +14,42 @@
   font-family: "Montserrat Variable", sans-serif;
   user-select: none;
   color: var(--text);
+  /* Never wider than the space left of the sidebar, mirrored so the box stays centred. */
+  max-width: calc(100vw - 112px);
+  box-sizing: border-box;
   opacity: 0;
+  /* Hidden, the box must not catch the pointer or cover what is under it. */
+  pointer-events: none;
   transition: all 0.3s ease;
   z-index: 101;
 }
 
+/*
+ * Absolute, not fixed: the page slider is transformed, which turns `fixed` into
+ * "relative to the 200%-wide slider" and pushes a `left: 50%` zone off-screen.
+ * Inside the page, 50% is the same centre as the box below.
+ */
 .hoverHistoryZone {
-  position: fixed;
-  left: 25%;
+  position: absolute;
+  left: 50%;
   bottom: 0;
   transform: translateX(-50%);
   width: 30vw;
   height: 70px;
   z-index: 100;
+}
+
+/* A small handle so the heatmap can be discovered; the zone itself is invisible. */
+.hoverHistoryZone::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 48px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--border);
 }
 
 #orderHeatMapBox.visible {

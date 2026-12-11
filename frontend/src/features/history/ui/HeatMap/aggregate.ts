@@ -17,6 +17,7 @@ export interface DayEntry {
   taskId: number;
   taskName: string | null;
   goalId: number | null;
+  note: string | null;
 }
 
 export interface DaySummary {
@@ -55,6 +56,7 @@ export const aggregateByDay = (sessions: PomodoroRecordGet[]): Map<string, Accum
       taskId: session.task?.id ?? 0,
       taskName: session.task?.name ?? null,
       goalId: session.goalId ?? null,
+      note: session.note ?? null,
     });
     day.projects.set(project, (day.projects.get(project) ?? 0) + minutes);
     days.set(key, day);

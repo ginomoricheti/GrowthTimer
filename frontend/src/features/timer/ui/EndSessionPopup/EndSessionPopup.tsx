@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
-import { ProjectGet, GoalGet, TaskGet } from '@/shared/types';
+import { ProjectGet, GoalGet, TaskGet, MAX_NOTE_LENGTH } from '@/shared/types';
 import SelectorCreatable, { type OptionType } from '../Selector/SelectorCreatable';
 import { toast } from 'react-toastify';
 import { useProjects, useTasks } from '@/shared/context/AppDataContext';
@@ -13,6 +13,8 @@ export type EndSessionData = {
   /** A session does not have to count towards a goal. */
   goal: GoalGet | null;
   task: number;
+  /** What got done; empty when the user left it blank. */
+  note: string;
 };
 
 type EndSessionPopupProps = {
@@ -33,6 +35,7 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
   const [selectedProject, setSelectedProject] = useState<ProjectGet | null>(null);
   const [selectedGoal, setSelectedGoal] = useState<GoalGet | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<number>(0);
+  const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { activeProjects: projects } = useProjects();
   const { tasks, createTask } = useTasks();
@@ -42,6 +45,7 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
       setSelectedProject(null);
       setSelectedGoal(null);
       setSelectedTaskId(0);
+      setNote('');
     }
   }, [isOpen]);
 
@@ -59,6 +63,28 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
       setSelectedTaskId(task.id);
     } catch (error) {
       toast.error(getErrorMessage(error));
+    }
+  };
+
+  const canConfirm = Boolean(selectedProject && selectedTaskId && !submitting);
+
+  const handleConfirm = async () => {
+    if (!(selectedProject && selectedTaskId)) return;
+
+    setSubmitting(true);
+    try {
+      await onConfirm({
+        project: selectedProject,
+        goal: selectedGoal,
+        task: selectedTaskId,
+        note: note.trim(),
+      });
+      onClose();
+    } catch (error) {
+      // Stay open so the user can retry without choosing everything again.
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -102,6 +128,24 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
             onChange={handleTaskChange}
           />
 
+          <div>
+            <label htmlFor="session-note" className="mb-1 block text-sm font-medium">
+              What did you get done? (optional)
+            </label>
+            <input
+              id="session-note"
+              type="text"
+              className={dialog.field}
+              value={note}
+              maxLength={MAX_NOTE_LENGTH}
+              disabled={submitting}
+              onChange={(event) => setNote(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && canConfirm) void handleConfirm();
+              }}
+            />
+          </div>
+
           <div className={dialog.actions}>
             <button
               className={dialog.btn}
@@ -111,27 +155,8 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
             </button>
             <button
               className={`${dialog.btn} ${dialog.primary}`}
-              disabled={
-                !selectedProject || !selectedTaskId || submitting
-              }
-              onClick={async () => {
-                if (!(selectedProject && selectedTaskId)) return;
-
-                setSubmitting(true);
-                try {
-                  await onConfirm({
-                    project: selectedProject,
-                    goal: selectedGoal,
-                    task: selectedTaskId,
-                  });
-                  onClose();
-                } catch (error) {
-                  // Stay open so the user can retry without choosing everything again.
-                  toast.error(getErrorMessage(error));
-                } finally {
-                  setSubmitting(false);
-                }
-              }}
+              disabled={!canConfirm}
+              onClick={() => void handleConfirm()}
             >
               {submitting ? 'Saving…' : 'Confirm'}
             </button>

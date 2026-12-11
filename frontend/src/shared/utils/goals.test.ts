@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GoalGet } from '@/shared/types';
-import { activeGoal, allocateMinutes, progressPercent } from './goals';
+import { activeGoal, allocateMinutes, dueSummary, formatDueDate, paceSummary, progressPercent } from './goals';
 
 const goal = (overrides: Partial<GoalGet>): GoalGet => ({
   id: 1,
@@ -63,5 +63,35 @@ describe('allocateMinutes', () => {
 
   it('is empty for a project without sessions', () => {
     expect(allocateMinutes({ totalTimeMinutes: 0, goals: [] })).toEqual([]);
+  });
+});
+
+describe('deadline wording', () => {
+  const pace = (overrides = {}) => ({
+    status: 'behind' as const,
+    daysLeft: 10,
+    remainingMinutes: 600,
+    requiredMinutesPerDay: 45,
+    last7DaysMinutes: 0,
+    behindMinutes: 90,
+    ...overrides,
+  });
+
+  it('writes a due date as a short local day, without a time-zone shift', () => {
+    expect(formatDueDate('2026-12-20')).toBe(new Date(2026, 11, 20).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+    expect(formatDueDate('2026-01-01')).toMatch(/1/);
+  });
+
+  it('says what the pace needs, how far behind, or that it is on track', () => {
+    expect(paceSummary(pace())).toBe('needs 45m/day, 1h 30m behind this week');
+    expect(paceSummary(pace({ status: 'onTrack', behindMinutes: 0 }))).toBe('needs 45m/day, on track');
+    expect(paceSummary(pace({ status: 'overdue', remainingMinutes: 150 }))).toBe('2h 30m still to go');
+    expect(paceSummary(pace({ status: 'completed' }))).toBe('');
+  });
+
+  it('says how long is left, today, or that it was due', () => {
+    expect(dueSummary('2026-12-20', pace())).toContain('(10 days left)');
+    expect(dueSummary('2026-12-20', pace({ daysLeft: 1 }))).toBe('due today');
+    expect(dueSummary('2026-12-20', pace({ status: 'overdue', daysLeft: 0 }))).toMatch(/^was due /);
   });
 });

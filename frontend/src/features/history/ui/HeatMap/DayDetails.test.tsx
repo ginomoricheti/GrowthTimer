@@ -52,8 +52,8 @@ const busyDay: DaySummary = {
     { project: 'Guitar', minutes: 30 },
   ],
   entries: [
-    { id: 7, at: new Date(2025, 7, 27, 9, 0), minutes: 120, projectId: 1, projectName: 'Java', taskId: 1, taskName: 'Study', goalId: 10 },
-    { id: 8, at: new Date(2025, 7, 27, 18, 0), minutes: 30, projectId: 2, projectName: 'Guitar', taskId: 2, taskName: null, goalId: null },
+    { id: 7, at: new Date(2025, 7, 27, 9, 0), minutes: 120, projectId: 1, projectName: 'Java', taskId: 1, taskName: 'Study', goalId: 10, note: 'Finished chapter 3' },
+    { id: 8, at: new Date(2025, 7, 27, 18, 0), minutes: 30, projectId: 2, projectName: 'Guitar', taskId: 2, taskName: null, goalId: null, note: null },
   ],
   mainProject: 'Java',
 };
@@ -86,6 +86,15 @@ describe('DayDetails', () => {
     expect(sessions.getByText('Study').closest('li')).toHaveTextContent('2h');
     expect(sessions.getByText('—').closest('li')).toHaveTextContent('30m'); // a session without a task
     expect(dialog).toHaveTextContent('Main project: Java');
+  });
+
+  it('shows the note under its session', async () => {
+    render(<DayDetails day={busyDay} onClose={vi.fn()} />);
+
+    const row = (await screen.findByText('Study')).closest('li')!;
+
+    expect(row).toHaveTextContent('Finished chapter 3');
+    expect(screen.getByText('—').closest('li')).not.toHaveTextContent('Finished');
   });
 
   it('says so when nothing was recorded', async () => {
@@ -165,7 +174,25 @@ describe('DayDetails', () => {
       expect(form.getByLabelText('Project')).toHaveValue('1');
       expect(form.getByLabelText('Task')).toHaveValue('1');
       expect(form.getByLabelText('Goal')).toHaveValue('10');
+      expect(form.getByLabelText('Note (optional)')).toHaveValue('Finished chapter 3');
       expect(form.getByRole('button', { name: 'Save' })).toBeDisabled(); // nothing changed yet
+    });
+
+    it('changes the note alone, and removing it sends none', async () => {
+      render(<DayDetails day={busyDay} onClose={vi.fn()} />);
+      const form = within(await openEditor());
+
+      await userEvent.clear(form.getByLabelText('Note (optional)'));
+      await userEvent.type(form.getByLabelText('Note (optional)'), '  Reviewed the PR ');
+      await userEvent.click(form.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(updatePomodoro).toHaveBeenLastCalledWith(expect.objectContaining({ id: 7, note: 'Reviewed the PR' }))
+      );
+
+      const again = within(await openEditor());
+      await userEvent.clear(again.getByLabelText('Note (optional)'));
+      await userEvent.click(again.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updatePomodoro).toHaveBeenLastCalledWith(expect.objectContaining({ id: 7, note: undefined })));
     });
 
     it('saves the corrected minutes', async () => {
@@ -177,7 +204,7 @@ describe('DayDetails', () => {
       await userEvent.click(form.getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>
-        expect(updatePomodoro).toHaveBeenCalledWith({ id: 7, minutes: 45, idProject: 1, idTask: 1, idGoal: 10 })
+        expect(updatePomodoro).toHaveBeenCalledWith({ id: 7, minutes: 45, idProject: 1, idTask: 1, idGoal: 10, note: 'Finished chapter 3' })
       );
       expect(toast.success).toHaveBeenCalledWith('Session updated.');
       await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit session' })).not.toBeInTheDocument());
@@ -194,7 +221,7 @@ describe('DayDetails', () => {
       await userEvent.click(form.getByRole('button', { name: 'Save' }));
 
       await waitFor(() =>
-        expect(updatePomodoro).toHaveBeenCalledWith({ id: 7, minutes: 120, idProject: 2, idTask: 1, idGoal: undefined })
+        expect(updatePomodoro).toHaveBeenCalledWith({ id: 7, minutes: 120, idProject: 2, idTask: 1, idGoal: undefined, note: 'Finished chapter 3' })
       );
     });
 

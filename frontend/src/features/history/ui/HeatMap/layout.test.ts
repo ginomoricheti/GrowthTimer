@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOX, CANVAS_HEIGHT, CANVAS_WIDTH, cellPosition, findCellAt } from './layout';
+import { BOX, CANVAS_HEIGHT, CANVAS_WIDTH, CELL, cellPosition, findCellAt } from './layout';
 
 const everyDayOf = (year: number) => {
   const days: Date[] = [];
@@ -44,18 +44,23 @@ describe('cellPosition', () => {
 describe('findCellAt', () => {
   const cells = [
     { id: 'a', x: 10, y: 10 },
-    { id: 'b', x: 18, y: 10 },
+    { id: 'b', x: 10 + CELL, y: 10 },
   ];
 
   it('finds the cell under a point, edges included', () => {
     expect(findCellAt(cells, 12, 12)?.id).toBe('a');
     expect(findCellAt(cells, 10, 10)?.id).toBe('a');
-    expect(findCellAt(cells, 10 + BOX, 10 + BOX)?.id).toBe('a');
-    expect(findCellAt(cells, 19, 11)?.id).toBe('b');
+    expect(findCellAt(cells, 10 + CELL + 1, 11)?.id).toBe('b');
   });
 
-  it('finds nothing in the gap between cells or outside', () => {
-    expect(findCellAt(cells, 17.5, 12)).toBeUndefined();
+  it('keeps the gap after a cell on that cell, so crossing it never drops the highlight', () => {
+    expect(findCellAt(cells, 10 + BOX + 0.5, 12)?.id).toBe('a');
+    expect(findCellAt(cells, 10 + CELL - 0.01, 10 + CELL - 0.01)?.id).toBe('a');
+    expect(findCellAt(cells, 10 + CELL, 12)?.id).toBe('b');
+  });
+
+  it('finds nothing outside the cells', () => {
     expect(findCellAt(cells, 0, 0)).toBeUndefined();
+    expect(findCellAt(cells, 12, 10 + CELL + 1)).toBeUndefined();
   });
 });

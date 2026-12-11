@@ -100,7 +100,7 @@ describe('EndSessionPopup validation', () => {
     await pick('Task: Study');
     await userEvent.click(confirmButton());
 
-    expect(onConfirm).toHaveBeenCalledWith({ project: projects[0], goal: null, task: 2 });
+    expect(onConfirm).toHaveBeenCalledWith({ project: projects[0], goal: null, task: 2, note: '' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -117,8 +117,69 @@ describe('EndSessionPopup validation', () => {
       project: projects[0],
       goal: projects[0].goals![0],
       task: 2,
+      note: '',
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('note', () => {
+    const noteField = () => screen.getByLabelText(/What did you get done/);
+
+    it('is optional: the session can be confirmed without it', async () => {
+      renderPopup();
+
+      await pick('Projects: Java');
+      await pick('Task: Study');
+
+      expect(noteField()).toHaveValue('');
+      expect(confirmButton()).toBeEnabled();
+    });
+
+    it('is sent trimmed with the session', async () => {
+      const { onConfirm } = renderPopup();
+      await pick('Projects: Java');
+      await pick('Task: Study');
+
+      await userEvent.type(noteField(), '  Wrote the parser  ');
+      await userEvent.click(confirmButton());
+
+      expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ note: 'Wrote the parser' }));
+    });
+
+    it('can be confirmed with Enter from the field', async () => {
+      const { onConfirm } = renderPopup();
+      await pick('Projects: Java');
+      await pick('Task: Study');
+
+      await userEvent.type(noteField(), 'Done{Enter}');
+
+      expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ note: 'Done' }));
+    });
+
+    it('Enter does nothing while the project or task is missing', async () => {
+      const { onConfirm } = renderPopup();
+
+      await userEvent.type(noteField(), 'Done{Enter}');
+
+      expect(onConfirm).not.toHaveBeenCalled();
+    });
+
+    it('stops at the backend limit', () => {
+      renderPopup();
+
+      expect(noteField()).toHaveAttribute('maxlength', '280');
+    });
+
+    it('starts empty again the next time it opens', async () => {
+      const { rerenderWith } = renderPopup();
+      await userEvent.type(noteField(), 'Left over');
+
+      rerenderWith(false);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      rerenderWith(true);
+
+      expect(await screen.findByLabelText(/What did you get done/)).toHaveValue('');
+    });
   });
 
   it('creates a typed task and uses its real id, never the -1 placeholder', async () => {
@@ -169,7 +230,7 @@ describe('EndSessionPopup validation', () => {
     await pick('Projects: Guitar');
     await userEvent.click(confirmButton());
 
-    expect(onConfirm).toHaveBeenCalledWith({ project: projects[1], goal: null, task: 2 });
+    expect(onConfirm).toHaveBeenCalledWith({ project: projects[1], goal: null, task: 2, note: '' });
   });
 
   it('forgets the selection when it is closed and opened again', async () => {
