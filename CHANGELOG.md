@@ -10,6 +10,11 @@ they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-11
+
+### Fixed
+- **ui:** show the delete confirmation in front of the day details
+
 ## [1.0.0] - 2026-12-11
 
 ### Added
