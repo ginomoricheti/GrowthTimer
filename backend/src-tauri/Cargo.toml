@@ -1,6 +1,6 @@
 [package]
 name = "growth-timer"
-version = "1.0.0"
+version = "1.0.1"
 description = "A timer tracker app"
 authors = ["Gino Morichetti"]
 license = "MIT"
