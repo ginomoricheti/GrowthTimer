@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import CountdownTimer from "../../features/timer/ui/CountdownTimer/CountdownTimer";
 import styles from "./PomodoroPage.module.css";
@@ -21,6 +21,19 @@ import { useProjects, usePomodoros, useReports } from "@/shared/context/AppDataC
 
 const PomodoroPage = () => {
   const [showSecondPage, setShowSecondPage] = useState(false);
+
+  // Only the page in view can be reached: the other one is `inert`, so Tab never walks
+  // into it (focus would scroll the clipped viewport there, leaving the slider and what
+  // is on screen out of step). When the page changes, focus follows to the new page's
+  // button so keyboard users keep their place.
+  const summaryButton = useRef<HTMLButtonElement>(null);
+  const timerButton = useRef<HTMLButtonElement>(null);
+  const shownBefore = useRef(showSecondPage);
+  useEffect(() => {
+    if (shownBefore.current === showSecondPage) return; // nothing changed (also on the first render)
+    shownBefore.current = showSecondPage;
+    (showSecondPage ? timerButton : summaryButton).current?.focus({ preventScroll: true });
+  }, [showSecondPage]);
   const flingRef = useFlingScroll();
 
   const { activeProjects: projects, projects: allProjects } = useProjects();
@@ -40,6 +53,17 @@ const PomodoroPage = () => {
   const [originId, setOriginId] = useState<number | null>(null);
   const expandedProject = allProjects.find((project) => project.id === expandedId);
 
+  // The stylesheet animates opening and closing differently; it reads which one runs.
+  const withProjectMotion = async (motion: 'open' | 'close', update: () => void) => {
+    const root = document.documentElement;
+    root.dataset.projectMotion = motion;
+    try {
+      await withViewTransition(update);
+    } finally {
+      delete root.dataset.projectMotion;
+    }
+  };
+
   const openProject = (projectId: number) => {
     flushSync(() => setOriginId(projectId)); // the old state needs the card named
     void withProjectMotion('open', () => setExpandedId(projectId));
@@ -53,17 +77,6 @@ const PomodoroPage = () => {
   return (
     <div className={styles.viewport}>
       <LoadStatus />
-  // The stylesheet animates opening and closing differently; it reads which one runs.
-  const withProjectMotion = async (motion: 'open' | 'close', update: () => void) => {
-    const root = document.documentElement;
-    root.dataset.projectMotion = motion;
-    try {
-      await withViewTransition(update);
-    } finally {
-      delete root.dataset.projectMotion;
-    }
-  };
-
       {/* Reloading after the first load shows a subtle bar, and only when it takes a while. */}
       <BusyBar label={refreshing && !loading ? "Updating your summary…" : null} />
       <div
@@ -74,9 +87,10 @@ const PomodoroPage = () => {
       >
         <CustomSidebar />
         {/* First view (Pomodoro) */}
-        <div className={styles.page}>
+        <div className={styles.page} inert={showSecondPage}>
           <CountdownTimer pomodoros={pomodoros} />
           <button
+            ref={summaryButton}
             onClick={showSummary}
             className={`${styles.navButton} ${styles.rightButton}`}
             aria-label="Show summary"
@@ -86,7 +100,7 @@ const PomodoroPage = () => {
         </div>
 
         {/* Second view (Resume) */}
-        <div className={styles.page}>
+        <div className={styles.page} inert={!showSecondPage}>
           {/* One column for the project cards and the dashboard, so they line up and scroll together. */}
           <div className={styles.summaryScroll}>
             <div className={styles.summary}>
@@ -125,6 +139,7 @@ const PomodoroPage = () => {
             <ProjectDetail project={expandedProject} onClose={closeProject} viewTransitionName="project-card" />
           )}
           <button
+            ref={timerButton}
             onClick={() => setShowSecondPage(false)}
             className={`${styles.navButton} ${styles.leftButton}`}
             aria-label="Back to the timer"
