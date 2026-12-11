@@ -127,6 +127,19 @@ describe('DayDetails', () => {
       expect(deletePomodoro).not.toHaveBeenCalled();
     });
 
+    it('opens in front of the day details, not behind them', async () => {
+      render(<DayDetails day={busyDay} onClose={vi.fn()} />);
+
+      await userEvent.click(await screen.findByRole('button', { name: /^Delete session: 2h on Java/ }));
+
+      const layerOf = (name: string) => {
+        const root = screen.getByRole('dialog', { name, hidden: true }).closest('[class*="z-["]')!;
+        return Number(/z-\[(\d+)\]/.exec(root.className)![1]);
+      };
+      await screen.findByRole('dialog', { name: 'Delete this session?' });
+      expect(layerOf('Delete this session?')).toBeGreaterThan(layerOf('Daily activity'));
+    });
+
     it('keeps the session when the user backs out', async () => {
       render(<DayDetails day={busyDay} onClose={vi.fn()} />);
       await userEvent.click(await screen.findByRole('button', { name: /^Delete session: 2h on Java/ }));

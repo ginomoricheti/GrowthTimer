@@ -24,9 +24,12 @@ const TONE: Record<NonNullable<ConfirmAction['tone']>, string> = {
   danger: `${dialog.btn} ${dialog.danger}`,
 };
 
-/** A message with a handful of choices. */
+/**
+ * A message with a handful of choices. It stacks above the day details (10000) and the
+ * task timeline (10001), which open it from inside: a dialog must sit over its parent.
+ */
 const ConfirmDialog = ({ isOpen, title, message, actions, onDismiss }: ConfirmDialogProps) => (
-  <Dialog open={isOpen} onClose={onDismiss ?? (() => {})} className="relative z-50">
+  <Dialog open={isOpen} onClose={onDismiss ?? (() => {})} className="relative z-[10002]">
     <div className={dialog.overlay} />
     <div className={dialog.wrap}>
       <AnchoredPanel className={dialog.panel}>
