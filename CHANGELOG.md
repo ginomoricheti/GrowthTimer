@@ -10,6 +10,24 @@ they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-11
+
+### Added
+- **goals:** optional due date and daily pace for a goal
+- **sessions:** optional note when ending a session, and a per-task timeline
+- **timer:** choose the alarm sound, volume, mute and an optional soft pre-warning
+- **timer:** add a configurable wrap-up buffer before the break, counted as work
+- **timer:** adjust the next phase's length with the mouse wheel or +/- keys
+
+### Fixed
+- **release:** remove the merge conflict markers from Cargo.toml and Cargo.lock
+- **ui:** stop Tab from sliding the hidden summary view into sight
+- **ui:** open and close the project card without distorting it
+- **timer:** settings dialog showed stale lengths after adjusting in place
+- **heatmap:** keep the reveal zone inside the page and the box clear of the sidebar
+- **heatmap:** align the reveal zone, stop the hidden box catching the pointer, enlarge cells
+- **heatmap:** show single-session days and every colour step in the legend
+
 ## [0.5.1] - 2026-12-10
 
 ### Fixed
