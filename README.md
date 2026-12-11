@@ -22,7 +22,7 @@
 
 ## **Overview**
 
-**Current version: <!-- version -->0.5.0<!-- /version -->** — see the [changelog](CHANGELOG.md). This line is updated automatically on every release.
+**Current version: <!-- version -->0.5.1<!-- /version -->** — see the [changelog](CHANGELOG.md). This line is updated automatically on every release.
 
 GrowthTimer helps you structure your focus time, set measurable goals, and visualize progress — perfect for developers, students, and professionals working toward certifications or skill mastery.
 

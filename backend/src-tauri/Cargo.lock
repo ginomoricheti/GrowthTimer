@@ -1363,7 +1363,11 @@ dependencies = [
 
 [[package]]
 name = "growth-timer"
+<<<<<<< HEAD
 version = "1.0.0"
+=======
+version = "0.5.1"
+>>>>>>> origin/main
 dependencies = [
  "csv",
  "log",
