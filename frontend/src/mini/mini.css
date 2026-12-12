@@ -1,0 +1,16 @@
+/* The page is the whole (small) window: undo the app's page-sized layout from index.css,
+   whose body is at least 320px wide and centres its content, which cut the widget off. */
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}

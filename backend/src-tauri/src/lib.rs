@@ -3,6 +3,7 @@ mod commands;
 mod config;
 mod db;
 mod error;
+mod mini_widget;
 mod models;
 mod services;
 mod utils;
@@ -57,6 +58,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .on_window_event(mini_widget::handle_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::get_categories,
             commands::get_tasks,
@@ -85,6 +87,7 @@ pub fn run() {
             commands::restore_database,
             commands::prevent_sleep,
             commands::allow_sleep,
+            commands::restore_main_window,
         ])
         .setup(|app| {
             log::info!("Running app...");
@@ -98,6 +101,11 @@ pub fn run() {
             });
 
             app.manage(Arc::new(Mutex::new(database)));
+
+            // A nicety: the app works the same without the widget.
+            if let Err(error) = mini_widget::create(app.handle()) {
+                log::warn!("Could not create the timer widget: {error}");
+            }
 
             Ok(())
         })

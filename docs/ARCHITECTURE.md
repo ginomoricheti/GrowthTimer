@@ -43,6 +43,25 @@ re-aggregating in the UI; chart components are dumb (data in, canvas out).
 - **Platform code** is isolated in `utils/system.rs`: real calls on Windows, no-ops
   elsewhere, so the crate builds and tests on Linux and macOS.
 
+## Minimized widget
+
+While the main window is minimized and the timer is running or paused, a small
+always-on-top window (`mini`, page `frontend/mini.html`) shows the time.
+
+- The timer lives only in the main window. It emits `timer-state` when
+  something changes (never every second); the widget counts down by itself
+  from `endsAt`, and asks for the current state with `mini-ready` when it loads.
+- The widget's buttons send `timer-command` (`toggle`, `reset`); the main window
+  runs the same code as its own buttons. Restore (its button, or a click on the
+  clock; dragging the clock moves the window) is the `restore_main_window` command.
+- `mini/mini.css` undoes `index.css`'s page-sized `body` (min 320px wide, centred),
+  which would otherwise cut the 200px window's content off.
+- `mini_widget.rs` decides when it shows (main window minimized and timer not
+  idle), drops it into a screen corner after a drag (the nearest one, or the one it
+  was thrown towards, sliding there),
+  and destroys it with the main window so it cannot keep the process alive.
+  The geometry is pure functions with tests; the window code is checked by hand.
+
 ## Data
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the

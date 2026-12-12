@@ -5,6 +5,7 @@ import CountdownTimer from './CountdownTimer';
 import { DEFAULT_SETTINGS } from '../../storage';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
+import useMiniTimerBridge from '../../hooks/useMiniTimerBridge';
 
 const timer = vi.hoisted(() => ({ workedSeconds: 0 }));
 const addPomodoro = vi.hoisted(() => vi.fn());
@@ -16,6 +17,7 @@ vi.mock('@/shared/context/AppDataContext', () => ({
 }));
 vi.mock('../../../history/ui/HeatMap/HeatMap', () => ({ default: () => null }));
 vi.mock('../../hooks/useCloseGuard', () => ({ default: vi.fn(), closeWindow: vi.fn() }));
+vi.mock('../../hooks/useMiniTimerBridge', () => ({ default: vi.fn() }));
 vi.mock('../../hooks/usePomodoroTimer', () => ({
   default: vi.fn(() => ({
     timeLeft: 3000,
@@ -332,6 +334,46 @@ describe('CountdownTimer persistence', () => {
       render(<CountdownTimer pomodoros={[]} />);
 
       expect(screen.getByText('0h 0m')).toBeInTheDocument();
+    });
+  });
+
+  describe('commands from the minimized widget', () => {
+    const controls = { start: vi.fn(), stop: vi.fn(), reset: vi.fn() };
+    const timerWith = (status: string) =>
+      vi.mocked(usePomodoroTimer).mockReturnValue({
+        timeLeft: 600,
+        isBreak: false,
+        isActive: status === 'running',
+        status,
+        ...controls,
+        workedSeconds: 0,
+      } as unknown as ReturnType<typeof usePomodoroTimer>);
+    const command = (name: 'toggle' | 'reset') =>
+      vi.mocked(useMiniTimerBridge).mock.lastCall![0].onCommand(name);
+
+    beforeEach(() => Object.values(controls).forEach((control) => control.mockClear()));
+
+    it('starts an idle timer and pauses a running one with the same button', () => {
+      timerWith('idle');
+      render(<CountdownTimer pomodoros={[]} />);
+      command('toggle');
+      expect(controls.start).toHaveBeenCalledTimes(1);
+      expect(controls.stop).not.toHaveBeenCalled();
+    });
+
+    it('pauses a running timer', () => {
+      timerWith('running');
+      render(<CountdownTimer pomodoros={[]} />);
+      command('toggle');
+      expect(controls.stop).toHaveBeenCalledTimes(1);
+      expect(controls.start).not.toHaveBeenCalled();
+    });
+
+    it('resets like the Reset button', () => {
+      timerWith('paused');
+      render(<CountdownTimer pomodoros={[]} />);
+      command('reset');
+      expect(controls.reset).toHaveBeenCalledTimes(1);
     });
   });
 });

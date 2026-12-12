@@ -6,6 +6,7 @@ mod platform {
     use windows::core::HSTRING;
     use windows::Win32::System::Power::SetThreadExecutionState;
     use windows::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VIRTUAL_KEY, VK_LBUTTON, VK_RBUTTON};
     use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 
     pub fn show_fatal_error(message: &str) {
@@ -30,6 +31,13 @@ mod platform {
             SetThreadExecutionState(ES_CONTINUOUS);
         }
     }
+
+    /// `GetAsyncKeyState` reports the physical buttons, whatever they are mapped to,
+    /// so with swapped buttons the one that drags is the right one: look at both.
+    pub fn pointer_button_down() -> Option<bool> {
+        let pressed = |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } as u16 & 0x8000 != 0;
+        Some(pressed(VK_LBUTTON) || pressed(VK_RBUTTON))
+    }
 }
 
 #[cfg(not(windows))]
@@ -45,6 +53,10 @@ mod platform {
     pub fn prevent_sleep() {}
 
     pub fn allow_sleep() {}
+
+    pub fn pointer_button_down() -> Option<bool> {
+        None
+    }
 }
 
 /// Shows a startup failure to the user. Release builds on Windows have no
@@ -61,4 +73,10 @@ pub fn prevent_sleep() {
 /// Lets the OS sleep again.
 pub fn allow_sleep() {
     platform::allow_sleep();
+}
+
+/// Whether a mouse button is held down right now, or `None` where it cannot be
+/// asked (the caller then has to infer it, e.g. from the pointer going quiet).
+pub fn pointer_button_down() -> Option<bool> {
+    platform::pointer_button_down()
 }

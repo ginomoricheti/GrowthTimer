@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import useTimerShortcuts from '../../hooks/useTimerShortcuts';
+import useMiniTimerBridge from '../../hooks/useMiniTimerBridge';
 import useDurationAdjust, { adjustedMinutes } from '../../hooks/useDurationAdjust';
 import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
 import {
@@ -87,9 +88,21 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     keepGoing,
     reset: resetTimer,
     workedSeconds: sessionWorkedSeconds,
+    phaseEndsAt,
+    remainingMs,
   } = usePomodoroTimer(settings);
 
   useTimerShortcuts({ isActive, start, stop, reset: resetTimer });
+
+  // The widget shown while the window is minimized: same actions as the buttons here.
+  useMiniTimerBridge({
+    status,
+    isBreak,
+    isWrapUp,
+    phaseEndsAt,
+    remainingMs,
+    onCommand: (command) => (command === 'reset' ? resetTimer() : isActive ? stop() : start()),
+  });
 
   // The length of the phase about to start can be changed in place (wheel over the
   // timer, + / - keys); a phase in progress keeps the length it started with.

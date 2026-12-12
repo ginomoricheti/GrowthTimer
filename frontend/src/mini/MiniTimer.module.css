@@ -1,0 +1,60 @@
+.widget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+  user-select: none;
+  cursor: pointer;
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.time {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.phase {
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0; /* the app's button style pads for text */
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / 0.18);
+  color: inherit;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: rgb(255 255 255 / 0.32);
+}
+
+.button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

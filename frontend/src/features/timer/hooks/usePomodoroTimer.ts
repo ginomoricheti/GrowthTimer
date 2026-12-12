@@ -247,6 +247,9 @@ const usePomodoroTimer = (props: UsePomodoroTimerProps) => {
     startBreak,
     keepGoing,
     workedSeconds: workedSecondsOf(state),
+    /** Running: when the phase ends. Idle/paused: how much of it is left. For the minimized widget. */
+    phaseEndsAt: state.phaseEndsAt,
+    remainingMs: state.remainingMs,
   };
 };
 
