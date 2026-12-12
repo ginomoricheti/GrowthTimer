@@ -26,7 +26,7 @@ const NOW = 1_000_000;
 const send = async (state: Partial<TimerState>) => {
   await act(async () => {
     bus.handlers.get('timer-state')!({
-      payload: { status: 'paused', isBreak: false, wrapUp: false, endsAt: 0, remainingMs: 1_500_000, ...state },
+      payload: { status: 'paused', isBreak: false, wrapUp: false, overtime: false, endsAt: 0, remainingMs: 1_500_000, ...state },
     });
   });
 };

@@ -104,6 +104,16 @@ crash. That approximation ignores the breaks inside a block. `analytics/time_of_
 session's minutes in the weekday and hour it started, for the dashboard's heatmap; the period filter
 still goes by the day the session was saved, like every other report.
 
+## Elastic timer
+
+An opt-in setting (`elastic`, with `elasticRatio`, `elasticBreakMax`, `elasticReminder`). In the pure
+reducer (`usePomodoroTimer.ts`, `advance`) the end of the work phase sets `overtime` instead of
+flipping to the break: no alarm (a soft chime and, once, a reminder), the wall-clock keeps adding
+worked time, and `phaseEndsAt` is when the overtime began (while paused `remainingMs` is how much has
+elapsed). `startBreak` then earns the break from the whole block (`elastic.ts`, `elasticBreakMs`),
+between the normal break and the maximum. The wrap-up is not used while it is on. The minimized
+widget gets `overtime` in the timer state and counts up as `+mm:ss`.
+
 ## Data
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the

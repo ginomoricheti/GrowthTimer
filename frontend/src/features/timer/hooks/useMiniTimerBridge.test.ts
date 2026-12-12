@@ -22,7 +22,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 }));
 
 type Props = Parameters<typeof useMiniTimerBridge>[0];
-const running: Omit<Props, 'onCommand'> = { status: 'running', isBreak: false, isWrapUp: false, phaseEndsAt: 5000, remainingMs: 0 };
+const running: Omit<Props, 'onCommand'> = { status: 'running', isBreak: false, isWrapUp: false, isOvertime: false, phaseEndsAt: 5000, remainingMs: 0 };
 const states = () => bus.emitted.filter(([name]) => name === 'timer-state').map(([, payload]) => payload);
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -36,7 +36,7 @@ describe('useMiniTimerBridge', () => {
   it('publishes the state once on mount', async () => {
     renderHook(() => useMiniTimerBridge({ ...running, onCommand: vi.fn() }));
     await flush();
-    expect(states()).toEqual([{ status: 'running', isBreak: false, wrapUp: false, endsAt: 5000, remainingMs: 0 }]);
+    expect(states()).toEqual([{ status: 'running', isBreak: false, wrapUp: false, overtime: false, endsAt: 5000, remainingMs: 0 }]);
   });
 
   it('does not publish again when nothing changed', async () => {
@@ -68,7 +68,7 @@ describe('useMiniTimerBridge', () => {
     bus.handlers.get('mini-ready')!({ payload: undefined });
     await flush();
 
-    expect(states()).toEqual([{ status: 'paused', isBreak: false, wrapUp: false, endsAt: 5000, remainingMs: 42_000 }]);
+    expect(states()).toEqual([{ status: 'paused', isBreak: false, wrapUp: false, overtime: false, endsAt: 5000, remainingMs: 42_000 }]);
   });
 
   it('hands the widget commands to the latest callback', async () => {

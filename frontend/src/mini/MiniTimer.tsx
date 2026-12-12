@@ -5,10 +5,9 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faExpand, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import {
-  formatClock,
+  clockText,
   MINI_READY_EVENT,
   phaseText,
-  secondsLeft,
   TIMER_COMMAND_EVENT,
   TIMER_STATE_EVENT,
   type TimerCommand,
@@ -21,7 +20,7 @@ const TICK_MS = 250;
 /** How far the pointer may wander and still count as a click. */
 const CLICK_SLOP_PX = 4;
 
-const NO_TIMER: TimerState = { status: 'idle', isBreak: false, wrapUp: false, endsAt: 0, remainingMs: 0 };
+const NO_TIMER: TimerState = { status: 'idle', isBreak: false, wrapUp: false, overtime: false, endsAt: 0, remainingMs: 0 };
 
 const send = (command: TimerCommand) => void emit(TIMER_COMMAND_EVENT, command).catch(() => {});
 const restore = () => void invoke('restore_main_window').catch(() => {});
@@ -94,7 +93,7 @@ const MiniTimer = () => {
   return (
     <main className={styles.widget} onMouseDown={pressWidget} title="Click to open Growth Timer, drag to move">
       <div className={styles.readout}>
-        <span className={styles.time}>{formatClock(secondsLeft(state, now))}</span>
+        <span className={styles.time}>{clockText(state, now)}</span>
         <span className={styles.phase}>{phaseText(state)}</span>
       </div>
 

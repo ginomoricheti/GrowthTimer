@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock, phaseText, secondsLeft, type TimerState } from './miniTimer';
+import { clockText, formatClock, phaseText, secondsLeft, type TimerState } from './miniTimer';
 
 const state = (overrides: Partial<TimerState> = {}): TimerState => ({
   status: 'running',
   isBreak: false,
   wrapUp: false,
+  overtime: false,
   endsAt: 100_000,
   remainingMs: 0,
   ...overrides,
@@ -26,6 +27,35 @@ describe('secondsLeft', () => {
     const paused = state({ status: 'paused', remainingMs: 90_500 });
     expect(secondsLeft(paused, 0)).toBe(91);
     expect(secondsLeft(paused, 999_999)).toBe(91);
+  });
+});
+
+describe('overtime', () => {
+  const overtime = (overrides: Partial<TimerState> = {}) => state({ overtime: true, endsAt: 100_000, ...overrides });
+
+  it('counts up from when it began while running', () => {
+    expect(secondsLeft(overtime(), 100_000)).toBe(0);
+    expect(secondsLeft(overtime(), 165_900)).toBe(65);
+  });
+
+  it('never reads a negative time if the clock is behind', () => {
+    expect(secondsLeft(overtime(), 90_000)).toBe(0);
+  });
+
+  it('stays frozen at what had elapsed while paused', () => {
+    const paused = overtime({ status: 'paused', remainingMs: 90_900 });
+    expect(secondsLeft(paused, 0)).toBe(90);
+    expect(secondsLeft(paused, 999_999)).toBe(90);
+  });
+
+  it('is written with a plus and called overtime', () => {
+    expect(clockText(overtime(), 165_000)).toBe('+01:05');
+    expect(phaseText(overtime())).toBe('Overtime');
+    expect(phaseText(overtime({ status: 'paused' }))).toBe('Paused');
+  });
+
+  it('writes the other phases without a plus', () => {
+    expect(clockText(state(), 40_000)).toBe('01:00');
   });
 });
 

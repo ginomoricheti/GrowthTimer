@@ -11,16 +11,17 @@ type Props = {
   phaseEndsAt: number;
   isBreak: boolean;
   isWrapUp: boolean;
-  /** Whether the work phase is followed by a wrap-up rather than by the break. */
-  hasWrapUp: boolean;
+  /** What the end of the work phase leads to. */
+  workEnds: 'break' | 'wrap-up' | 'overtime';
   /** The phase is over, on the backend's clock: bring the timer up to date. */
   onDue: () => void;
 };
 
 /** What the notification says when the phase that is running ends. */
-const messageFor = ({ isBreak, isWrapUp, hasWrapUp }: Pick<Props, 'isBreak' | 'isWrapUp' | 'hasWrapUp'>) => {
+const messageFor = ({ isBreak, isWrapUp, workEnds }: Pick<Props, 'isBreak' | 'isWrapUp' | 'workEnds'>) => {
   if (isBreak) return { title: 'Break over', body: 'Time to get back to work.' };
-  if (!isWrapUp && hasWrapUp) return { title: 'Work phase over', body: 'Wrap up what you are doing.' };
+  if (!isWrapUp && workEnds === 'wrap-up') return { title: 'Work phase over', body: 'Wrap up what you are doing.' };
+  if (workEnds === 'overtime') return { title: 'Work phase over', body: 'Take a break when you are ready.' };
   return { title: 'Time for a break', body: 'Your work phase is over.' };
 };
 
@@ -30,7 +31,7 @@ const messageFor = ({ isBreak, isWrapUp, hasWrapUp }: Pick<Props, 'isBreak' | 'i
  * says so with an event (and a system notification when the window is out of focus).
  * Outside Tauri there is no backend and the timer simply relies on its own tick.
  */
-const usePhaseAlert = ({ running, phaseEndsAt, isBreak, isWrapUp, hasWrapUp, onDue }: Props) => {
+const usePhaseAlert = ({ running, phaseEndsAt, isBreak, isWrapUp, workEnds, onDue }: Props) => {
   const handleDue = useRef(onDue);
   useEffect(() => {
     handleDue.current = onDue;
@@ -43,13 +44,13 @@ const usePhaseAlert = ({ running, phaseEndsAt, isBreak, isWrapUp, hasWrapUp, onD
       scheduled.current = true;
       void invoke('schedule_phase_alert', {
         endsAtMs: phaseEndsAt,
-        ...messageFor({ isBreak, isWrapUp, hasWrapUp }),
+        ...messageFor({ isBreak, isWrapUp, workEnds }),
       })?.catch(() => {});
     } else if (scheduled.current) {
       scheduled.current = false;
       void invoke('cancel_phase_alert')?.catch(() => {});
     }
-  }, [running, phaseEndsAt, isBreak, isWrapUp, hasWrapUp]);
+  }, [running, phaseEndsAt, isBreak, isWrapUp, workEnds]);
 
   useEffect(() => {
     let closed = false;

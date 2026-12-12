@@ -85,6 +85,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     isActive,
     isBreak,
     isWrapUp,
+    isOvertime,
     status,
     start,
     stop,
@@ -110,6 +111,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     status,
     isBreak,
     isWrapUp,
+    isOvertime,
     phaseEndsAt,
     remainingMs,
     onCommand: (command) => (command === 'reset' ? resetTimer() : isActive ? stop() : start()),
@@ -118,7 +120,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   // The length of the phase about to start can be changed in place (wheel over the
   // timer, + / - keys); a phase in progress keeps the length it started with.
   const phaseMinutes = isBreak ? breakTime : workTime;
-  const atPhaseStart = status === 'idle' || (status === 'paused' && timeLeft === phaseMinutes * 60);
+  const atPhaseStart = status === 'idle' || (status === 'paused' && !isOvertime && timeLeft === phaseMinutes * 60);
   const [adjustedTo, setAdjustedTo] = useState<number | null>(null);
   const adjustedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(adjustedTimer.current), []);
@@ -164,7 +166,17 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   // Colour is not the only signal of the phase: it is also written out (and
   // announced to screen readers when it changes).
   const phaseLabel =
-    status === 'idle' ? 'Ready' : status === 'paused' ? 'Paused' : isBreak ? 'Break' : isWrapUp ? 'Wrap up' : 'Work';
+    status === 'idle'
+      ? 'Ready'
+      : status === 'paused'
+        ? 'Paused'
+        : isBreak
+          ? 'Break'
+          : isOvertime
+            ? 'Overtime'
+            : isWrapUp
+              ? 'Wrap up'
+              : 'Work';
   const minutesLeft = Math.floor(timeLeft / 60);
   const secondsLeft = timeLeft % 60;
 
@@ -300,8 +312,9 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           className={styles.timerDisplay}
           role="timer"
           onWheel={onWheel}
-          aria-label={`${minutesLeft} minutes ${secondsLeft} seconds left`}
+          aria-label={`${minutesLeft} minutes ${secondsLeft} seconds ${isOvertime ? 'of overtime' : 'left'}`}
         >
+          {isOvertime && <span className={styles.colon} aria-hidden="true">+</span>}
           <RollingDigits value={minutesLeft} />
           <span className={styles.colon} aria-hidden="true">:</span>
           <RollingDigits value={secondsLeft} />
@@ -340,6 +353,12 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           <div className={styles.wrapUpActions}>
             <button onClick={startBreak}>Start break now</button>
             <button onClick={keepGoing}>Keep going</button>
+          </div>
+        )}
+
+        {isOvertime && isActive && (
+          <div className={styles.wrapUpActions}>
+            <button onClick={startBreak}>Take break</button>
           </div>
         )}
 

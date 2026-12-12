@@ -12,6 +12,7 @@ type Props = {
   status: TimerState['status'];
   isBreak: boolean;
   isWrapUp: boolean;
+  isOvertime: boolean;
   phaseEndsAt: number;
   remainingMs: number;
   /** What the widget asked for; runs the same code as the timer's own buttons. */
@@ -24,10 +25,10 @@ type Props = {
  * down by itself from `endsAt`) and answers with commands. Outside Tauri the
  * events do not exist, and the timer simply works without the widget.
  */
-const useMiniTimerBridge = ({ status, isBreak, isWrapUp, phaseEndsAt, remainingMs, onCommand }: Props) => {
+const useMiniTimerBridge = ({ status, isBreak, isWrapUp, isOvertime, phaseEndsAt, remainingMs, onCommand }: Props) => {
   const state = useMemo<TimerState>(
-    () => ({ status, isBreak, wrapUp: isWrapUp, endsAt: phaseEndsAt, remainingMs }),
-    [status, isBreak, isWrapUp, phaseEndsAt, remainingMs]
+    () => ({ status, isBreak, wrapUp: isWrapUp, overtime: isOvertime, endsAt: phaseEndsAt, remainingMs }),
+    [status, isBreak, isWrapUp, isOvertime, phaseEndsAt, remainingMs]
   );
 
   const latest = useRef(state);

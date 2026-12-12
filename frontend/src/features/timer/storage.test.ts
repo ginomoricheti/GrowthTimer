@@ -17,7 +17,19 @@ describe('timer settings', () => {
   });
 
   it('remembers what was saved', () => {
-    const saved = { workTime: 25, breakTime: 5, wrapUpTime: 45, preWarning: 60, sound: 'sound_2', volume: 80, muted: true };
+    const saved = {
+      workTime: 25,
+      breakTime: 5,
+      wrapUpTime: 45,
+      preWarning: 60,
+      elastic: true,
+      elasticRatio: 4,
+      elasticBreakMax: 20,
+      elasticReminder: 0,
+      sound: 'sound_2',
+      volume: 80,
+      muted: true,
+    };
     saveSettings(saved);
 
     expect(loadSettings()).toEqual(saved);
@@ -29,6 +41,7 @@ describe('timer settings', () => {
     ['out of range', JSON.stringify({ workTime: 9999, breakTime: 0 })],
     ['not integers', JSON.stringify({ workTime: 12.5, breakTime: '5', wrapUpTime: 1.5 })],
     ['wrap-up out of range', JSON.stringify({ wrapUpTime: 121 })],
+    ['elastic settings out of range or of the wrong type', JSON.stringify({ elastic: 'yes', elasticRatio: 1, elasticBreakMax: 61, elasticReminder: -1 })],
     ['unknown sound, bad volume and mute', JSON.stringify({ sound: 'sound_99', volume: 'loud', muted: 'yes' })],
   ])('ignores corrupt storage (%s)', (_name, raw) => {
     localStorage.setItem('growthtimer.settings', raw);
@@ -50,6 +63,13 @@ describe('timer settings', () => {
     expect(isValidSettings({ ...ok, volume: 101 })).toBe(false);
     expect(isValidSettings({ ...ok, sound: 'sound_99' })).toBe(false);
     expect(isValidSettings({ ...ok, muted: 'yes' as unknown as boolean })).toBe(false);
+    expect(isValidSettings({ ...ok, elastic: true, elasticRatio: 2, elasticBreakMax: 1, elasticReminder: 0 })).toBe(true);
+    expect(isValidSettings({ ...ok, elasticRatio: 20, elasticBreakMax: 60, elasticReminder: 120 })).toBe(true);
+    expect(isValidSettings({ ...ok, elasticRatio: 1 })).toBe(false);
+    expect(isValidSettings({ ...ok, elasticRatio: 21 })).toBe(false);
+    expect(isValidSettings({ ...ok, elasticBreakMax: 0 })).toBe(false);
+    expect(isValidSettings({ ...ok, elasticReminder: 121 })).toBe(false);
+    expect(isValidSettings({ ...ok, elastic: 'yes' as unknown as boolean })).toBe(false);
   });
 
   it('keeps a valid half when the other one is corrupt', () => {
