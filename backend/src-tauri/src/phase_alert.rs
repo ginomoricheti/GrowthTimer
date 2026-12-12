@@ -37,7 +37,9 @@ fn run(commands: Receiver<Command>, mut fire: impl FnMut(Alert)) {
     let mut pending: Option<Alert> = None;
     loop {
         let received = match &pending {
-            Some(alert) => commands.recv_timeout(alert.due.saturating_duration_since(Instant::now())),
+            Some(alert) => {
+                commands.recv_timeout(alert.due.saturating_duration_since(Instant::now()))
+            }
             None => commands.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
         match received {

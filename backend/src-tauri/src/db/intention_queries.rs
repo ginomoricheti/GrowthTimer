@@ -3,9 +3,8 @@ use rusqlite::{Connection, Result};
 
 /// The intentions still open, the oldest day first.
 pub fn get_open_intentions(conn: &Connection) -> Result<Vec<IntentionDTO>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, text, day FROM intentions WHERE status = 'open' ORDER BY day, id",
-    )?;
+    let mut stmt = conn
+        .prepare("SELECT id, text, day FROM intentions WHERE status = 'open' ORDER BY day, id")?;
 
     let intentions = stmt
         .query_map([], |row| {

@@ -36,7 +36,8 @@ pub fn parse(accelerator: &str) -> Result<Shortcut, AppError> {
         .intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER)
     {
         return Err(AppError::Validation(
-            "Use Ctrl, Alt or Cmd together with a key, so the key keeps working in other apps.".into(),
+            "Use Ctrl, Alt or Cmd together with a key, so the key keeps working in other apps."
+                .into(),
         ));
     }
     Ok(shortcut)
@@ -45,20 +46,15 @@ pub fn parse(accelerator: &str) -> Result<Shortcut, AppError> {
 /// Replaces the registered shortcut with `accelerator` (`None` or blank turns it off). The new
 /// one is registered before the old one is let go, so if another app owns it the previous
 /// shortcut stays.
-pub fn set(
-    app: &AppHandle,
-    current: &Current,
-    accelerator: Option<&str>,
-) -> Result<(), AppError> {
+pub fn set(app: &AppHandle, current: &Current, accelerator: Option<&str>) -> Result<(), AppError> {
     let wanted = accelerator
         .map(str::trim)
         .filter(|text| !text.is_empty())
         .map(parse)
         .transpose()?;
-    let mut slot = current
-        .0
-        .lock()
-        .map_err(|_| AppError::Internal("The shortcut is unavailable (internal lock error).".into()))?;
+    let mut slot = current.0.lock().map_err(|_| {
+        AppError::Internal("The shortcut is unavailable (internal lock error).".into())
+    })?;
     if slot.map(|shortcut| shortcut.id) == wanted.map(|shortcut| shortcut.id) {
         return Ok(());
     }
@@ -67,7 +63,9 @@ pub fn set(
     if let Some(shortcut) = wanted {
         shortcuts.register(shortcut).map_err(|error| {
             log::warn!("Could not register the global shortcut: {error}");
-            AppError::Validation("Another app is already using that combination. Choose a different one.".into())
+            AppError::Validation(
+                "Another app is already using that combination. Choose a different one.".into(),
+            )
         })?;
     }
     if let Some(previous) = slot.take() {
@@ -105,9 +103,21 @@ mod tests {
     #[test]
     fn it_reads_what_the_settings_field_writes() {
         for accelerator in [
-            "Ctrl+Alt+P", "Ctrl+Shift+F5", "Alt+Space", "Super+Up", "Ctrl+Alt+7", "  Ctrl+Alt+P  ",
-            "Ctrl+Alt+Left", "Ctrl+Alt+Down", "Ctrl+Alt+Home", "Ctrl+Alt+End", "Ctrl+Alt+PageUp", "Ctrl+Alt+PageDown",
-            "Ctrl+Alt+Insert", "Ctrl+Alt+Delete", "Ctrl+Alt+F24",
+            "Ctrl+Alt+P",
+            "Ctrl+Shift+F5",
+            "Alt+Space",
+            "Super+Up",
+            "Ctrl+Alt+7",
+            "  Ctrl+Alt+P  ",
+            "Ctrl+Alt+Left",
+            "Ctrl+Alt+Down",
+            "Ctrl+Alt+Home",
+            "Ctrl+Alt+End",
+            "Ctrl+Alt+PageUp",
+            "Ctrl+Alt+PageDown",
+            "Ctrl+Alt+Insert",
+            "Ctrl+Alt+Delete",
+            "Ctrl+Alt+F24",
         ] {
             assert!(parse(accelerator).is_ok(), "{accelerator}");
         }
@@ -126,12 +136,18 @@ mod tests {
     #[test]
     fn nonsense_is_not_a_shortcut() {
         for accelerator in ["", "Ctrl+", "Ctrl+Alt", "Ctrl+Nope", "P+Ctrl", "Ctrl+P+Q"] {
-            assert!(matches!(parse(accelerator), Err(AppError::Validation(_))), "{accelerator:?}");
+            assert!(
+                matches!(parse(accelerator), Err(AppError::Validation(_))),
+                "{accelerator:?}"
+            );
         }
     }
 
     #[test]
     fn the_same_combination_written_differently_is_the_same_shortcut() {
-        assert_eq!(parse("Ctrl+Alt+P").unwrap().id, parse("alt+control+p").unwrap().id);
+        assert_eq!(
+            parse("Ctrl+Alt+P").unwrap().id,
+            parse("alt+control+p").unwrap().id
+        );
     }
 }

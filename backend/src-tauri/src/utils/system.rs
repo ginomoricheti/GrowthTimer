@@ -6,7 +6,9 @@ mod platform {
     use windows::core::HSTRING;
     use windows::Win32::System::Power::SetThreadExecutionState;
     use windows::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VIRTUAL_KEY, VK_LBUTTON, VK_RBUTTON};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VIRTUAL_KEY, VK_LBUTTON, VK_RBUTTON,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 
     pub fn show_fatal_error(message: &str) {
@@ -35,7 +37,8 @@ mod platform {
     /// `GetAsyncKeyState` reports the physical buttons, whatever they are mapped to,
     /// so with swapped buttons the one that drags is the right one: look at both.
     pub fn pointer_button_down() -> Option<bool> {
-        let pressed = |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } as u16 & 0x8000 != 0;
+        let pressed =
+            |key: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(key.0)) } as u16 & 0x8000 != 0;
         Some(pressed(VK_LBUTTON) || pressed(VK_RBUTTON))
     }
 }

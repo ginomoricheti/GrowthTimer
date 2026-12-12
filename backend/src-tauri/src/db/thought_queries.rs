@@ -30,7 +30,9 @@ pub fn get_thoughts_by_session(conn: &Connection) -> Result<HashMap<i32, Vec<Str
          ORDER BY id",
     )?;
     let mut by_session: HashMap<i32, Vec<String>> = HashMap::new();
-    for pair in stmt.query_map([], |row| Ok((row.get::<_, i32>(0)?, row.get::<_, String>(1)?)))? {
+    for pair in stmt.query_map([], |row| {
+        Ok((row.get::<_, i32>(0)?, row.get::<_, String>(1)?))
+    })? {
         let (session, text) = pair?;
         by_session.entry(session).or_default().push(text);
     }

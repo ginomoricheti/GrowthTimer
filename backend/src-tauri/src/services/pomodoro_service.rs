@@ -122,7 +122,8 @@ pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(
     let id_pomodoro = tx.last_insert_rowid();
 
     // A thought belongs to the first session saved after it; one already linked stays where it is.
-    let mut link = tx.prepare("UPDATE thoughts SET id_pomodoro = ?1 WHERE id = ?2 AND id_pomodoro IS NULL")?;
+    let mut link =
+        tx.prepare("UPDATE thoughts SET id_pomodoro = ?1 WHERE id = ?2 AND id_pomodoro IS NULL")?;
     for thought_id in &pomodoro.thought_ids {
         link.execute(params![id_pomodoro, thought_id])?;
     }
@@ -395,7 +396,10 @@ mod tests {
         delete_pomodoro(&mut db, session_id).unwrap();
 
         assert_eq!(linked_session(&mut db, thought.id), None);
-        assert_eq!(thought_service::fetch_open_thoughts(&mut db).unwrap().len(), 1);
+        assert_eq!(
+            thought_service::fetch_open_thoughts(&mut db).unwrap().len(),
+            1
+        );
     }
 
     fn stored_estimate(db: &mut Database) -> Option<i32> {
@@ -474,7 +478,14 @@ mod tests {
         let mut db = migrated_db();
         let before = count(&mut db);
 
-        for start in ["yesterday", "2026-04-06", "2026-04-06T10:00:00", "2026-02-31 10:00:00", "2026-04-06 25:00:00", "2026-04-06 10:61:00"] {
+        for start in [
+            "yesterday",
+            "2026-04-06",
+            "2026-04-06T10:00:00",
+            "2026-02-31 10:00:00",
+            "2026-04-06 25:00:00",
+            "2026-04-06 10:61:00",
+        ] {
             let result = insert_pomodoro(
                 &mut db,
                 &PomodoroCreate {
@@ -513,7 +524,11 @@ mod tests {
         assert_eq!(stored_estimate(&mut db), Some(25));
         let year: i32 = db
             .get_conn()
-            .query_row("SELECT CAST(strftime('%Y', 'now', 'localtime') AS INTEGER)", [], |row| row.get(0))
+            .query_row(
+                "SELECT CAST(strftime('%Y', 'now', 'localtime') AS INTEGER)",
+                [],
+                |row| row.get(0),
+            )
             .unwrap();
         let listed = fetch_pomodoros_of_year(&mut db, year).unwrap();
         assert_eq!(listed.last().unwrap().estimated_minutes, Some(25));
@@ -747,7 +762,7 @@ mod update_tests {
                 note: None,
                 thought_ids: Vec::new(),
                 estimated_minutes: None,
-            started_at: None,
+                started_at: None,
             },
         );
 

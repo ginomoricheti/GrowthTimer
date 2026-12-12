@@ -10,7 +10,11 @@ pub const MAX_REPORT_DAYS: i64 = 31;
 
 /// What was worked on between `from` and `to` (`YYYY-MM-DD`, both included, at most a
 /// month), compared with the period of the same length right before it.
-pub fn fetch_focus_report(db: &mut Database, from: &str, to: &str) -> Result<FocusReport, AppError> {
+pub fn fetch_focus_report(
+    db: &mut Database,
+    from: &str,
+    to: &str,
+) -> Result<FocusReport, AppError> {
     let conn = db.get_conn();
     let from = validation::real_date(conn, from)?;
     let to = validation::real_date(conn, to)?;
@@ -95,7 +99,12 @@ fn grouped(
     ))?;
     let items = stmt
         .query_map(
-            params![ranges.from, ranges.to, ranges.previous_from, ranges.previous_to],
+            params![
+                ranges.from,
+                ranges.to,
+                ranges.previous_from,
+                ranges.previous_to
+            ],
             |row| {
                 Ok(FocusItem {
                     id: row.get(0)?,
@@ -109,7 +118,11 @@ fn grouped(
     Ok(items)
 }
 
-fn sessions_by_day(conn: &Connection, from: &str, to: &str) -> Result<Vec<FocusDay>, rusqlite::Error> {
+fn sessions_by_day(
+    conn: &Connection,
+    from: &str,
+    to: &str,
+) -> Result<Vec<FocusDay>, rusqlite::Error> {
     let mut thoughts = thought_queries::get_thoughts_by_session(conn)?;
     let mut stmt = conn.prepare(&format!(
         "
@@ -200,7 +213,10 @@ mod tests {
 
         assert_eq!((report.total_minutes, report.session_count), (160, 3));
         assert_eq!(report.previous_total_minutes, 90);
-        assert_eq!((report.previous_from.as_str(), report.previous_to.as_str()), ("2026-12-01", "2026-12-07"));
+        assert_eq!(
+            (report.previous_from.as_str(), report.previous_to.as_str()),
+            ("2026-12-01", "2026-12-07")
+        );
     }
 
     #[test]
@@ -209,19 +225,41 @@ mod tests {
 
         let report = report(&mut db);
 
-        let names: Vec<_> = report.by_project.iter().map(|item| item.name.as_str()).collect();
+        let names: Vec<_> = report
+            .by_project
+            .iter()
+            .map(|item| item.name.as_str())
+            .collect();
         assert_eq!(names, ["Example Project", "Guitar"]);
-        assert_eq!((report.by_project[0].minutes, report.by_project[0].previous_minutes), (135, 60));
-        assert_eq!((report.by_project[1].minutes, report.by_project[1].previous_minutes), (25, 30));
+        assert_eq!(
+            (
+                report.by_project[0].minutes,
+                report.by_project[0].previous_minutes
+            ),
+            (135, 60)
+        );
+        assert_eq!(
+            (
+                report.by_project[1].minutes,
+                report.by_project[1].previous_minutes
+            ),
+            (25, 30)
+        );
         assert_eq!(report.by_category.len(), 2);
-        assert_eq!(report.by_task.iter().map(|task| task.minutes).sum::<i64>(), 160);
+        assert_eq!(
+            report.by_task.iter().map(|task| task.minutes).sum::<i64>(),
+            160
+        );
     }
 
     #[test]
     fn what_was_only_worked_in_the_previous_period_is_left_out() {
         let mut db = db_with_sessions();
         db.get_conn()
-            .execute("INSERT INTO tasks (name, color) VALUES ('Old task', '#111111')", [])
+            .execute(
+                "INSERT INTO tasks (name, color) VALUES ('Old task', '#111111')",
+                [],
+            )
             .unwrap();
         db.get_conn()
             .execute(
@@ -241,10 +279,18 @@ mod tests {
 
         let report = report(&mut db);
 
-        let dates: Vec<_> = report.days.iter().map(|day| (day.date.as_str(), day.minutes)).collect();
+        let dates: Vec<_> = report
+            .days
+            .iter()
+            .map(|day| (day.date.as_str(), day.minutes))
+            .collect();
         assert_eq!(dates, [("2026-12-08", 135), ("2026-12-14", 25)]);
         let first = &report.days[0].sessions[0];
-        assert_eq!((first.time.as_str(), first.minutes), ("22:30", 90), "it started the evening before");
+        assert_eq!(
+            (first.time.as_str(), first.minutes),
+            ("22:30", 90),
+            "it started the evening before"
+        );
         assert_eq!(first.note.as_deref(), Some("Chapter 3"));
         assert_eq!(first.estimated_minutes, Some(60));
         assert_eq!(report.days[0].sessions.len(), 2);
@@ -274,7 +320,14 @@ mod tests {
 
         let report = fetch_focus_report(&mut db, "2025-01-01", "2025-01-07").unwrap();
 
-        assert_eq!((report.total_minutes, report.session_count, report.previous_total_minutes), (0, 0, 0));
+        assert_eq!(
+            (
+                report.total_minutes,
+                report.session_count,
+                report.previous_total_minutes
+            ),
+            (0, 0, 0)
+        );
         assert!(report.by_project.is_empty() && report.days.is_empty());
     }
 
@@ -282,7 +335,10 @@ mod tests {
     fn a_report_is_at_most_a_month_long() {
         let mut db = db_with_sessions();
 
-        assert!(fetch_focus_report(&mut db, "2026-12-01", "2026-12-31").is_ok(), "31 days");
+        assert!(
+            fetch_focus_report(&mut db, "2026-12-01", "2026-12-31").is_ok(),
+            "31 days"
+        );
         assert!(matches!(
             fetch_focus_report(&mut db, "2026-12-01", "2027-01-01"),
             Err(AppError::Validation(_))
@@ -293,11 +349,18 @@ mod tests {
     fn rejects_a_backwards_malformed_or_made_up_period() {
         let mut db = db_with_sessions();
 
-        for (from, to) in [("2026-12-14", "2026-12-08"), ("soon", "2026-12-08"), ("2026-02-31", "2026-03-05")] {
-            assert!(matches!(
-                fetch_focus_report(&mut db, from, to),
-                Err(AppError::Validation(_))
-            ), "{from} {to}");
+        for (from, to) in [
+            ("2026-12-14", "2026-12-08"),
+            ("soon", "2026-12-08"),
+            ("2026-02-31", "2026-03-05"),
+        ] {
+            assert!(
+                matches!(
+                    fetch_focus_report(&mut db, from, to),
+                    Err(AppError::Validation(_))
+                ),
+                "{from} {to}"
+            );
         }
     }
 }

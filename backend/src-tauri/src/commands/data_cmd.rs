@@ -1,7 +1,7 @@
 use super::lock_db;
+use crate::analytics::focus_report;
 use crate::db::Database;
 use crate::error::AppError;
-use crate::analytics::focus_report;
 use crate::services::data_transfer::{self, ExportFormat};
 use crate::services::focus_markdown;
 use serde::Serialize;

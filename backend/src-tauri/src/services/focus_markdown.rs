@@ -5,7 +5,9 @@
 use crate::models::focus::{FocusItem, FocusReport, FocusSession};
 
 /// Characters that Markdown (or the HTML it may contain) gives a meaning to.
-const SPECIAL: &[char] = &['\\', '`', '*', '_', '[', ']', '<', '>', '#', '|', '~', '!', '&'];
+const SPECIAL: &[char] = &[
+    '\\', '`', '*', '_', '[', ']', '<', '>', '#', '|', '~', '!', '&',
+];
 
 /// The text as one plain line: runs of whitespace (line breaks included) become one space and
 /// every special character is escaped.
@@ -57,7 +59,11 @@ fn items(out: &mut String, title: &str, items: &[FocusItem]) {
         } else {
             String::new()
         };
-        out.push_str(&format!("- {}: {}{previous}\n", escape(&item.name), duration(item.minutes)));
+        out.push_str(&format!(
+            "- {}: {}{previous}\n",
+            escape(&item.name),
+            duration(item.minutes)
+        ));
     }
     out.push('\n');
 }
@@ -90,17 +96,18 @@ pub fn render(report: &FocusReport) -> String {
     }
 
     let previous = match change(report.total_minutes, report.previous_total_minutes) {
-        Some(change) => format!(
-            "{} ({change})",
-            duration(report.previous_total_minutes)
-        ),
+        Some(change) => format!("{} ({change})", duration(report.previous_total_minutes)),
         None => "nothing".to_string(),
     };
     out.push_str(&format!(
         "**Total:** {} in {} {}. Previous period ({} to {}): {previous}.\n\n",
         duration(report.total_minutes),
         report.session_count,
-        if report.session_count == 1 { "session" } else { "sessions" },
+        if report.session_count == 1 {
+            "session"
+        } else {
+            "sessions"
+        },
         report.previous_from,
         report.previous_to,
     ));
@@ -150,10 +157,19 @@ mod tests {
             total_minutes: total,
             previous_total_minutes: 60,
             session_count: sessions.len() as i64,
-            by_project: vec![FocusItem { id: 1, name: "Java".into(), minutes: total, previous_minutes: 60 }],
+            by_project: vec![FocusItem {
+                id: 1,
+                name: "Java".into(),
+                minutes: total,
+                previous_minutes: 60,
+            }],
             by_category: Vec::new(),
             by_task: Vec::new(),
-            days: vec![FocusDay { date: "2026-12-08".into(), minutes: total, sessions }],
+            days: vec![FocusDay {
+                date: "2026-12-08".into(),
+                minutes: total,
+                sessions,
+            }],
         }
     }
 
@@ -201,13 +217,17 @@ mod tests {
 
     #[test]
     fn names_notes_and_thoughts_cannot_become_formatting_links_or_html() {
-        let mut nasty = session("**Bold** [click](http://evil)", Some("# Heading\n- list <script>alert(1)</script> | a_b ![img](x)"));
+        let mut nasty = session(
+            "**Bold** [click](http://evil)",
+            Some("# Heading\n- list <script>alert(1)</script> | a_b ![img](x)"),
+        );
         nasty.thoughts = vec!["`code` ~~x~~".into()];
 
         let markdown = render(&report(vec![nasty]));
 
         assert!(markdown.contains(r"\*\*Bold\*\* \[click\](http://evil)"));
-        assert!(markdown.contains(r"\# Heading - list \<script\>alert(1)\</script\> \| a\_b \!\[img\](x)"));
+        assert!(markdown
+            .contains(r"\# Heading - list \<script\>alert(1)\</script\> \| a\_b \!\[img\](x)"));
         assert!(markdown.contains(r"\`code\` \~\~x\~\~"));
         assert!(!markdown.contains("<script>"));
         assert!(!markdown.contains("**Bold**"));
@@ -215,7 +235,10 @@ mod tests {
 
     #[test]
     fn a_note_cannot_break_out_of_its_line() {
-        let markdown = render(&report(vec![session("Java", Some("line one\r\n\r\n## Injected\n- item"))]));
+        let markdown = render(&report(vec![session(
+            "Java",
+            Some("line one\r\n\r\n## Injected\n- item"),
+        )]));
 
         assert!(markdown.contains(r"— line one \#\# Injected - item"));
         assert!(!markdown.contains("\n## Injected"));
@@ -223,7 +246,10 @@ mod tests {
 
     #[test]
     fn escape_leaves_plain_text_and_accents_alone() {
-        assert_eq!(escape("  Café del día: 3 + 4 = 7.  "), "Café del día: 3 + 4 = 7.");
+        assert_eq!(
+            escape("  Café del día: 3 + 4 = 7.  "),
+            "Café del día: 3 + 4 = 7."
+        );
     }
 
     #[test]

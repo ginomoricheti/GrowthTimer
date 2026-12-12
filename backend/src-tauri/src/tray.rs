@@ -46,7 +46,11 @@ impl TimerSnapshot {
             (false, true) => self.ends_at - now_ms,
             (false, false) => self.remaining_ms,
         };
-        let seconds = if self.overtime { (ms / 1000.0).floor() } else { (ms / 1000.0).ceil() };
+        let seconds = if self.overtime {
+            (ms / 1000.0).floor()
+        } else {
+            (ms / 1000.0).ceil()
+        };
         seconds.max(0.0) as u64
     }
 
@@ -340,9 +344,15 @@ mod tests {
     #[test]
     fn the_tooltip_names_the_app_until_there_is_a_timer_to_show() {
         assert_eq!(TimerSnapshot::default().tooltip(0.0), "Growth Timer");
-        assert_eq!(snapshot(r#"{"status":"idle"}"#).tooltip(0.0), "Growth Timer");
+        assert_eq!(
+            snapshot(r#"{"status":"idle"}"#).tooltip(0.0),
+            "Growth Timer"
+        );
         assert_eq!(running(1_500_000).tooltip(0.0), "Work · 25:00");
-        assert_eq!(snapshot(r#"{"status":"paused","isBreak":true,"remainingMs":300000}"#).tooltip(0.0), "Paused · 05:00");
+        assert_eq!(
+            snapshot(r#"{"status":"paused","isBreak":true,"remainingMs":300000}"#).tooltip(0.0),
+            "Paused · 05:00"
+        );
     }
 
     #[test]

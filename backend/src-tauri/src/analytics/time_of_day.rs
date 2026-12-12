@@ -83,8 +83,16 @@ mod tests {
 
         let cells = fetch_time_of_day(&mut db, None, None).unwrap();
 
-        assert_eq!(cell(&cells, 0, 9), Some((55, 2)), "Monday 9h: both started in that hour");
-        assert_eq!(cell(&cells, 0, 10), None, "the second one ended in the 10th hour, it did not start there");
+        assert_eq!(
+            cell(&cells, 0, 9),
+            Some((55, 2)),
+            "Monday 9h: both started in that hour"
+        );
+        assert_eq!(
+            cell(&cells, 0, 10),
+            None,
+            "the second one ended in the 10th hour, it did not start there"
+        );
         assert_eq!(cell(&cells, 6, 22), Some((45, 1)), "Sunday is the last day");
     }
 
@@ -95,7 +103,15 @@ mod tests {
 
         let cells = fetch_time_of_day(&mut db, None, None).unwrap();
 
-        assert_eq!(cells, vec![TimeOfDayCell { weekday: 0, hour: 23, minutes: 40, sessions: 1 }]);
+        assert_eq!(
+            cells,
+            vec![TimeOfDayCell {
+                weekday: 0,
+                hour: 23,
+                minutes: 40,
+                sessions: 1
+            }]
+        );
     }
 
     #[test]

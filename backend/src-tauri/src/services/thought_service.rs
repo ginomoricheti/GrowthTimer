@@ -16,9 +16,11 @@ pub fn insert_thought(db: &mut Database, text: &str) -> Result<ThoughtDTO, AppEr
     conn.execute("INSERT INTO thoughts (text) VALUES (?1)", params![text])?;
     let id = conn.last_insert_rowid();
 
-    let date = conn.query_row("SELECT created_at FROM thoughts WHERE id = ?1", [id], |row| {
-        row.get(0)
-    })?;
+    let date = conn.query_row(
+        "SELECT created_at FROM thoughts WHERE id = ?1",
+        [id],
+        |row| row.get(0),
+    )?;
     Ok(ThoughtDTO {
         id: id as i32,
         text,

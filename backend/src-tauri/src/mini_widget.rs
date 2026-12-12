@@ -16,7 +16,13 @@ pub struct Rect {
 /// (pixels per second) was a throw and goes the way it was thrown; otherwise the widget
 /// takes the side it is closest to. So a throw along a row crosses to the other side of
 /// the same row, and a diagonal one to the opposite corner.
-pub fn target_corner(widget: Rect, monitor: Rect, margin: i32, velocity: (f64, f64), min_speed: f64) -> (i32, i32) {
+pub fn target_corner(
+    widget: Rect,
+    monitor: Rect,
+    margin: i32,
+    velocity: (f64, f64),
+    min_speed: f64,
+) -> (i32, i32) {
     let towards_far_side = |speed: f64, center: i32, monitor_center: i32| {
         if speed.abs() >= min_speed {
             speed > 0.0
@@ -25,12 +31,20 @@ pub fn target_corner(widget: Rect, monitor: Rect, margin: i32, velocity: (f64, f
         }
     };
 
-    let x = if towards_far_side(velocity.0, widget.x + widget.width / 2, monitor.x + monitor.width / 2) {
+    let x = if towards_far_side(
+        velocity.0,
+        widget.x + widget.width / 2,
+        monitor.x + monitor.width / 2,
+    ) {
         monitor.x + monitor.width - widget.width - margin
     } else {
         monitor.x + margin
     };
-    let y = if towards_far_side(velocity.1, widget.y + widget.height / 2, monitor.y + monitor.height / 2) {
+    let y = if towards_far_side(
+        velocity.1,
+        widget.y + widget.height / 2,
+        monitor.y + monitor.height / 2,
+    ) {
         monitor.y + monitor.height - widget.height - margin
     } else {
         monitor.y + margin
@@ -48,7 +62,10 @@ pub fn release_velocity(samples: &[(f64, i32, i32)]) -> (f64, f64) {
     if seconds <= 0.0 {
         return (0.0, 0.0);
     }
-    (f64::from(last.1 - first.1) / seconds, f64::from(last.2 - first.2) / seconds)
+    (
+        f64::from(last.1 - first.1) / seconds,
+        f64::from(last.2 - first.2) / seconds,
+    )
 }
 
 /// Quartic ease-out: quick to leave, then a long gentle settle. Input is clamped to 0..=1.
@@ -259,7 +276,12 @@ fn slide_to_nearest_corner(app: &AppHandle, state: &MiniState) {
     let scale = monitor.scale_factor();
     let from = (position.x, position.y);
     let to = target_corner(
-        Rect { x: position.x, y: position.y, width: size.width as i32, height: size.height as i32 },
+        Rect {
+            x: position.x,
+            y: position.y,
+            width: size.width as i32,
+            height: size.height as i32,
+        },
         Rect {
             x: area.position.x,
             y: area.position.y,
@@ -349,7 +371,12 @@ pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
 mod tests {
     use super::*;
 
-    const MONITOR: Rect = Rect { x: 0, y: 0, width: 1920, height: 1080 };
+    const MONITOR: Rect = Rect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+    };
 
     /// A release at rest: the corner nearest to where the widget is.
     fn nearest_corner(widget: Rect, monitor: Rect, margin: i32) -> (i32, i32) {
@@ -358,44 +385,81 @@ mod tests {
 
     #[test]
     fn nearest_corner_picks_top_right() {
-        let widget = Rect { x: 1700, y: 40, width: 180, height: 64 };
+        let widget = Rect {
+            x: 1700,
+            y: 40,
+            width: 180,
+            height: 64,
+        };
         assert_eq!(nearest_corner(widget, MONITOR, 16), (1724, 16));
     }
 
     #[test]
     fn nearest_corner_picks_bottom_left() {
-        let widget = Rect { x: 20, y: 1000, width: 180, height: 64 };
+        let widget = Rect {
+            x: 20,
+            y: 1000,
+            width: 180,
+            height: 64,
+        };
         assert_eq!(nearest_corner(widget, MONITOR, 16), (16, 1000));
     }
 
     #[test]
     fn nearest_corner_on_monitor_with_negative_origin() {
-        let monitor = Rect { x: -1920, y: 0, width: 1920, height: 1080 };
-        let widget = Rect { x: -1900, y: 10, width: 180, height: 64 };
+        let monitor = Rect {
+            x: -1920,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        };
+        let widget = Rect {
+            x: -1900,
+            y: 10,
+            width: 180,
+            height: 64,
+        };
         assert_eq!(nearest_corner(widget, monitor, 16), (-1904, 16));
     }
 
-    const WIDGET_AT_TOP_LEFT: Rect = Rect { x: 16, y: 16, width: 200, height: 64 };
+    const WIDGET_AT_TOP_LEFT: Rect = Rect {
+        x: 16,
+        y: 16,
+        width: 200,
+        height: 64,
+    };
 
     #[test]
     fn a_horizontal_throw_crosses_to_the_other_side_on_the_same_row() {
-        assert_eq!(target_corner(WIDGET_AT_TOP_LEFT, MONITOR, 16, (2000.0, 0.0), 500.0), (1704, 16));
+        assert_eq!(
+            target_corner(WIDGET_AT_TOP_LEFT, MONITOR, 16, (2000.0, 0.0), 500.0),
+            (1704, 16)
+        );
     }
 
     #[test]
     fn a_diagonal_throw_goes_to_the_opposite_corner() {
-        assert_eq!(target_corner(WIDGET_AT_TOP_LEFT, MONITOR, 16, (1500.0, 1500.0), 500.0), (1704, 1000));
+        assert_eq!(
+            target_corner(WIDGET_AT_TOP_LEFT, MONITOR, 16, (1500.0, 1500.0), 500.0),
+            (1704, 1000)
+        );
     }
 
     #[test]
     fn a_throw_towards_where_it_already_is_changes_nothing() {
-        assert_eq!(target_corner(WIDGET_AT_TOP_LEFT, MONITOR, 16, (-2000.0, -2000.0), 500.0), (16, 16));
+        assert_eq!(
+            target_corner(WIDGET_AT_TOP_LEFT, MONITOR, 16, (-2000.0, -2000.0), 500.0),
+            (16, 16)
+        );
     }
 
     #[test]
     fn a_slow_release_is_not_a_throw() {
         // Released near the left edge, drifting right slowly: it lands on the nearest corner.
-        assert_eq!(target_corner(WIDGET_AT_TOP_LEFT, MONITOR, 16, (300.0, 0.0), 500.0), (16, 16));
+        assert_eq!(
+            target_corner(WIDGET_AT_TOP_LEFT, MONITOR, 16, (300.0, 0.0), 500.0),
+            (16, 16)
+        );
     }
 
     #[test]

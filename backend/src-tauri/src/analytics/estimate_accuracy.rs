@@ -105,7 +105,9 @@ mod tests {
         let mut db = db_with_estimates();
         let first_category: i32 = db
             .get_conn()
-            .query_row("SELECT id_category FROM projects WHERE id = 1", [], |row| row.get(0))
+            .query_row("SELECT id_category FROM projects WHERE id = 1", [], |row| {
+                row.get(0)
+            })
             .unwrap();
 
         let report = fetch_estimate_accuracy(&mut db, None, None).unwrap();
@@ -118,7 +120,8 @@ mod tests {
     fn a_period_limits_the_sessions_compared() {
         let mut db = db_with_estimates();
 
-        let report = fetch_estimate_accuracy(&mut db, Some("2026-05-01"), Some("2026-05-31")).unwrap();
+        let report =
+            fetch_estimate_accuracy(&mut db, Some("2026-05-01"), Some("2026-05-31")).unwrap();
 
         assert_eq!(item(&report.by_project, 1), (1, 30, 30));
         assert_eq!(item(&report.by_project, 2), (1, 40, 20));

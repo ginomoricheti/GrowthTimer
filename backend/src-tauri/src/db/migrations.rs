@@ -170,12 +170,15 @@ mod tests {
         for (index, migration) in MIGRATIONS.iter().enumerate().take(8) {
             apply(&mut conn, index + 1, *migration).unwrap();
         }
-        conn.execute("UPDATE pomodoros SET minutes = 25", []).unwrap();
+        conn.execute("UPDATE pomodoros SET minutes = 25", [])
+            .unwrap();
 
         migrate(&mut conn).unwrap();
 
         let estimate: Option<i64> = conn
-            .query_row("SELECT estimated_minutes FROM pomodoros", [], |row| row.get(0))
+            .query_row("SELECT estimated_minutes FROM pomodoros", [], |row| {
+                row.get(0)
+            })
             .unwrap();
         assert_eq!(estimate, None);
         assert_eq!(current_version(&conn).unwrap(), LATEST_VERSION);

@@ -116,7 +116,14 @@ fn to_csv(rows: &[SessionRow]) -> Result<Vec<u8>, AppError> {
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer
         .write_record([
-            "date", "minutes", "project", "category", "task", "goal", "note", "estimated_minutes",
+            "date",
+            "minutes",
+            "project",
+            "category",
+            "task",
+            "goal",
+            "note",
+            "estimated_minutes",
             "thoughts",
         ])
         .map_err(|e| internal(&e))?;
@@ -130,7 +137,9 @@ fn to_csv(rows: &[SessionRow]) -> Result<Vec<u8>, AppError> {
                 &spreadsheet_safe(&row.task),
                 &spreadsheet_safe(row.goal.as_deref().unwrap_or("")),
                 &spreadsheet_safe(row.note.as_deref().unwrap_or("")),
-                &row.estimated_minutes.map(|minutes| minutes.to_string()).unwrap_or_default(),
+                &row.estimated_minutes
+                    .map(|minutes| minutes.to_string())
+                    .unwrap_or_default(),
                 &spreadsheet_safe(&row.thoughts.join(THOUGHT_SEPARATOR)),
             ])
             .map_err(|e| internal(&e))?;
@@ -364,7 +373,10 @@ mod tests {
 
             assert!(text.starts_with('\u{FEFF}'));
             let lines: Vec<_> = text.trim_start_matches('\u{FEFF}').lines().collect();
-            assert_eq!(lines[0], "date,minutes,project,category,task,goal,note,estimated_minutes,thoughts");
+            assert_eq!(
+                lines[0],
+                "date,minutes,project,category,task,goal,note,estimated_minutes,thoughts"
+            );
             assert!(lines[1].starts_with("2025-08-27 09:30:00,45,Java,"));
             assert_eq!(lines.len(), 2);
         }
@@ -446,7 +458,10 @@ mod tests {
             )
             .unwrap();
 
-            assert_eq!(json[0]["thoughts"], serde_json::json!(["reply to Ana", "=look up X"]));
+            assert_eq!(
+                json[0]["thoughts"],
+                serde_json::json!(["reply to Ana", "=look up X"])
+            );
             // A cell is only a formula when it starts with one of the trigger characters.
             assert!(csv.contains(",reply to Ana | =look up X"));
             assert!(!csv.contains("forget it") && !csv.contains("not in any session"));
@@ -579,9 +594,15 @@ mod tests {
                 .collect::<Result<_, _>>()
                 .unwrap();
             assert_eq!(restored.len(), 2);
-            assert_eq!((restored[0].0.as_str(), restored[0].1.as_str()), ("linked", "open"));
+            assert_eq!(
+                (restored[0].0.as_str(), restored[0].1.as_str()),
+                ("linked", "open")
+            );
             assert!(restored[0].2.is_some());
-            assert_eq!((restored[1].0.as_str(), restored[1].1.as_str()), ("let go of", "dropped"));
+            assert_eq!(
+                (restored[1].0.as_str(), restored[1].1.as_str()),
+                ("let go of", "dropped")
+            );
         }
 
         #[test]
@@ -617,8 +638,16 @@ mod tests {
             assert_eq!(
                 restored,
                 [
-                    ("open one".to_string(), "open".to_string(), "2026-12-10".to_string()),
-                    ("let go".to_string(), "dropped".to_string(), "2026-12-10".to_string()),
+                    (
+                        "open one".to_string(),
+                        "open".to_string(),
+                        "2026-12-10".to_string()
+                    ),
+                    (
+                        "let go".to_string(),
+                        "dropped".to_string(),
+                        "2026-12-10".to_string()
+                    ),
                 ]
             );
         }

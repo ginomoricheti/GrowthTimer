@@ -16,7 +16,9 @@ pub fn insert_intention(db: &mut Database, text: &str) -> Result<IntentionDTO, A
     conn.execute("INSERT INTO intentions (text) VALUES (?1)", params![text])?;
     let id = conn.last_insert_rowid();
 
-    let day = conn.query_row("SELECT day FROM intentions WHERE id = ?1", [id], |row| row.get(0))?;
+    let day = conn.query_row("SELECT day FROM intentions WHERE id = ?1", [id], |row| {
+        row.get(0)
+    })?;
     Ok(IntentionDTO {
         id: id as i32,
         text,
@@ -99,7 +101,10 @@ mod tests {
 
         for text in ["", "  \n ", &"a".repeat(validation::MAX_THOUGHT_LEN + 1)] {
             assert!(
-                matches!(insert_intention(&mut db, text), Err(AppError::Validation(_))),
+                matches!(
+                    insert_intention(&mut db, text),
+                    Err(AppError::Validation(_))
+                ),
                 "{text:?}"
             );
         }
@@ -142,7 +147,10 @@ mod tests {
     fn carrying_over_moves_an_old_intention_to_today_and_keeps_it_open() {
         let mut db = migrated_db();
         db.get_conn()
-            .execute("INSERT INTO intentions (text, day) VALUES ('old', '2020-01-01')", [])
+            .execute(
+                "INSERT INTO intentions (text, day) VALUES ('old', '2020-01-01')",
+                [],
+            )
             .unwrap();
         let id = fetch_open_intentions(&mut db).unwrap()[0].id;
 
