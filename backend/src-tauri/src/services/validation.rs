@@ -89,18 +89,28 @@ pub fn real_local_datetime(conn: &rusqlite::Connection, value: &str) -> Result<S
 /// A parked thought is a quick line, like a session note.
 pub const MAX_THOUGHT_LEN: usize = 280;
 
-/// A thought to park: trimmed, and it cannot be blank.
-pub fn thought(value: &str) -> Result<String, AppError> {
+/// A quick line of the user's: trimmed, and it cannot be blank or too long.
+fn quick_line(what: &str, value: &str) -> Result<String, AppError> {
     let text = value.trim();
     if text.is_empty() {
-        return Err(AppError::Validation("A thought cannot be empty.".into()));
+        return Err(AppError::Validation(format!("{what} cannot be empty.")));
     }
     if text.chars().count() > MAX_THOUGHT_LEN {
         return Err(AppError::Validation(format!(
-            "A thought cannot be longer than {MAX_THOUGHT_LEN} characters."
+            "{what} cannot be longer than {MAX_THOUGHT_LEN} characters."
         )));
     }
     Ok(text.to_string())
+}
+
+/// A thought to park.
+pub fn thought(value: &str) -> Result<String, AppError> {
+    quick_line("A thought", value)
+}
+
+/// An intention for the day: the same kind of line as a thought.
+pub fn intention(value: &str) -> Result<String, AppError> {
+    quick_line("An intention", value)
 }
 
 /// An id or amount that must be greater than zero.

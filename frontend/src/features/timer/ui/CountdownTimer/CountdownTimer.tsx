@@ -29,6 +29,7 @@ import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionC
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import EstimateField from '../EstimateField/EstimateField';
 import { parseEstimate } from '@/shared/utils/estimates';
+import CarryOverDialog from '../../../intentions/ui/CarryOverDialog/CarryOverDialog';
 import DayReview from '../../../review/ui/DayReview/DayReview';
 import BreakTip from '../BreakTip/BreakTip';
 import ThoughtCapture from '../../../thoughts/ui/ThoughtCapture/ThoughtCapture';
@@ -446,6 +447,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
         <FontAwesomeIcon icon={faMoon} />
       </button>
       <DayReview isOpen={isReviewOpen} onClose={() => setIsReviewOpen(false)} />
+      {/* After an unsaved session from a crash has been dealt with: one question at a time. */}
+      <CarryOverDialog hold={recovered !== null} />
 
       <button
         className={styles.settingsButton}

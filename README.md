@@ -41,6 +41,7 @@ There are installers for Windows, macOS (Apple silicon and Intel) and Linux (App
 * **Detailed Tracking** – Every finished session is recorded with its project, task and goal. Add an optional one-line note about what you got done (it is exported too), and open a task's notes as a timeline from the day details.
 * **System tray** – A tray icon with the time left in its tooltip and a menu to start, pause, resume or reset the timer, show the app or quit, without bringing the window forward.
 * **Global shortcut** – Pick a key combination (Ctrl, Alt or Cmd plus a key) in the settings to start and pause the timer from any app, with the window in the background; it tells you if another app already uses it.
+* **Daily intentions** – A short list of what you mean to do today, in the day review. Nothing is deleted silently: the next day the app asks about each one that was left open, to carry it over or let it go.
 * **End-of-day review** – A button in the corner of the timer opens a look back at today: time per project, how the goals moved, what you wrote down, and the parked thoughts still open.
 * **Focus report** – What the last 7 or 30 days were about: time and top projects, categories and tasks against the period before, the notes you wrote, and an export of it all as a Markdown file.
 * **When you work** – A weekday × hour heatmap of the minutes you worked, counted in the hour each session started. It says when you work, not how well.

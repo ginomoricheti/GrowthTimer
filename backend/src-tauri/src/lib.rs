@@ -102,6 +102,10 @@ pub fn run() {
             commands::get_open_thoughts,
             commands::create_thought,
             commands::set_thought_status,
+            commands::get_intentions,
+            commands::create_intention,
+            commands::set_intention_status,
+            commands::carry_over_intention,
             phase_alert::schedule_phase_alert,
             phase_alert::cancel_phase_alert,
         ])

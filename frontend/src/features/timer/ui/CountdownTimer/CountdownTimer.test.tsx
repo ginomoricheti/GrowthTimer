@@ -27,6 +27,9 @@ vi.mock('../../../thoughts/ui/ThoughtCapture/ThoughtCapture', () => ({
     </>
   ),
 }));
+vi.mock('../../../intentions/ui/CarryOverDialog/CarryOverDialog', () => ({
+  default: ({ hold }: { hold?: boolean }) => <p>{hold ? 'carry over waits' : 'carry over free'}</p>,
+}));
 vi.mock('../../../review/ui/DayReview/DayReview', () => ({
   default: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <p>day review</p> : null),
 }));
@@ -308,6 +311,21 @@ describe('CountdownTimer persistence', () => {
       );
       await waitFor(() => expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull());
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('asking about earlier intentions', () => {
+    it('is free to ask when there is no session to recover', () => {
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(screen.getByText('carry over free')).toBeInTheDocument();
+    });
+
+    it('waits while an unsaved session from a crash is being dealt with', () => {
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(screen.getByText('carry over waits')).toBeInTheDocument();
     });
   });
 

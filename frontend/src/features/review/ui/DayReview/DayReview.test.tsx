@@ -9,6 +9,7 @@ vi.mock('@/shared/context/AppDataContext', () => ({
   usePomodoros: () => ({ pomodoros: data.pomodoros }),
   useProjects: () => ({ projects: data.projects }),
 }));
+vi.mock('../../../intentions/ui/IntentionList/IntentionList', () => ({ default: () => <p>today's intentions</p> }));
 vi.mock('../../../thoughts/ui/ThoughtReview/ThoughtReview', () => ({ default: () => <p>parked thoughts to review</p> }));
 
 const now = new Date();
@@ -70,6 +71,12 @@ describe('DayReview', () => {
 
     expect(screen.getByText('Nothing recorded today yet.')).toBeInTheDocument();
     expect(screen.getByText('parked thoughts to review')).toBeInTheDocument();
+  });
+
+  it('has the intentions of the day at the top', () => {
+    render(<DayReview isOpen onClose={vi.fn()} />);
+
+    expect(screen.getByText("today's intentions")).toBeInTheDocument();
   });
 
   it('closes the day', async () => {

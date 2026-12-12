@@ -4,6 +4,7 @@ pub mod estimates;
 pub mod focus;
 pub mod goals;
 pub mod intelligences;
+pub mod intentions;
 pub mod pomodoros;
 pub mod projects;
 pub mod summary;

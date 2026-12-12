@@ -4,6 +4,7 @@ import { usePomodoros, useProjects } from '@/shared/context/AppDataContext';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
 import dialog from '@/shared/ui/dialog.module.css';
 import { formatDuration } from '@/shared/utils/duration';
+import IntentionList from '../../../intentions/ui/IntentionList/IntentionList';
 import ThoughtReview from '../../../thoughts/ui/ThoughtReview/ThoughtReview';
 import { buildDayReview } from '../../dayReview';
 import styles from './DayReview.module.css';
@@ -35,6 +36,8 @@ const DayReview = ({ isOpen, onClose }: DayReviewProps) => {
       <div className={dialog.wrap}>
         <AnchoredPanel className={`${dialog.panel} ${dialog.scroll}`}>
           <Dialog.Title className={dialog.title}>Your day</Dialog.Title>
+
+          <IntentionList />
 
           {review && review.sessions === 0 && <p className={dialog.text}>Nothing recorded today yet.</p>}
 

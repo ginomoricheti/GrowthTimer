@@ -17,6 +17,8 @@ import type {
   ReportGet,
   TaskPost,
   TaskGet,
+  IntentionGet,
+  IntentionStatus,
   ThoughtGet,
   ThoughtStatus,
 } from '@/shared/types';
@@ -32,10 +34,12 @@ type AppData = {
   summary: ReportGet;
   /** Parked thoughts still open. */
   thoughts: ThoughtGet[];
+  /** Daily intentions still open, the oldest day first. */
+  intentions: IntentionGet[];
 };
 
 type DataKey = keyof AppData;
-const ALL_KEYS: readonly DataKey[] = ['categories', 'catalog', 'projects', 'tasks', 'pomodoros', 'summary', 'thoughts'];
+const ALL_KEYS: readonly DataKey[] = ['categories', 'catalog', 'projects', 'tasks', 'pomodoros', 'summary', 'thoughts', 'intentions'];
 
 /** A command that takes longer than this makes the interface feel slow (Doherty threshold). */
 const SLOW_IPC_MS = 400;
@@ -63,6 +67,7 @@ const loaders: { [K in DataKey]: () => Promise<AppData[K]> } = {
   pomodoros: () => call<PomodoroRecordGet[]>('get_pomodoros', { year: new Date().getFullYear() }),
   summary: () => call<ReportGet>('get_summary_report'),
   thoughts: () => call<ThoughtGet[]>('get_open_thoughts'),
+  intentions: () => call<IntentionGet[]>('get_intentions'),
 };
 
 /**
@@ -76,10 +81,11 @@ const AFFECTS = {
   goalDelete: ['projects', 'pomodoros'],
   task: ['tasks'],
   thought: ['thoughts'],
+  intention: ['intentions'],
   // The catalogue never changes, so it is not part of any reload.
   everything: ['categories', 'projects', 'tasks', 'pomodoros', 'summary'],
   // Saving a session only links thoughts to it, and the open ones stay open; a restore replaces them.
-  restore: ['categories', 'projects', 'tasks', 'pomodoros', 'summary', 'thoughts'],
+  restore: ['categories', 'projects', 'tasks', 'pomodoros', 'summary', 'thoughts', 'intentions'],
 } as const satisfies Record<string, readonly DataKey[]>;
 
 const emptyData: AppData = {
@@ -90,6 +96,7 @@ const emptyData: AppData = {
   pomodoros: [],
   summary: { byProject: [], byCategory: [], byTask: [] },
   thoughts: [],
+  intentions: [],
 };
 
 type AppDataContextType = AppData & {
@@ -116,6 +123,10 @@ type AppDataContextType = AppData & {
   deletePomodoro: (pomodoroId: number) => Promise<void>;
   createThought: (text: string) => Promise<ThoughtGet>;
   setThoughtStatus: (thoughtId: number, status: ThoughtStatus) => Promise<void>;
+  createIntention: (text: string) => Promise<IntentionGet>;
+  setIntentionStatus: (intentionId: number, status: IntentionStatus) => Promise<void>;
+  /** Keeps an open intention: it is now for today. */
+  carryOverIntention: (intentionId: number) => Promise<void>;
   /** Asks for a backup file and replaces all data with it; null if the user cancelled. */
   restoreDatabase: () => Promise<RestoreOutcome | null>;
 };
@@ -129,7 +140,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [refreshing, setRefreshing] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<DataKey, string>>>({});
   // Per dataset, so a newer answer is never overwritten by an older one that arrives late.
-  const latestRequest = useRef<Record<DataKey, number>>({ categories: 0, catalog: 0, projects: 0, tasks: 0, pomodoros: 0, summary: 0, thoughts: 0 });
+  const latestRequest = useRef<Record<DataKey, number>>({ categories: 0, catalog: 0, projects: 0, tasks: 0, pomodoros: 0, summary: 0, thoughts: 0, intentions: 0 });
   const attempted = useRef(new Set<DataKey>());
   const inFlight = useRef(0);
 
@@ -207,6 +218,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       createThought: (text) => mutate<ThoughtGet>('create_thought', { text }, AFFECTS.thought),
       setThoughtStatus: (thoughtId, status) =>
         mutate<void>('set_thought_status', { thoughtId, status }, AFFECTS.thought),
+      createIntention: (text) => mutate<IntentionGet>('create_intention', { text }, AFFECTS.intention),
+      setIntentionStatus: (intentionId, status) =>
+        mutate<void>('set_intention_status', { intentionId, status }, AFFECTS.intention),
+      carryOverIntention: (intentionId) => mutate<void>('carry_over_intention', { intentionId }, AFFECTS.intention),
       restoreDatabase: () => mutate<RestoreOutcome | null>('restore_database', {}, AFFECTS.restore),
     }),
     [data, loading, refreshing, error, refresh, mutate]
@@ -257,6 +272,11 @@ export const usePomodoros = () => {
 export const useThoughts = () => {
   const { thoughts, createThought, setThoughtStatus } = useAppData();
   return { thoughts, createThought, setThoughtStatus };
+};
+
+export const useIntentions = () => {
+  const { intentions, createIntention, setIntentionStatus, carryOverIntention } = useAppData();
+  return { intentions, createIntention, setIntentionStatus, carryOverIntention };
 };
 
 export const useReports = () => {

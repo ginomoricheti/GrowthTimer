@@ -585,6 +585,45 @@ mod tests {
         }
 
         #[test]
+        fn restoring_brings_back_the_daily_intentions() {
+            let dir = tempfile::tempdir().unwrap();
+            let mut source = file_db(dir.path(), "source.db");
+            source
+                .get_conn()
+                .execute_batch(
+                    "
+                    INSERT INTO intentions (text, day) VALUES ('open one', '2026-12-10');
+                    INSERT INTO intentions (text, day, status) VALUES ('let go', '2026-12-10', 'dropped');
+                    ",
+                )
+                .unwrap();
+            let mut live = file_db(dir.path(), "live.db");
+
+            restore_from(
+                &mut live,
+                &dir.path().join("source.db"),
+                &dir.path().join("safety.bak"),
+            )
+            .unwrap();
+
+            let restored: Vec<(String, String, String)> = live
+                .get_conn()
+                .prepare("SELECT text, status, day FROM intentions ORDER BY id")
+                .unwrap()
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            assert_eq!(
+                restored,
+                [
+                    ("open one".to_string(), "open".to_string(), "2026-12-10".to_string()),
+                    ("let go".to_string(), "dropped".to_string(), "2026-12-10".to_string()),
+                ]
+            );
+        }
+
+        #[test]
         fn the_restored_database_still_enforces_foreign_keys() {
             let dir = tempfile::tempdir().unwrap();
             file_db(dir.path(), "source.db");

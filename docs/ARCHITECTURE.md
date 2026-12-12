@@ -89,6 +89,16 @@ time per project, the goals worked on with their overall progress, the notes of 
 parked thoughts through `ThoughtReview`. It is the cheap first version of the review: the guided
 sequence at a set time needs a task lifecycle and a background trigger and is not part of it.
 
+## Daily intentions
+
+`intentions` (text, status `open`/`done`/`dropped`, `day`): a line for the day, separate from tasks
+(labels) and from goals (long-term). The open ones are one more dataset in `AppDataContext`
+(`get_intentions`), added to and decided about in the day review (`IntentionList`). Once its `day` is
+past, an open intention is asked about once per launch (`CarryOverDialog`, held back while an unsaved
+session from a crash is being dealt with): carry it over (`carry_over_intention` moves it to today),
+let it go, or mark it done. "Decide later" leaves it open, and it is asked about again next launch.
+Letting go is a status, not a deletion, and the table is part of backups.
+
 ## End-of-phase alert
 
 The web view throttles its timers while the window is minimized, so the timer's

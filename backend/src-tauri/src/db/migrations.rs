@@ -23,6 +23,7 @@ const MIGRATIONS: &[Migration] = &[
     m008_thoughts,
     m009_session_estimate,
     m010_session_started_at,
+    m011_intentions,
 ];
 
 pub const LATEST_VERSION: usize = MIGRATIONS.len();
@@ -131,6 +132,11 @@ fn m009_session_estimate(tx: &Transaction) -> rusqlite::Result<()> {
 /// When each session started.
 fn m010_session_started_at(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(include_str!("migrations/010_session_started_at.sql"))
+}
+
+/// What the user means to do each day.
+fn m011_intentions(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/011_intentions.sql"))
 }
 
 #[cfg(test)]

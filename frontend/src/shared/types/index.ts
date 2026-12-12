@@ -4,6 +4,7 @@ export * from './CategoryTypes';
 export * from './PomodoroTypes';
 export * from './TaskTypes';
 export * from './ThoughtTypes';
+export * from './IntentionTypes';
 export * from './SummaryTypes';
 export * from './BackupTypes';
 export * from './EstimateTypes';
