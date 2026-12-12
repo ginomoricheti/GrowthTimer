@@ -240,7 +240,7 @@ describe('AppDataProvider', () => {
       await act(() => result.current.restoreDatabase());
 
       expect(reloaded()).toContain('get_open_thoughts');
-      expect(reloaded()).toHaveLength(7);
+      expect(reloaded()).toHaveLength(6); // all but the fixed catalogue
     });
 
     it('keeps the datasets that were not reloaded', async () => {
