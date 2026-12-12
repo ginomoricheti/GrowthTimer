@@ -71,6 +71,16 @@ line read `Work · 24:13` (`+mm:ss` in overtime) within a second. The menu sends
 or "Show" restores the window. "Quit" asks the window to close, so the unsaved-session guard still
 runs. Without a tray (a Linux desktop without one) the error is logged and the app goes on.
 
+## Global shortcut
+
+An optional setting (`globalShortcut`, as `Ctrl+Alt+P`, empty is off) recorded by a field in the
+timer settings. The window sends it to the backend (`useGlobalShortcut` → `set_global_shortcut`),
+and `shortcuts.rs` registers it with `tauri-plugin-global-shortcut`: it requires Ctrl, Alt or Cmd
+(a bare key would be taken from every app), registers the new combination before releasing the old
+one, and reports a combination that another app owns as a validation error. A press sends the same
+`timer-command` as the tray (`timer_control.rs`), so the timer keeps living in the main window and
+works with it minimized.
+
 ## End-of-phase alert
 
 The web view throttles its timers while the window is minimized, so the timer's

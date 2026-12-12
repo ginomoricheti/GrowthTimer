@@ -29,6 +29,8 @@ csv = "1"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2.4.0"
 tauri-plugin-notification = "2"
+# A shortcut that works from any app. Registered from Rust (shortcuts.rs), not from the web view.
+tauri-plugin-global-shortcut = "2"
 
 # A second window would share the pending-session storage with the first and
 # offer to save the running session again (a duplicate). Desktop only.

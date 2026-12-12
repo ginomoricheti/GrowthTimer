@@ -70,6 +70,30 @@ describe('SettingsPopup', () => {
     });
   });
 
+  describe('global shortcut', () => {
+    it('is off by default and is saved once the keys are pressed', async () => {
+      props.onSave.mockClear();
+      render(<SettingsPopup isOpen current={DEFAULT_SETTINGS} {...props} />);
+      expect(screen.getByLabelText(/Start \/ pause from any app/)).toHaveValue('');
+
+      fireEvent.keyDown(screen.getByLabelText(/Start \/ pause from any app/), { code: 'KeyP', key: 'p', ctrlKey: true, altKey: true });
+      await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+      expect(props.onSave).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, globalShortcut: 'Ctrl+Alt+P' });
+    });
+
+    it('starts from the one stored and can be turned off', async () => {
+      props.onSave.mockClear();
+      render(<SettingsPopup isOpen current={{ ...DEFAULT_SETTINGS, globalShortcut: 'Ctrl+Alt+P' }} {...props} />);
+      expect(screen.getByLabelText(/Start \/ pause from any app/)).toHaveValue('Ctrl+Alt+P');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+      await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+      expect(props.onSave).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, globalShortcut: '' });
+    });
+  });
+
   describe('break tips', () => {
     it('are on by default and can be turned off', async () => {
       props.onSave.mockClear();

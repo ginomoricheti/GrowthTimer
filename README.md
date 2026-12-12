@@ -40,6 +40,7 @@ There are installers for Windows, macOS (Apple silicon and Intel) and Linux (App
 * **Intelligences radar** – Each project splits its time over up to three of Gardner's multiple intelligences; the radar draws every project inside the total. It is a way to see *how you split your time*, not a measure of ability.
 * **Detailed Tracking** – Every finished session is recorded with its project, task and goal. Add an optional one-line note about what you got done (it is exported too), and open a task's notes as a timeline from the day details.
 * **System tray** – A tray icon with the time left in its tooltip and a menu to start, pause, resume or reset the timer, show the app or quit, without bringing the window forward.
+* **Global shortcut** – Pick a key combination (Ctrl, Alt or Cmd plus a key) in the settings to start and pause the timer from any app, with the window in the background; it tells you if another app already uses it.
 * **Focus report** – What the last 7 or 30 days were about: time and top projects, categories and tasks against the period before, the notes you wrote, and an export of it all as a Markdown file.
 * **When you work** – A weekday × hour heatmap of the minutes you worked, counted in the hour each session started. It says when you work, not how well.
 * **Break tips** – One short idea during each break (stretch, water, rest your eyes with 20-20-20, step away from screens); never the same twice in a row, and it can be turned off in the settings.

@@ -7,6 +7,7 @@ mod mini_widget;
 mod models;
 mod phase_alert;
 mod services;
+mod shortcuts;
 mod timer_control;
 mod tray;
 mod utils;
@@ -62,6 +63,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(shortcuts::plugin())
         .on_window_event(mini_widget::handle_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::get_categories,
@@ -96,6 +98,7 @@ pub fn run() {
             commands::prevent_sleep,
             commands::allow_sleep,
             commands::restore_main_window,
+            shortcuts::set_global_shortcut,
             commands::get_open_thoughts,
             commands::create_thought,
             commands::set_thought_status,
@@ -115,6 +118,7 @@ pub fn run() {
 
             app.manage(Arc::new(Mutex::new(database)));
 
+            app.manage(shortcuts::Current::default());
             phase_alert::start(app.handle());
 
             // A nicety, like the widget: the app works the same without a tray icon.

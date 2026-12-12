@@ -42,6 +42,8 @@ export type TimerSettings = {
   elasticReminder: number;
   /** A short idea for the break is shown during breaks. */
   breakTips: boolean;
+  /** A shortcut that starts and pauses the timer from any app, as `Ctrl+Alt+P`; empty is off. */
+  globalShortcut: string;
 } & AlarmSettings;
 
 export const DEFAULT_SETTINGS: TimerSettings = {
@@ -54,6 +56,7 @@ export const DEFAULT_SETTINGS: TimerSettings = {
   elasticBreakMax: 30,
   elasticReminder: 15,
   breakTips: true,
+  globalShortcut: '',
   sound: DEFAULT_SOUND,
   volume: 26, // the loudness the alarm always had (see volumeToGain)
   muted: false,
@@ -93,6 +96,10 @@ const remove = (key: string) => {
 const isIntegerIn = (value: unknown, { min, max }: { min: number; max: number }): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
+/** Empty (off) or something short that looks like `Ctrl+Alt+P`; the backend has the last word. */
+const isShortcut = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= 40 && (value === '' || /^[A-Za-z0-9+]+$/.test(value));
+
 const isKnownSound = (value: unknown): value is string => SOUNDS.some((sound) => sound.id === value);
 
 export const loadSettings = (): TimerSettings => {
@@ -119,6 +126,7 @@ export const loadSettings = (): TimerSettings => {
       ? stored.elasticReminder
       : DEFAULT_SETTINGS.elasticReminder,
     breakTips: typeof stored?.breakTips === 'boolean' ? stored.breakTips : DEFAULT_SETTINGS.breakTips,
+    globalShortcut: isShortcut(stored?.globalShortcut) ? stored.globalShortcut : DEFAULT_SETTINGS.globalShortcut,
     sound: isKnownSound(stored?.sound) ? stored.sound : DEFAULT_SETTINGS.sound,
     volume: isIntegerIn(stored?.volume, SETTINGS_LIMITS.volume) ? stored.volume : DEFAULT_SETTINGS.volume,
     muted: typeof stored?.muted === 'boolean' ? stored.muted : DEFAULT_SETTINGS.muted,
@@ -133,6 +141,7 @@ export const isValidSettings = (settings: TimerSettings) =>
   isIntegerIn(settings.preWarning, SETTINGS_LIMITS.preWarning) &&
   typeof settings.elastic === 'boolean' &&
   typeof settings.breakTips === 'boolean' &&
+  isShortcut(settings.globalShortcut) &&
   isIntegerIn(settings.elasticRatio, SETTINGS_LIMITS.elasticRatio) &&
   isIntegerIn(settings.elasticBreakMax, SETTINGS_LIMITS.elasticBreakMax) &&
   isIntegerIn(settings.elasticReminder, SETTINGS_LIMITS.elasticReminder) &&

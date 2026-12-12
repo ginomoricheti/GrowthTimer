@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import useTimerShortcuts from '../../hooks/useTimerShortcuts';
 import useMiniTimerBridge from '../../hooks/useMiniTimerBridge';
+import useGlobalShortcut from '../../hooks/useGlobalShortcut';
 import useDurationAdjust, { adjustedMinutes } from '../../hooks/useDurationAdjust';
 import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
 import {
@@ -111,6 +112,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const focusCapture = useCallback(() => captureInput.current?.focus(), []);
 
   useTimerShortcuts({ isActive, start, stop, reset: resetTimer, onCapture: focusCapture });
+  // Start / pause from any app, as chosen in the settings.
+  useGlobalShortcut(settings.globalShortcut);
 
   // The widget shown while the window is minimized: same actions as the buttons here.
   useMiniTimerBridge({

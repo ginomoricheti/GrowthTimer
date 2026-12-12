@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { SOUNDS, playAlarm } from '../../audio';
 import { SETTINGS_LIMITS, isValidSettings, type TimerSettings } from '../../storage';
 import ThemeSelector from '@/shared/theme/ThemeSelector';
+import ShortcutField from '../ShortcutField/ShortcutField';
 
 interface SettingsPopupProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
   const [muted, setMuted] = useState(current.muted);
   const [preWarning, setPreWarning] = useState(current.preWarning);
   const [breakTips, setBreakTips] = useState(current.breakTips);
+  const [globalShortcut, setGlobalShortcut] = useState(current.globalShortcut);
   const [elastic, setElastic] = useState(current.elastic);
   const [elasticRatio, setElasticRatio] = useState(current.elasticRatio);
   const [elasticBreakMax, setElasticBreakMax] = useState(current.elasticBreakMax);
@@ -43,6 +45,7 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
       muted,
       preWarning,
       breakTips,
+      globalShortcut,
       elastic,
       elasticRatio,
       elasticBreakMax,
@@ -72,6 +75,7 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
     setMuted(current.muted);
     setPreWarning(current.preWarning);
     setBreakTips(current.breakTips);
+    setGlobalShortcut(current.globalShortcut);
     setElastic(current.elastic);
     setElasticRatio(current.elasticRatio);
     setElasticBreakMax(current.elasticBreakMax);
@@ -146,6 +150,11 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
               />
               <small>When work ends you get this much extra time, counted as work, before the break starts.</small>
             </div>
+          </div>
+
+          <div className={styles.section}>
+            <h3>Shortcut</h3>
+            <ShortcutField value={globalShortcut} onChange={setGlobalShortcut} />
           </div>
 
           <div className={styles.section}>

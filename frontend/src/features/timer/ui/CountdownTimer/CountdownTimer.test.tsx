@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS } from '../../storage';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
 import useMiniTimerBridge from '../../hooks/useMiniTimerBridge';
+import useGlobalShortcut from '../../hooks/useGlobalShortcut';
 
 const timer = vi.hoisted(() => ({ workedSeconds: 0 }));
 const addPomodoro = vi.hoisted(() => vi.fn());
@@ -29,6 +30,7 @@ vi.mock('../../../thoughts/ui/ThoughtCapture/ThoughtCapture', () => ({
 vi.mock('../../../thoughts/ui/ThoughtReview/ThoughtReview', () => ({ default: () => <p>thought review</p> }));
 vi.mock('../../hooks/useCloseGuard', () => ({ default: vi.fn(), closeWindow: vi.fn() }));
 vi.mock('../../hooks/useMiniTimerBridge', () => ({ default: vi.fn() }));
+vi.mock('../../hooks/useGlobalShortcut', () => ({ default: vi.fn() }));
 vi.mock('../../hooks/usePomodoroTimer', () => ({
   default: vi.fn(() => ({
     timeLeft: 3000,
@@ -303,6 +305,22 @@ describe('CountdownTimer persistence', () => {
       );
       await waitFor(() => expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull());
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('global shortcut', () => {
+    it('is none until one is chosen', () => {
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(useGlobalShortcut).toHaveBeenLastCalledWith('');
+    });
+
+    it('is the one in the settings', () => {
+      localStorage.setItem('growthtimer.settings', JSON.stringify({ globalShortcut: 'Ctrl+Alt+P' }));
+
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(useGlobalShortcut).toHaveBeenLastCalledWith('Ctrl+Alt+P');
     });
   });
 
