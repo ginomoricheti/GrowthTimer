@@ -62,6 +62,16 @@ always-on-top window (`mini`, page `frontend/mini.html`) shows the time.
   and destroys it with the main window so it cannot keep the process alive.
   The geometry is pure functions with tests; the window code is checked by hand.
 
+## End-of-phase alert
+
+The web view throttles its timers while the window is minimized, so the timer's
+own tick could notice the end of a phase late. While the timer runs, the main
+window tells the backend when the phase ends (`schedule_phase_alert`, with the
+notification text; `cancel_phase_alert` when it stops). `phase_alert.rs` waits on
+its own thread and, at that moment, emits `phase-due` (the timer ticks, so the
+alarm plays on time) and shows an OS notification unless the window is focused.
+Outside Tauri none of this exists and the timer relies on its own tick.
+
 ## Data
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the
