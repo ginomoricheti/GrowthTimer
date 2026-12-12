@@ -32,7 +32,7 @@ import ThoughtCapture from '../../../thoughts/ui/ThoughtCapture/ThoughtCapture';
 import ThoughtReview from '../../../thoughts/ui/ThoughtReview/ThoughtReview';
 import { PomodoroRecordGet } from '@/shared/types';
 import { usePomodoros } from "@/shared/context/AppDataContext";
-import { toLocalDateStr } from '@/shared/utils/date';
+import { toLocalDateStr, toLocalDateTimeStr } from '@/shared/utils/date';
 import { minutesWorkedOn } from '@/shared/utils/pomodoros';
 
 /** Sessions are stored in whole minutes, so shorter ones can't be saved. */
@@ -143,13 +143,17 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
   // Keep the session in progress on disk, so a crash does not lose it.
   const hadWork = useRef(false);
+  // When the block really started, for the session saved at its end.
+  const blockStartedAt = useRef<Date | null>(null);
   useEffect(() => {
     if (sessionWorkedSeconds > 0) {
       savePendingSession(sessionWorkedSeconds);
+      if (!hadWork.current) blockStartedAt.current = new Date(Date.now() - sessionWorkedSeconds * 1000);
       hadWork.current = true;
     } else if (hadWork.current) {
       clearPendingSession();
       hadWork.current = false;
+      blockStartedAt.current = null;
     }
   }, [sessionWorkedSeconds]);
 
@@ -237,6 +241,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       note: note || undefined,
       thoughtIds: capturedThoughts.current,
       estimatedMinutes: parseEstimate(estimate),
+      // A session recovered after a crash does not know when it began.
+      startedAt: !recovered && blockStartedAt.current ? toLocalDateTimeStr(blockStartedAt.current) : undefined,
     });
     capturedThoughts.current = [];
     setEstimate('');

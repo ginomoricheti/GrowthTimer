@@ -95,6 +95,15 @@ exported. How far off the estimates are is derived in SQL (`analytics/estimate_a
 estimated and actual minutes per project and category, over the sessions that had one);
 the interface divides them and only shows a group once it has `MIN_ESTIMATE_SAMPLES` sessions.
 
+## When a session started
+
+`pomodoros.started_at` (local time, like every timestamp) is the real start of the block when the
+app knows it (the timer notes it at the first second of work and sends it with the session) and
+`created_at - minutes` otherwise: sessions that existed before the column and those recovered after a
+crash. That approximation ignores the breaks inside a block. `analytics/time_of_day.rs` counts each
+session's minutes in the weekday and hour it started, for the dashboard's heatmap; the period filter
+still goes by the day the session was saved, like every other report.
+
 ## Data
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the

@@ -39,6 +39,7 @@ There are installers for Windows, macOS (Apple silicon and Intel) and Linux (App
 * **Period filter and comparison** – Look at all time, this year, this quarter, this month or any past quarter, and compare it with the previous period.
 * **Intelligences radar** – Each project splits its time over up to three of Gardner's multiple intelligences; the radar draws every project inside the total. It is a way to see *how you split your time*, not a measure of ability.
 * **Detailed Tracking** – Every finished session is recorded with its project, task and goal. Add an optional one-line note about what you got done (it is exported too), and open a task's notes as a timeline from the day details.
+* **When you work** – A weekday × hour heatmap of the minutes you worked, counted in the hour each session started. It says when you work, not how well.
 * **Estimates** – Say how long you expect a block to take before you start it; the session list and the end-of-session dialog show it next to the real time, and the dashboard shows how far off your plans usually are per project and category (once there are enough sessions to say).
 * **Thought parking** – Jot down an intrusive thought without leaving the timer (press `N`, type, Enter): the timer keeps running. Go through what you parked in the break or when you end the session: done, let go, or left for later.
 * **Export and backup** – Export your sessions to CSV/JSON, back up the database and restore it.

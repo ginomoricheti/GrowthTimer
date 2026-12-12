@@ -17,6 +17,9 @@ pub struct PomodoroCreate {
     pub thought_ids: Vec<i32>,
     /// How long the user expected the block to take, in minutes.
     pub estimated_minutes: Option<i32>,
+    /// When the block really started, local time `YYYY-MM-DD HH:MM:SS`. Left out, it is
+    /// taken as the end minus the minutes worked.
+    pub started_at: Option<String>,
 }
 
 #[derive(Deserialize)]

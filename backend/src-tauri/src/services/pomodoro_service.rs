@@ -97,17 +97,26 @@ pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(
     )?;
 
     let estimated_minutes = validation::estimate(pomodoro.estimated_minutes)?;
+    let started_at = pomodoro
+        .started_at
+        .as_deref()
+        .map(|value| validation::real_local_datetime(conn, value))
+        .transpose()?;
 
     let tx = conn.transaction()?;
     tx.execute(
-        "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal, note, estimated_minutes) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal, note, estimated_minutes, started_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+                 COALESCE(MIN(?7, datetime('now', 'localtime')),
+                          datetime('now', 'localtime', '-' || ?1 || ' minutes')))",
         params![
             session.minutes,
             session.id_project,
             session.id_task,
             session.id_goal,
             session.note,
-            estimated_minutes
+            estimated_minutes,
+            started_at
         ],
     )?;
     let id_pomodoro = tx.last_insert_rowid();
@@ -189,6 +198,7 @@ mod tests {
             note: None,
             thought_ids: Vec::new(),
             estimated_minutes: None,
+            started_at: None,
         }
     }
 
@@ -396,6 +406,86 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap()
+    }
+
+    fn stored_start(db: &mut Database) -> (String, String) {
+        db.get_conn()
+            .query_row(
+                "SELECT started_at, created_at FROM pomodoros ORDER BY id DESC LIMIT 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn a_session_without_a_start_is_taken_to_start_its_minutes_before_it_ended() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(&mut db, &session(90, 1, None, 1)).unwrap();
+
+        let (started_at, created_at) = stored_start(&mut db);
+        let minutes_between: i64 = db
+            .get_conn()
+            .query_row(
+                "SELECT CAST(ROUND((julianday(?1) - julianday(?2)) * 1440) AS INTEGER)",
+                [&created_at, &started_at],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(minutes_between, 90);
+    }
+
+    #[test]
+    fn the_start_the_app_reports_is_kept() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                started_at: Some("2020-05-04 09:15:30".into()),
+                ..session(30, 1, None, 1)
+            },
+        )
+        .unwrap();
+
+        assert_eq!(stored_start(&mut db).0, "2020-05-04 09:15:30");
+    }
+
+    #[test]
+    fn a_start_in_the_future_is_cut_at_the_moment_of_saving() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                started_at: Some("2999-01-01 00:00:00".into()),
+                ..session(30, 1, None, 1)
+            },
+        )
+        .unwrap();
+
+        let (started_at, created_at) = stored_start(&mut db);
+        assert!(started_at <= created_at, "{started_at} {created_at}");
+    }
+
+    #[test]
+    fn a_malformed_or_made_up_start_is_rejected_and_nothing_is_saved() {
+        let mut db = migrated_db();
+        let before = count(&mut db);
+
+        for start in ["yesterday", "2026-04-06", "2026-04-06T10:00:00", "2026-02-31 10:00:00", "2026-04-06 25:00:00", "2026-04-06 10:61:00"] {
+            let result = insert_pomodoro(
+                &mut db,
+                &PomodoroCreate {
+                    started_at: Some(start.into()),
+                    ..session(30, 1, None, 1)
+                },
+            );
+            assert!(matches!(result, Err(AppError::Validation(_))), "{start}");
+        }
+
+        assert_eq!(count(&mut db), before);
     }
 
     #[test]
@@ -657,6 +747,7 @@ mod update_tests {
                 note: None,
                 thought_ids: Vec::new(),
                 estimated_minutes: None,
+            started_at: None,
             },
         );
 
@@ -695,6 +786,7 @@ mod note_tests {
             note: note.map(str::to_string),
             thought_ids: Vec::new(),
             estimated_minutes: None,
+            started_at: None,
         }
     }
 

@@ -50,6 +50,42 @@ pub fn estimate(value: Option<i32>) -> Result<Option<i32>, AppError> {
     Ok(Some(minutes))
 }
 
+/// A local timestamp as the database writes it, `YYYY-MM-DD HH:MM:SS`.
+pub fn local_datetime(value: &str) -> Result<String, AppError> {
+    let invalid = || {
+        AppError::Validation("Time must look like YYYY-MM-DD HH:MM:SS (for example 2026-01-31 09:30:00).".into())
+    };
+    if !value.is_ascii() || value.len() != 19 || value.as_bytes()[10] != b' ' {
+        return Err(invalid());
+    }
+    date(&value[..10]).map_err(|_| invalid())?;
+
+    let time = &value[11..];
+    let digits = |range: std::ops::Range<usize>| time[range].parse::<u32>().ok();
+    let shaped = time.as_bytes()[2] == b':'
+        && time.as_bytes()[5] == b':'
+        && time.bytes().enumerate().all(|(i, b)| i == 2 || i == 5 || b.is_ascii_digit());
+    let in_range = shaped
+        && matches!(digits(0..2), Some(0..=23))
+        && matches!(digits(3..5), Some(0..=59))
+        && matches!(digits(6..8), Some(0..=59));
+    if !in_range {
+        return Err(invalid());
+    }
+    Ok(value.to_string())
+}
+
+/// A local timestamp that exists (`2026-02-31 10:00:00` does not), by asking SQLite.
+pub fn real_local_datetime(conn: &rusqlite::Connection, value: &str) -> Result<String, AppError> {
+    let value = local_datetime(value)?;
+    let canonical: Option<String> =
+        conn.query_row("SELECT datetime(?1)", [&value], |row| row.get(0))?;
+    if canonical.as_deref() != Some(value.as_str()) {
+        return Err(AppError::Validation(format!("{value} is not a real time.")));
+    }
+    Ok(value)
+}
+
 /// A parked thought is a quick line, like a session note.
 pub const MAX_THOUGHT_LEN: usize = 280;
 

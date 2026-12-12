@@ -28,6 +28,8 @@ export interface PomodoroRecordPost {
   thoughtIds?: number[];
   /** How long the block was expected to take, in minutes; left out when not estimated. */
   estimatedMinutes?: number;
+  /** Local time the block really started, 'YYYY-MM-DD HH:MM:SS'; left out when not known. */
+  startedAt?: string;
 }
 
 export interface PomodoroRecordPut extends PomodoroRecordPost {

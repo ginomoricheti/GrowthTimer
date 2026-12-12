@@ -1,8 +1,8 @@
 use super::lock_db;
-use crate::analytics::{activity, estimate_accuracy, summary_report};
+use crate::analytics::{activity, estimate_accuracy, summary_report, time_of_day};
 use crate::db::Database;
 use crate::error::AppError;
-use crate::models::activity::ActivityRow;
+use crate::models::activity::{ActivityRow, TimeOfDayCell};
 use crate::models::estimates::EstimateAccuracy;
 use crate::models::summary::SummaryReport;
 use std::sync::{Arc, Mutex};
@@ -37,4 +37,14 @@ pub fn get_estimate_accuracy(
     to: Option<String>,
 ) -> Result<EstimateAccuracy, AppError> {
     estimate_accuracy::fetch_estimate_accuracy(&mut *lock_db(&db)?, from.as_deref(), to.as_deref())
+}
+
+/// Minutes and sessions per weekday and hour of the day in a period (`YYYY-MM-DD`, included).
+#[tauri::command]
+pub fn get_time_of_day(
+    db: State<'_, Arc<Mutex<Database>>>,
+    from: Option<String>,
+    to: Option<String>,
+) -> Result<Vec<TimeOfDayCell>, AppError> {
+    time_of_day::fetch_time_of_day(&mut *lock_db(&db)?, from.as_deref(), to.as_deref())
 }

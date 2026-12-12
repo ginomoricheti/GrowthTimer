@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CountdownTimer from './CountdownTimer';
@@ -298,10 +298,39 @@ describe('CountdownTimer persistence', () => {
           idGoal: undefined,
           thoughtIds: [],
           estimatedMinutes: undefined,
+          startedAt: undefined,
         })
       );
       await waitFor(() => expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull());
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when the block started', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('sends the moment the work began, not the moment it was saved', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 3, 6, 10, 0, 0) });
+      timer.workedSeconds = 1; // the first second of work: the block starts now
+      const { rerender } = render(<CountdownTimer pomodoros={[]} />);
+      vi.setSystemTime(new Date(2026, 3, 6, 10, 30, 0));
+      timer.workedSeconds = 1800;
+      rerender(<CountdownTimer pomodoros={[]} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'END SESSION' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalledWith(expect.objectContaining({ startedAt: '2026-04-06 09:59:59' })));
+    });
+
+    it('does not claim to know it for a session recovered after a crash', async () => {
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Save it' }));
+
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalledWith(expect.objectContaining({ startedAt: undefined })));
     });
   });
 

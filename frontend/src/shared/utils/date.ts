@@ -17,6 +17,12 @@ export const toLocalDateStr = (d: Date): string => {
   return `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
 };
 
+/** Local date and time as 'YYYY-MM-DD HH:MM:SS', the form the backend stores and accepts. */
+export const toLocalDateTimeStr = (d: Date): string => {
+  const pad = (value: number) => value.toString().padStart(2, '0');
+  return `${toLocalDateStr(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
 /**
  * Parses the timestamps the backend sends. 'YYYY-MM-DD[ HH:MM:SS]' strings are
  * built from their components, i.e. interpreted in the local time zone.

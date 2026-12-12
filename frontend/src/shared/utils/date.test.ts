@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { safeParseDate, toLocalDateStr } from './date';
+import { safeParseDate, toLocalDateStr, toLocalDateTimeStr } from './date';
 
 const originalTz = process.env.TZ;
 
@@ -23,6 +23,18 @@ describe('toLocalDateStr', () => {
   it('keeps 23:59:59 on its day and moves 00:00:00 to the next one', () => {
     expect(toLocalDateStr(new Date(2025, 11, 31, 23, 59, 59))).toBe('2025-12-31');
     expect(toLocalDateStr(new Date(2026, 0, 1, 0, 0, 0))).toBe('2026-01-01');
+  });
+});
+
+describe('toLocalDateTimeStr', () => {
+  it('writes the local time the way the backend does, with zero padding', () => {
+    expect(toLocalDateTimeStr(new Date(2025, 0, 5, 9, 3, 7))).toBe('2025-01-05 09:03:07');
+  });
+
+  it('reads back as the same moment', () => {
+    const moment = new Date(2025, 11, 31, 23, 59, 59);
+
+    expect(safeParseDate(toLocalDateTimeStr(moment)).getTime()).toBe(moment.getTime());
   });
 });
 
