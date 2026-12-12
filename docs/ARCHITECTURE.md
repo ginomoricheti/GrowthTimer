@@ -81,6 +81,14 @@ one, and reports a combination that another app owns as a validation error. A pr
 `timer-command` as the tray (`timer_control.rs`), so the timer keeps living in the main window and
 works with it minimized.
 
+## End-of-day review
+
+`features/review`: a dialog opened from a corner button of the timer. It is built in the interface from
+the year's sessions already loaded (`buildDayReview`, on the same per-day grouping as the heatmap):
+time per project, the goals worked on with their overall progress, the notes of the day, and the open
+parked thoughts through `ThoughtReview`. It is the cheap first version of the review: the guided
+sequence at a set time needs a task lifecycle and a background trigger and is not part of it.
+
 ## End-of-phase alert
 
 The web view throttles its timers while the window is minimized, so the timer's

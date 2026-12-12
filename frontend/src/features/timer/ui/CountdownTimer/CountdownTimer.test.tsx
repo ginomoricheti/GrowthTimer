@@ -27,6 +27,9 @@ vi.mock('../../../thoughts/ui/ThoughtCapture/ThoughtCapture', () => ({
     </>
   ),
 }));
+vi.mock('../../../review/ui/DayReview/DayReview', () => ({
+  default: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <p>day review</p> : null),
+}));
 vi.mock('../../../thoughts/ui/ThoughtReview/ThoughtReview', () => ({ default: () => <p>thought review</p> }));
 vi.mock('../../hooks/useCloseGuard', () => ({ default: vi.fn(), closeWindow: vi.fn() }));
 vi.mock('../../hooks/useMiniTimerBridge', () => ({ default: vi.fn() }));
@@ -305,6 +308,17 @@ describe('CountdownTimer persistence', () => {
       );
       await waitFor(() => expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull());
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('day review', () => {
+    it('opens from its button', async () => {
+      render(<CountdownTimer pomodoros={[]} />);
+      expect(screen.queryByText('day review')).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Review your day' }));
+
+      expect(screen.getByText('day review')).toBeInTheDocument();
     });
   });
 

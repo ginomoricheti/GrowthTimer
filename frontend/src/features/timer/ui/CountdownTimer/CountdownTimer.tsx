@@ -1,6 +1,6 @@
 import styles from './CountdownTimer.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
+import { faGear, faMoon, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
@@ -29,6 +29,7 @@ import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionC
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import EstimateField from '../EstimateField/EstimateField';
 import { parseEstimate } from '@/shared/utils/estimates';
+import DayReview from '../../../review/ui/DayReview/DayReview';
 import BreakTip from '../BreakTip/BreakTip';
 import ThoughtCapture from '../../../thoughts/ui/ThoughtCapture/ThoughtCapture';
 import ThoughtReview from '../../../thoughts/ui/ThoughtReview/ThoughtReview';
@@ -50,6 +51,7 @@ interface CountdownTimerProps {
 const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState(false);
+  const [isReviewOpen, setIsReviewOpen] = useState(false);
 
   const [settings, setSettings] = useState(loadSettings);
   const { workTime, breakTime } = settings;
@@ -434,6 +436,16 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       {isBreak && status !== 'idle' && settings.breakTips && <BreakTip previous={lastTip.current} onShow={rememberTip} />}
 
       {isBreak && <ThoughtReview />}
+
+      <button
+        className={`${styles.settingsButton} ${styles.dayButton}`}
+        onClick={() => setIsReviewOpen(true)}
+        aria-label="Review your day"
+        title="Review your day"
+      >
+        <FontAwesomeIcon icon={faMoon} />
+      </button>
+      <DayReview isOpen={isReviewOpen} onClose={() => setIsReviewOpen(false)} />
 
       <button
         className={styles.settingsButton}
