@@ -49,7 +49,12 @@ const SessionRow = ({ entry, index = 0 }: { entry: DayEntry; index?: number }) =
         {entry.note && <span className="block break-words text-xs italic text-(color:--text-muted)">{entry.note}</span>}
       </span>
       <span className="flex items-center gap-2">
-        <span className="text-(color:--text-muted)">{formatDuration(entry.minutes)}</span>
+        <span className="text-(color:--text-muted)">
+          {formatDuration(entry.minutes)}
+          {entry.estimatedMinutes !== null && (
+            <span className="ml-1.5 text-xs">(est. {formatDuration(entry.estimatedMinutes)})</span>
+          )}
+        </span>
         {entry.taskId > 0 && (
           <button
             type="button"

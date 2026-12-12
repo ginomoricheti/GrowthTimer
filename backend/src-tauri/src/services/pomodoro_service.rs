@@ -96,16 +96,39 @@ pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(
         pomodoro.note.as_deref(),
     )?;
 
-    conn.execute(
-        "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal, note) VALUES (?1, ?2, ?3, ?4, ?5)",
+    let estimated_minutes = validation::estimate(pomodoro.estimated_minutes)?;
+    let started_at = pomodoro
+        .started_at
+        .as_deref()
+        .map(|value| validation::real_local_datetime(conn, value))
+        .transpose()?;
+
+    let tx = conn.transaction()?;
+    tx.execute(
+        "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal, note, estimated_minutes, started_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+                 COALESCE(MIN(?7, datetime('now', 'localtime')),
+                          datetime('now', 'localtime', '-' || ?1 || ' minutes')))",
         params![
             session.minutes,
             session.id_project,
             session.id_task,
             session.id_goal,
-            session.note
+            session.note,
+            estimated_minutes,
+            started_at
         ],
     )?;
+    let id_pomodoro = tx.last_insert_rowid();
+
+    // A thought belongs to the first session saved after it; one already linked stays where it is.
+    let mut link =
+        tx.prepare("UPDATE thoughts SET id_pomodoro = ?1 WHERE id = ?2 AND id_pomodoro IS NULL")?;
+    for thought_id in &pomodoro.thought_ids {
+        link.execute(params![id_pomodoro, thought_id])?;
+    }
+    drop(link);
+    tx.commit()?;
 
     Ok(())
 }
@@ -154,6 +177,7 @@ pub fn delete_pomodoro(db: &mut Database, pomodoro_id: i32) -> Result<(), AppErr
 mod tests {
     use super::*;
     use crate::db::migrations;
+    use crate::services::thought_service;
 
     fn migrated_db() -> Database {
         let mut db = Database::new_in_memory().unwrap();
@@ -173,6 +197,9 @@ mod tests {
             id_goal,
             id_task,
             note: None,
+            thought_ids: Vec::new(),
+            estimated_minutes: None,
+            started_at: None,
         }
     }
 
@@ -293,6 +320,269 @@ mod tests {
             insert_pomodoro(&mut db, &session(30, 0, Some(1), 1)),
             Err(AppError::Validation(_))
         ));
+    }
+
+    fn thought_session(thought_ids: Vec<i32>) -> PomodoroCreate {
+        PomodoroCreate {
+            thought_ids,
+            ..session(30, 1, None, 1)
+        }
+    }
+
+    fn linked_session(db: &mut Database, thought_id: i32) -> Option<i64> {
+        db.get_conn()
+            .query_row(
+                "SELECT id_pomodoro FROM thoughts WHERE id = ?1",
+                [thought_id],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn the_thoughts_parked_during_a_session_are_linked_to_it() {
+        let mut db = migrated_db();
+        let first = thought_service::insert_thought(&mut db, "first").unwrap();
+        let second = thought_service::insert_thought(&mut db, "second").unwrap();
+        let unrelated = thought_service::insert_thought(&mut db, "unrelated").unwrap();
+
+        insert_pomodoro(&mut db, &thought_session(vec![first.id, second.id])).unwrap();
+
+        let session_id: i64 = db
+            .get_conn()
+            .query_row("SELECT MAX(id) FROM pomodoros", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(linked_session(&mut db, first.id), Some(session_id));
+        assert_eq!(linked_session(&mut db, second.id), Some(session_id));
+        assert_eq!(linked_session(&mut db, unrelated.id), None);
+    }
+
+    #[test]
+    fn a_thought_already_linked_stays_with_its_first_session() {
+        let mut db = migrated_db();
+        let thought = thought_service::insert_thought(&mut db, "mine").unwrap();
+        insert_pomodoro(&mut db, &thought_session(vec![thought.id])).unwrap();
+        let first = linked_session(&mut db, thought.id);
+
+        insert_pomodoro(&mut db, &thought_session(vec![thought.id])).unwrap();
+
+        assert_eq!(linked_session(&mut db, thought.id), first);
+    }
+
+    #[test]
+    fn a_session_that_fails_links_nothing() {
+        let mut db = migrated_db();
+        let thought = thought_service::insert_thought(&mut db, "stays free").unwrap();
+
+        let result = insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                minutes: 0,
+                ..thought_session(vec![thought.id])
+            },
+        );
+
+        assert!(result.is_err());
+        assert_eq!(linked_session(&mut db, thought.id), None);
+    }
+
+    #[test]
+    fn deleting_a_session_keeps_its_thoughts() {
+        let mut db = migrated_db();
+        let thought = thought_service::insert_thought(&mut db, "survives").unwrap();
+        insert_pomodoro(&mut db, &thought_session(vec![thought.id])).unwrap();
+        let session_id = linked_session(&mut db, thought.id).unwrap() as i32;
+
+        delete_pomodoro(&mut db, session_id).unwrap();
+
+        assert_eq!(linked_session(&mut db, thought.id), None);
+        assert_eq!(
+            thought_service::fetch_open_thoughts(&mut db).unwrap().len(),
+            1
+        );
+    }
+
+    fn stored_estimate(db: &mut Database) -> Option<i32> {
+        db.get_conn()
+            .query_row(
+                "SELECT estimated_minutes FROM pomodoros ORDER BY id DESC LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
+    fn stored_start(db: &mut Database) -> (String, String) {
+        db.get_conn()
+            .query_row(
+                "SELECT started_at, created_at FROM pomodoros ORDER BY id DESC LIMIT 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn a_session_without_a_start_is_taken_to_start_its_minutes_before_it_ended() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(&mut db, &session(90, 1, None, 1)).unwrap();
+
+        let (started_at, created_at) = stored_start(&mut db);
+        let minutes_between: i64 = db
+            .get_conn()
+            .query_row(
+                "SELECT CAST(ROUND((julianday(?1) - julianday(?2)) * 1440) AS INTEGER)",
+                [&created_at, &started_at],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(minutes_between, 90);
+    }
+
+    #[test]
+    fn the_start_the_app_reports_is_kept() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                started_at: Some("2020-05-04 09:15:30".into()),
+                ..session(30, 1, None, 1)
+            },
+        )
+        .unwrap();
+
+        assert_eq!(stored_start(&mut db).0, "2020-05-04 09:15:30");
+    }
+
+    #[test]
+    fn a_start_in_the_future_is_cut_at_the_moment_of_saving() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                started_at: Some("2999-01-01 00:00:00".into()),
+                ..session(30, 1, None, 1)
+            },
+        )
+        .unwrap();
+
+        let (started_at, created_at) = stored_start(&mut db);
+        assert!(started_at <= created_at, "{started_at} {created_at}");
+    }
+
+    #[test]
+    fn a_malformed_or_made_up_start_is_rejected_and_nothing_is_saved() {
+        let mut db = migrated_db();
+        let before = count(&mut db);
+
+        for start in [
+            "yesterday",
+            "2026-04-06",
+            "2026-04-06T10:00:00",
+            "2026-02-31 10:00:00",
+            "2026-04-06 25:00:00",
+            "2026-04-06 10:61:00",
+        ] {
+            let result = insert_pomodoro(
+                &mut db,
+                &PomodoroCreate {
+                    started_at: Some(start.into()),
+                    ..session(30, 1, None, 1)
+                },
+            );
+            assert!(matches!(result, Err(AppError::Validation(_))), "{start}");
+        }
+
+        assert_eq!(count(&mut db), before);
+    }
+
+    #[test]
+    fn a_session_without_an_estimate_stores_none() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(&mut db, &session(30, 1, None, 1)).unwrap();
+
+        assert_eq!(stored_estimate(&mut db), None);
+    }
+
+    #[test]
+    fn the_estimate_is_stored_and_listed_with_the_session() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                estimated_minutes: Some(25),
+                ..session(40, 1, None, 1)
+            },
+        )
+        .unwrap();
+
+        assert_eq!(stored_estimate(&mut db), Some(25));
+        let year: i32 = db
+            .get_conn()
+            .query_row(
+                "SELECT CAST(strftime('%Y', 'now', 'localtime') AS INTEGER)",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let listed = fetch_pomodoros_of_year(&mut db, year).unwrap();
+        assert_eq!(listed.last().unwrap().estimated_minutes, Some(25));
+    }
+
+    #[test]
+    fn an_impossible_estimate_is_rejected_and_nothing_is_saved() {
+        let mut db = migrated_db();
+        let before = count(&mut db);
+
+        for estimate in [0, -5, validation::MAX_SESSION_MINUTES + 1] {
+            let result = insert_pomodoro(
+                &mut db,
+                &PomodoroCreate {
+                    estimated_minutes: Some(estimate),
+                    ..session(30, 1, None, 1)
+                },
+            );
+            assert!(matches!(result, Err(AppError::Validation(_))), "{estimate}");
+        }
+
+        assert_eq!(count(&mut db), before);
+    }
+
+    #[test]
+    fn editing_a_session_keeps_its_estimate() {
+        let mut db = migrated_db();
+        insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                estimated_minutes: Some(25),
+                ..session(40, 1, None, 1)
+            },
+        )
+        .unwrap();
+        let id: i32 = db
+            .get_conn()
+            .query_row("SELECT MAX(id) FROM pomodoros", [], |row| row.get(0))
+            .unwrap();
+
+        update_pomodoro(
+            &mut db,
+            &PomodoroUpdate {
+                id,
+                minutes: 45,
+                id_project: 1,
+                id_goal: None,
+                id_task: 1,
+                note: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(stored_estimate(&mut db), Some(25));
     }
 
     #[test]
@@ -470,6 +760,9 @@ mod update_tests {
                 id_goal: Some(2),
                 id_task: 1,
                 note: None,
+                thought_ids: Vec::new(),
+                estimated_minutes: None,
+                started_at: None,
             },
         );
 
@@ -506,6 +799,9 @@ mod note_tests {
             id_goal: None,
             id_task: 1,
             note: note.map(str::to_string),
+            thought_ids: Vec::new(),
+            estimated_minutes: None,
+            started_at: None,
         }
     }
 

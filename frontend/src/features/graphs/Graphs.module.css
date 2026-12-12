@@ -29,13 +29,18 @@
   grid-column: span 4;
 }
 
+.wide {
+  grid-column: span 12;
+}
+
 @media (max-width: 900px) {
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .radar,
   .trend,
-  .third {
+  .third,
+  .wide {
     grid-column: span 12;
   }
 }

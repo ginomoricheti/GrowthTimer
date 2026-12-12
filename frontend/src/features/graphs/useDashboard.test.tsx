@@ -28,7 +28,7 @@ describe('useDashboard', () => {
     const { result } = renderHook(() => useDashboard(range, null));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
-    for (const command of ['get_summary_report', 'get_intelligence_summary', 'get_intelligence_summary_by_project', 'get_activity']) {
+    for (const command of ['get_summary_report', 'get_intelligence_summary', 'get_intelligence_summary_by_project', 'get_activity', 'get_estimate_accuracy', 'get_time_of_day']) {
       expect(invoke).toHaveBeenCalledWith(command, { from: '2026-12-01', to: '2026-12-09' });
     }
     expect(result.current.current?.activity[0].minutes).toBe(60);

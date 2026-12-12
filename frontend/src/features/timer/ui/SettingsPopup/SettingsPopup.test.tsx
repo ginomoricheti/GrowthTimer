@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import SettingsPopup from './SettingsPopup';
 import { DEFAULT_SETTINGS } from '../../storage';
 
-vi.mock('react-toastify', () => ({ toast: { warning: vi.fn() } }));
+const toastWarning = vi.hoisted(() => vi.fn());
+vi.mock('react-toastify', () => ({ toast: { warning: toastWarning } }));
 vi.mock('@/shared/theme/ThemeSelector', () => ({ default: () => null }));
 const playAlarm = vi.hoisted(() => vi.fn());
 vi.mock('../../audio', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../audio')>()), playAlarm }));
@@ -66,6 +67,94 @@ describe('SettingsPopup', () => {
       expect(screen.getByRole('button', { name: 'Preview the alarm sound' })).toBeDisabled();
       expect(screen.getByLabelText('Alarm sound:')).toBeDisabled();
       expect(screen.getByLabelText(/Volume/)).toBeDisabled();
+    });
+  });
+
+  describe('global shortcut', () => {
+    it('is off by default and is saved once the keys are pressed', async () => {
+      props.onSave.mockClear();
+      render(<SettingsPopup isOpen current={DEFAULT_SETTINGS} {...props} />);
+      expect(screen.getByLabelText(/Start \/ pause from any app/)).toHaveValue('');
+
+      fireEvent.keyDown(screen.getByLabelText(/Start \/ pause from any app/), { code: 'KeyP', key: 'p', ctrlKey: true, altKey: true });
+      await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+      expect(props.onSave).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, globalShortcut: 'Ctrl+Alt+P' });
+    });
+
+    it('starts from the one stored and can be turned off', async () => {
+      props.onSave.mockClear();
+      render(<SettingsPopup isOpen current={{ ...DEFAULT_SETTINGS, globalShortcut: 'Ctrl+Alt+P' }} {...props} />);
+      expect(screen.getByLabelText(/Start \/ pause from any app/)).toHaveValue('Ctrl+Alt+P');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+      await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+      expect(props.onSave).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, globalShortcut: '' });
+    });
+  });
+
+  describe('break tips', () => {
+    it('are on by default and can be turned off', async () => {
+      props.onSave.mockClear();
+      render(<SettingsPopup isOpen current={DEFAULT_SETTINGS} {...props} />);
+      expect(screen.getByLabelText(/idea for the break/)).toBeChecked();
+
+      await userEvent.click(screen.getByLabelText(/idea for the break/));
+      await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+      expect(props.onSave).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, breakTips: false });
+    });
+  });
+
+  describe('elastic timer', () => {
+    const open = (current = DEFAULT_SETTINGS) => render(<SettingsPopup isOpen current={current} {...props} />);
+
+    it('is off by default, with its options disabled', () => {
+      open();
+
+      expect(screen.getByLabelText(/Keep counting/)).not.toBeChecked();
+      expect(screen.getByLabelText(/for each minute of break/)).toBeDisabled();
+      expect(screen.getByLabelText(/Longest break/)).toBeDisabled();
+      expect(screen.getByLabelText(/Remind me/)).toBeDisabled();
+    });
+
+    it('saves it on, with the ratio, the longest break and the reminder', async () => {
+      props.onSave.mockClear();
+      open();
+
+      await userEvent.click(screen.getByLabelText(/Keep counting/));
+      fireEvent.change(screen.getByLabelText(/for each minute of break/), { target: { value: '4' } });
+      fireEvent.change(screen.getByLabelText(/Longest break/), { target: { value: '20' } });
+      fireEvent.change(screen.getByLabelText(/Remind me/), { target: { value: '0' } });
+      await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+      expect(props.onSave).toHaveBeenCalledWith({
+        ...DEFAULT_SETTINGS,
+        elastic: true,
+        elasticRatio: 4,
+        elasticBreakMax: 20,
+        elasticReminder: 0,
+      });
+    });
+
+    it('starts from what is stored', () => {
+      open({ ...DEFAULT_SETTINGS, elastic: true, elasticRatio: 8 });
+
+      expect(screen.getByLabelText(/Keep counting/)).toBeChecked();
+      expect(screen.getByLabelText(/for each minute of break/)).toHaveValue(8);
+    });
+
+    it('refuses a ratio outside the limits and says so', async () => {
+      props.onSave.mockClear();
+      toastWarning.mockClear();
+      open();
+
+      fireEvent.change(screen.getByLabelText(/for each minute of break/), { target: { value: '1' } });
+      await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+      expect(props.onSave).not.toHaveBeenCalled();
+      expect(toastWarning).toHaveBeenCalledWith(expect.stringContaining('elastic'));
     });
   });
 });

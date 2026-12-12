@@ -207,6 +207,11 @@
   color: inherit;
   font-size: 22px;
 }
+/* The same corner button, on the other side. */
+.dayButton {
+  right: auto;
+  left: 0;
+}
 @media (prefers-reduced-motion: reduce) {
   .start,
   .stop,

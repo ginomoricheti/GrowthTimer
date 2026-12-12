@@ -12,6 +12,14 @@ pub struct PomodoroCreate {
     pub id_task: i32,
     /// What the session got done; optional, short.
     pub note: Option<String>,
+    /// Thoughts parked while the session ran; they now belong to it.
+    #[serde(default)]
+    pub thought_ids: Vec<i32>,
+    /// How long the user expected the block to take, in minutes.
+    pub estimated_minutes: Option<i32>,
+    /// When the block really started, local time `YYYY-MM-DD HH:MM:SS`. Left out, it is
+    /// taken as the end minus the minutes worked.
+    pub started_at: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -36,6 +44,7 @@ pub struct PomodoroDTO {
     pub goal_id: Option<i32>,
     pub task: TaskDTO,
     pub note: Option<String>,
+    pub estimated_minutes: Option<i32>,
 }
 
 /// One session of a task that has a note, for the task's timeline.

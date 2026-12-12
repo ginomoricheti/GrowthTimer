@@ -1,0 +1,45 @@
+.heatmap {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  table-layout: fixed;
+}
+
+.caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.hour {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  text-align: left;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.weekday {
+  width: 2.25rem;
+  padding-right: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.cell {
+  height: 22px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) calc(var(--level) * 100%), var(--surface-2));
+}
+
+.empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}

@@ -20,6 +20,10 @@ const MIGRATIONS: &[Migration] = &[
     m005_intelligences,
     m006_session_note,
     m007_goal_due_date,
+    m008_thoughts,
+    m009_session_estimate,
+    m010_session_started_at,
+    m011_intentions,
 ];
 
 pub const LATEST_VERSION: usize = MIGRATIONS.len();
@@ -115,6 +119,26 @@ fn m007_goal_due_date(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(include_str!("migrations/007_goal_due_date.sql"))
 }
 
+/// Thought parking.
+fn m008_thoughts(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/008_thoughts.sql"))
+}
+
+/// An optional estimate on each session.
+fn m009_session_estimate(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/009_session_estimate.sql"))
+}
+
+/// When each session started.
+fn m010_session_started_at(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/010_session_started_at.sql"))
+}
+
+/// What the user means to do each day.
+fn m011_intentions(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/011_intentions.sql"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -137,6 +161,48 @@ mod tests {
         assert_eq!(count(&conn, "tasks"), 14);
         assert_eq!(count(&conn, "projects"), 1, "example project");
         assert_eq!(count(&conn, "pomodoros"), 1, "example session");
+    }
+
+    #[test]
+    fn sessions_from_before_estimates_have_none() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        for (index, migration) in MIGRATIONS.iter().enumerate().take(8) {
+            apply(&mut conn, index + 1, *migration).unwrap();
+        }
+        conn.execute("UPDATE pomodoros SET minutes = 25", [])
+            .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        let estimate: Option<i64> = conn
+            .query_row("SELECT estimated_minutes FROM pomodoros", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(estimate, None);
+        assert_eq!(current_version(&conn).unwrap(), LATEST_VERSION);
+    }
+
+    #[test]
+    fn earlier_sessions_get_a_start_approximated_from_their_end() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        for (index, migration) in MIGRATIONS.iter().enumerate().take(9) {
+            apply(&mut conn, index + 1, *migration).unwrap();
+        }
+        conn.execute(
+            "UPDATE pomodoros SET minutes = 90, created_at = '2026-04-06 10:30:00'",
+            [],
+        )
+        .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        let started_at: String = conn
+            .query_row("SELECT started_at FROM pomodoros", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(started_at, "2026-04-06 09:00:00");
     }
 
     #[test]

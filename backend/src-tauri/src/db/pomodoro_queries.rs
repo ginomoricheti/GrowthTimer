@@ -20,7 +20,8 @@ pub fn get_pomodoros_of_year(conn: &Connection, year: i32) -> Result<Vec<Pomodor
                COALESCE(tt.total_minutes, 0),
                p.id_project,
                p.id_goal,
-               p.note
+               p.note,
+               p.estimated_minutes
         FROM pomodoros p
         JOIN projects pr ON p.id_project = pr.id
         JOIN tasks t ON p.id_task = t.id
@@ -40,6 +41,7 @@ pub fn get_pomodoros_of_year(conn: &Connection, year: i32) -> Result<Vec<Pomodor
                 project: row.get(3)?,
                 goal_id: row.get(9)?,
                 note: row.get(10)?,
+                estimated_minutes: row.get(11)?,
                 task: TaskDTO {
                     id: row.get(4)?,
                     name: row.get(5)?,

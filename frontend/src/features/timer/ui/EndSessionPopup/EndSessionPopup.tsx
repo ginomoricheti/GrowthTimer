@@ -7,6 +7,8 @@ import { useProjects, useTasks } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
 import dialog from '@/shared/ui/dialog.module.css';
+import { formatDuration } from '@/shared/utils/duration';
+import ThoughtReview from '../../../thoughts/ui/ThoughtReview/ThoughtReview';
 
 export type EndSessionData = {
   project: ProjectGet;
@@ -21,6 +23,10 @@ type EndSessionPopupProps = {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: (data: EndSessionData) => void | Promise<void>;
+  /** What the block took, to set beside the estimate. */
+  workedMinutes?: number;
+  /** What the user expected it to take, when they said. */
+  estimatedMinutes?: number;
 };
 
 const projectOption = (project: ProjectGet): OptionType => ({
@@ -31,7 +37,7 @@ const projectOption = (project: ProjectGet): OptionType => ({
 const goalOption = (goal: GoalGet): OptionType => ({ value: goal.id, label: goal.title });
 const taskOption = (task: TaskGet): OptionType => ({ value: task.id, label: task.name, color: task.color });
 
-const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) => {
+const EndSessionPopup = ({ isOpen, onClose, onConfirm, workedMinutes, estimatedMinutes }: EndSessionPopupProps) => {
   const [selectedProject, setSelectedProject] = useState<ProjectGet | null>(null);
   const [selectedGoal, setSelectedGoal] = useState<GoalGet | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<number>(0);
@@ -95,6 +101,12 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
         <AnchoredPanel className={dialog.panel}>
           <Dialog.Title className={dialog.title}>End session</Dialog.Title>
 
+          {estimatedMinutes !== undefined && workedMinutes !== undefined && (
+            <p className={dialog.text}>
+              You expected {formatDuration(estimatedMinutes)} and worked {formatDuration(workedMinutes)}.
+            </p>
+          )}
+
           <SelectorCreatable
             label="Projects"
             items={projects}
@@ -145,6 +157,8 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
               }}
             />
           </div>
+
+          <ThoughtReview />
 
           <div className={dialog.actions}>
             <button

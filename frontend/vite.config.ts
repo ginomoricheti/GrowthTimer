@@ -14,6 +14,15 @@ export default defineConfig({
       '@': path.resolve(__dirname, 'src')
     }
   },
+  build: {
+    rollupOptions: {
+      // The app, and the small widget window that shows the timer while it is minimized.
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        mini: path.resolve(__dirname, 'mini.html'),
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

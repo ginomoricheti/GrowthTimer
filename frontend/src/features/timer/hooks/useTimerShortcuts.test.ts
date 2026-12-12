@@ -41,6 +41,30 @@ describe('useTimerShortcuts', () => {
     expect(running.reset).not.toHaveBeenCalled();
   });
 
+  it('N goes to the thought field, whether the timer runs or not, and is not typed there', () => {
+    for (const isActive of [false, true]) {
+      const onCapture = vi.fn();
+      const { unmount } = renderHook(() => useTimerShortcuts({ isActive, ...controls(), onCapture }));
+
+      const notPrevented = press('KeyN');
+
+      expect(onCapture).toHaveBeenCalledTimes(1);
+      expect(notPrevented).toBe(false);
+      unmount();
+    }
+  });
+
+  it('N is ignored while typing, and does nothing without a field to go to', () => {
+    const onCapture = vi.fn();
+    const { unmount } = renderHook(() => useTimerShortcuts({ isActive: false, ...controls(), onCapture }));
+    press('KeyN', {}, document.body.appendChild(document.createElement('input')));
+    expect(onCapture).not.toHaveBeenCalled();
+    unmount();
+
+    renderHook(() => useTimerShortcuts({ isActive: false, ...controls() }));
+    expect(press('KeyN')).toBe(true);
+  });
+
   it('keeps Space from scrolling the page', () => {
     renderHook(() => useTimerShortcuts({ isActive: false, ...controls() }));
 

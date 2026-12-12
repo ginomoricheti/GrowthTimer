@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'react-toastify';
@@ -24,9 +24,11 @@ const tasks: TaskGet[] = [{ id: 2, name: 'Study', totalTimeMinutes: 0 }];
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 
 const createTask = vi.hoisted(() => vi.fn());
+const thoughts = vi.hoisted(() => ({ open: [] as { id: number; text: string; date: string }[], setStatus: vi.fn() }));
 vi.mock('@/shared/context/AppDataContext', () => ({
   useProjects: () => ({ projects, activeProjects: projects }),
   useTasks: () => ({ tasks, createTask }),
+  useThoughts: () => ({ thoughts: thoughts.open, setThoughtStatus: thoughts.setStatus }),
 }));
 
 // react-select is heavy to drive in jsdom; the popup logic only needs "pick an option".
@@ -57,11 +59,11 @@ vi.mock('../Selector/SelectorCreatable', () => ({
   ),
 }));
 
-const renderPopup = (isOpen = true) => {
+const renderPopup = (isOpen = true, estimate: { workedMinutes?: number; estimatedMinutes?: number } = {}) => {
   const onConfirm = vi.fn();
   const onClose = vi.fn();
   const ui = (open: boolean) => (
-    <EndSessionPopup isOpen={open} onClose={onClose} onConfirm={onConfirm} />
+    <EndSessionPopup isOpen={open} onClose={onClose} onConfirm={onConfirm} {...estimate} />
   );
   const view = render(ui(isOpen));
   return { onConfirm, onClose, rerenderWith: (open: boolean) => view.rerender(ui(open)) };
@@ -247,5 +249,55 @@ describe('EndSessionPopup validation', () => {
     // The previous task is gone too: a project alone is not enough.
     await pick('Projects: Java');
     expect(confirmButton()).toBeDisabled();
+  });
+});
+
+describe('EndSessionPopup thought review', () => {
+  beforeEach(() => {
+    thoughts.open = [{ id: 1, text: 'reply to Ana', date: '2026-12-12 10:00:00' }];
+    thoughts.setStatus.mockReset().mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    thoughts.open = [];
+  });
+
+  it('lists the parked thoughts and resolves one without closing the popup', async () => {
+    const { onClose } = renderPopup();
+
+    expect(screen.getByText('reply to Ana')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as done: reply to Ana' }));
+
+    expect(thoughts.setStatus).toHaveBeenCalledWith(1, 'done');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('lets a thought go', async () => {
+    renderPopup();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Let go of: reply to Ana' }));
+
+    expect(thoughts.setStatus).toHaveBeenCalledWith(1, 'dropped');
+  });
+
+  it('shows nothing when there is nothing parked', () => {
+    thoughts.open = [];
+    renderPopup();
+
+    expect(screen.queryByText('Parked thoughts')).not.toBeInTheDocument();
+  });
+});
+
+describe('EndSessionPopup estimate', () => {
+  it('sets what was expected beside what was worked', () => {
+    renderPopup(true, { workedMinutes: 45, estimatedMinutes: 30 });
+
+    expect(screen.getByText('You expected 30m and worked 45m.')).toBeInTheDocument();
+  });
+
+  it('says nothing when there was no estimate', () => {
+    renderPopup(true, { workedMinutes: 45 });
+
+    expect(screen.queryByText(/You expected/)).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,21 @@
+.capture {
+  display: block;
+  width: min(100%, 26rem);
+  box-sizing: border-box;
+  margin: 0 auto 16px;
+  padding: 8px 14px;
+  font-size: 0.875rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+}
+
+.capture::placeholder {
+  color: var(--text-muted);
+}
+
+.capture:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

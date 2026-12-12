@@ -1,10 +1,12 @@
 import styles from './CountdownTimer.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
+import { faGear, faMoon, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import useTimerShortcuts from '../../hooks/useTimerShortcuts';
+import useMiniTimerBridge from '../../hooks/useMiniTimerBridge';
+import useGlobalShortcut from '../../hooks/useGlobalShortcut';
 import useDurationAdjust, { adjustedMinutes } from '../../hooks/useDurationAdjust';
 import useCloseGuard, { closeWindow } from '../../hooks/useCloseGuard';
 import {
@@ -25,9 +27,16 @@ import RollingDigits from '../RollingDigits/RollingDigits';
 import SessionComplete from '../SessionComplete/SessionComplete';
 import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionCompletion';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
+import EstimateField from '../EstimateField/EstimateField';
+import { parseEstimate } from '@/shared/utils/estimates';
+import CarryOverDialog from '../../../intentions/ui/CarryOverDialog/CarryOverDialog';
+import DayReview from '../../../review/ui/DayReview/DayReview';
+import BreakTip from '../BreakTip/BreakTip';
+import ThoughtCapture from '../../../thoughts/ui/ThoughtCapture/ThoughtCapture';
+import ThoughtReview from '../../../thoughts/ui/ThoughtReview/ThoughtReview';
 import { PomodoroRecordGet } from '@/shared/types';
 import { usePomodoros } from "@/shared/context/AppDataContext";
-import { toLocalDateStr } from '@/shared/utils/date';
+import { toLocalDateStr, toLocalDateTimeStr } from '@/shared/utils/date';
 import { minutesWorkedOn } from '@/shared/utils/pomodoros';
 
 /** Sessions are stored in whole minutes, so shorter ones can't be saved. */
@@ -43,9 +52,15 @@ interface CountdownTimerProps {
 const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState(false);
+  const [isReviewOpen, setIsReviewOpen] = useState(false);
 
   const [settings, setSettings] = useState(loadSettings);
   const { workTime, breakTime } = settings;
+  // The tip of the last break, so the next one is a different one.
+  const lastTip = useRef<string | null>(null);
+  const rememberTip = useCallback((tip: string) => {
+    lastTip.current = tip;
+  }, []);
 
   // Work that a previous run left unsaved (crash, killed process): offered again
   // before anything else, since the new timer starts from zero.
@@ -80,6 +95,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     isActive,
     isBreak,
     isWrapUp,
+    isOvertime,
     status,
     start,
     stop,
@@ -87,14 +103,36 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     keepGoing,
     reset: resetTimer,
     workedSeconds: sessionWorkedSeconds,
+    phaseEndsAt,
+    remainingMs,
   } = usePomodoroTimer(settings);
 
-  useTimerShortcuts({ isActive, start, stop, reset: resetTimer });
+  // Thoughts parked during this block: they belong to the session saved at its end.
+  // How long the user expects this block to take, as typed; optional.
+  const [estimate, setEstimate] = useState('');
+  const captureInput = useRef<HTMLInputElement>(null);
+  const capturedThoughts = useRef<number[]>([]);
+  const focusCapture = useCallback(() => captureInput.current?.focus(), []);
+
+  useTimerShortcuts({ isActive, start, stop, reset: resetTimer, onCapture: focusCapture });
+  // Start / pause from any app, as chosen in the settings.
+  useGlobalShortcut(settings.globalShortcut);
+
+  // The widget shown while the window is minimized: same actions as the buttons here.
+  useMiniTimerBridge({
+    status,
+    isBreak,
+    isWrapUp,
+    isOvertime,
+    phaseEndsAt,
+    remainingMs,
+    onCommand: (command) => (command === 'reset' ? resetTimer() : isActive ? stop() : start()),
+  });
 
   // The length of the phase about to start can be changed in place (wheel over the
   // timer, + / - keys); a phase in progress keeps the length it started with.
   const phaseMinutes = isBreak ? breakTime : workTime;
-  const atPhaseStart = status === 'idle' || (status === 'paused' && timeLeft === phaseMinutes * 60);
+  const atPhaseStart = status === 'idle' || (status === 'paused' && !isOvertime && timeLeft === phaseMinutes * 60);
   const [adjustedTo, setAdjustedTo] = useState<number | null>(null);
   const adjustedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(adjustedTimer.current), []);
@@ -119,13 +157,17 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
   // Keep the session in progress on disk, so a crash does not lose it.
   const hadWork = useRef(false);
+  // When the block really started, for the session saved at its end.
+  const blockStartedAt = useRef<Date | null>(null);
   useEffect(() => {
     if (sessionWorkedSeconds > 0) {
       savePendingSession(sessionWorkedSeconds);
+      if (!hadWork.current) blockStartedAt.current = new Date(Date.now() - sessionWorkedSeconds * 1000);
       hadWork.current = true;
     } else if (hadWork.current) {
       clearPendingSession();
       hadWork.current = false;
+      blockStartedAt.current = null;
     }
   }, [sessionWorkedSeconds]);
 
@@ -136,7 +178,17 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   // Colour is not the only signal of the phase: it is also written out (and
   // announced to screen readers when it changes).
   const phaseLabel =
-    status === 'idle' ? 'Ready' : status === 'paused' ? 'Paused' : isBreak ? 'Break' : isWrapUp ? 'Wrap up' : 'Work';
+    status === 'idle'
+      ? 'Ready'
+      : status === 'paused'
+        ? 'Paused'
+        : isBreak
+          ? 'Break'
+          : isOvertime
+            ? 'Overtime'
+            : isWrapUp
+              ? 'Wrap up'
+              : 'Work';
   const minutesLeft = Math.floor(timeLeft / 60);
   const secondsLeft = timeLeft % 60;
 
@@ -211,7 +263,13 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       idTask: Number(task),
       idGoal: goal?.id,
       note: note || undefined,
+      thoughtIds: capturedThoughts.current,
+      estimatedMinutes: parseEstimate(estimate),
+      // A session recovered after a crash does not know when it began.
+      startedAt: !recovered && blockStartedAt.current ? toLocalDateTimeStr(blockStartedAt.current) : undefined,
     });
+    capturedThoughts.current = [];
+    setEstimate('');
     setCompletion(
       buildCompletion({
         minutes: workedMinutes,
@@ -247,6 +305,11 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
   return (
     <>
+      <ThoughtCapture
+        inputRef={captureInput}
+        onCaptured={(thought) => capturedThoughts.current.push(thought.id)}
+      />
+
       <div className={styles.timerBox}>
         <h3 className={styles.dateTitle}>
           {`${day} ${dayOfMonth} of ${nameMont}`} | <span key={ctime} className={styles.fadeIn}>{ctime}</span>
@@ -261,8 +324,9 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           className={styles.timerDisplay}
           role="timer"
           onWheel={onWheel}
-          aria-label={`${minutesLeft} minutes ${secondsLeft} seconds left`}
+          aria-label={`${minutesLeft} minutes ${secondsLeft} seconds ${isOvertime ? 'of overtime' : 'left'}`}
         >
+          {isOvertime && <span className={styles.colon} aria-hidden="true">+</span>}
           <RollingDigits value={minutesLeft} />
           <span className={styles.colon} aria-hidden="true">:</span>
           <RollingDigits value={secondsLeft} />
@@ -304,6 +368,12 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           </div>
         )}
 
+        {isOvertime && isActive && (
+          <div className={styles.wrapUpActions}>
+            <button onClick={startBreak}>Take break</button>
+          </div>
+        )}
+
         <button className={styles.offButton} onClick={handleOpenEndSession}>
           END SESSION
         </button>
@@ -314,6 +384,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           isOpen={isPopupOpen}
           onClose={() => setIsPopupOpen(false)}
           onConfirm={handleEndSession}
+          workedMinutes={unsavedMinutes}
+          estimatedMinutes={parseEstimate(estimate)}
         />
 
         <ConfirmDialog
@@ -359,6 +431,24 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           current={settings}
         />
       </div>
+
+      <EstimateField value={estimate} onChange={setEstimate} />
+
+      {isBreak && status !== 'idle' && settings.breakTips && <BreakTip previous={lastTip.current} onShow={rememberTip} />}
+
+      {isBreak && <ThoughtReview />}
+
+      <button
+        className={`${styles.settingsButton} ${styles.dayButton}`}
+        onClick={() => setIsReviewOpen(true)}
+        aria-label="Review your day"
+        title="Review your day"
+      >
+        <FontAwesomeIcon icon={faMoon} />
+      </button>
+      <DayReview isOpen={isReviewOpen} onClose={() => setIsReviewOpen(false)} />
+      {/* After an unsaved session from a crash has been dealt with: one question at a time. */}
+      <CarryOverDialog hold={recovered !== null} />
 
       <button
         className={styles.settingsButton}

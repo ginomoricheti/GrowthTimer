@@ -12,6 +12,9 @@ import SkillRadar from "./ui/SkillRadar/SkillRadar";
 import TrendChart from "./ui/TrendChart/TrendChart";
 import ProjectTimeChart from "./ui/ProjectTimeChart/ProjectTimeChart";
 import GoalProgress from "./ui/GoalProgress/GoalProgress";
+import EstimateAccuracy from "./ui/EstimateAccuracy/EstimateAccuracy";
+import TimeOfDayHeatmap from "./ui/TimeOfDayHeatmap/TimeOfDayHeatmap";
+import FocusReport from "./ui/FocusReport/FocusReport";
 import PeriodFilter from "./ui/PeriodFilter/PeriodFilter";
 import { activityTotals, alignTo, bucketKindFor, bucketMinutes, bucketMinutesByProject, changePercent, makeBuckets, periodBounds } from "./activity";
 import { defaultChoice, resolvePeriod, type PeriodChoice } from "./period";
@@ -125,6 +128,15 @@ export const Graphs = ({ data }: GraphsProps) => {
         </Panel>
         <Panel title="Goals in progress" subtitle="Closest to done first" className={styles.radar}>
           <GoalProgress projects={projects} />
+        </Panel>
+        <Panel title="Focus report" subtitle="What the last week or month was about" className={styles.wide}>
+          <FocusReport />
+        </Panel>
+        <Panel title="When you work" subtitle={`By weekday and hour a session started, ${period.label}`} className={styles.wide}>
+          <TimeOfDayHeatmap cells={current?.timeOfDay ?? []} />
+        </Panel>
+        <Panel title="Your estimates" subtitle={`Actual against expected time, ${period.label}`} className={styles.wide}>
+          <EstimateAccuracy data={current?.estimates} />
         </Panel>
         <Panel title="By category" className={styles.third}>
           <SecondaryChart data={report.byCategory} chartKey="byCat" />

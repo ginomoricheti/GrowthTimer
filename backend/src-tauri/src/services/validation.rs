@@ -36,6 +36,88 @@ pub fn note(value: Option<&str>) -> Result<Option<String>, AppError> {
     Ok(Some(text.to_string()))
 }
 
+/// An optional estimate for a session, in minutes: positive and no longer than a session can be.
+pub fn estimate(value: Option<i32>) -> Result<Option<i32>, AppError> {
+    let Some(minutes) = value else {
+        return Ok(None);
+    };
+    let minutes = positive("Estimate", minutes)?;
+    if minutes > MAX_SESSION_MINUTES {
+        return Err(AppError::Validation(format!(
+            "An estimate cannot be longer than {MAX_SESSION_MINUTES} minutes."
+        )));
+    }
+    Ok(Some(minutes))
+}
+
+/// A local timestamp as the database writes it, `YYYY-MM-DD HH:MM:SS`.
+pub fn local_datetime(value: &str) -> Result<String, AppError> {
+    let invalid = || {
+        AppError::Validation(
+            "Time must look like YYYY-MM-DD HH:MM:SS (for example 2026-01-31 09:30:00).".into(),
+        )
+    };
+    if !value.is_ascii() || value.len() != 19 || value.as_bytes()[10] != b' ' {
+        return Err(invalid());
+    }
+    date(&value[..10]).map_err(|_| invalid())?;
+
+    let time = &value[11..];
+    let digits = |range: std::ops::Range<usize>| time[range].parse::<u32>().ok();
+    let shaped = time.as_bytes()[2] == b':'
+        && time.as_bytes()[5] == b':'
+        && time
+            .bytes()
+            .enumerate()
+            .all(|(i, b)| i == 2 || i == 5 || b.is_ascii_digit());
+    let in_range = shaped
+        && matches!(digits(0..2), Some(0..=23))
+        && matches!(digits(3..5), Some(0..=59))
+        && matches!(digits(6..8), Some(0..=59));
+    if !in_range {
+        return Err(invalid());
+    }
+    Ok(value.to_string())
+}
+
+/// A local timestamp that exists (`2026-02-31 10:00:00` does not), by asking SQLite.
+pub fn real_local_datetime(conn: &rusqlite::Connection, value: &str) -> Result<String, AppError> {
+    let value = local_datetime(value)?;
+    let canonical: Option<String> =
+        conn.query_row("SELECT datetime(?1)", [&value], |row| row.get(0))?;
+    if canonical.as_deref() != Some(value.as_str()) {
+        return Err(AppError::Validation(format!("{value} is not a real time.")));
+    }
+    Ok(value)
+}
+
+/// A parked thought is a quick line, like a session note.
+pub const MAX_THOUGHT_LEN: usize = 280;
+
+/// A quick line of the user's: trimmed, and it cannot be blank or too long.
+fn quick_line(what: &str, value: &str) -> Result<String, AppError> {
+    let text = value.trim();
+    if text.is_empty() {
+        return Err(AppError::Validation(format!("{what} cannot be empty.")));
+    }
+    if text.chars().count() > MAX_THOUGHT_LEN {
+        return Err(AppError::Validation(format!(
+            "{what} cannot be longer than {MAX_THOUGHT_LEN} characters."
+        )));
+    }
+    Ok(text.to_string())
+}
+
+/// A thought to park.
+pub fn thought(value: &str) -> Result<String, AppError> {
+    quick_line("A thought", value)
+}
+
+/// An intention for the day: the same kind of line as a thought.
+pub fn intention(value: &str) -> Result<String, AppError> {
+    quick_line("An intention", value)
+}
+
 /// An id or amount that must be greater than zero.
 pub fn positive(field: &str, value: i32) -> Result<i32, AppError> {
     if value <= 0 {

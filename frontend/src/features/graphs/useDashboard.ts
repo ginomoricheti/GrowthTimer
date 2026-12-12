@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useAppData } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
-import type { ActivityRow, IntelligenceProjectItem, IntelligenceSummaryItem, ReportGet } from '@/shared/types';
+import type {
+  ActivityRow,
+  EstimateAccuracy,
+  IntelligenceProjectItem,
+  IntelligenceSummaryItem,
+  ReportGet,
+  TimeOfDayCell,
+} from '@/shared/types';
 import type { DateRange } from './period';
 
 /** Everything the dashboard shows for one period. */
@@ -11,6 +18,8 @@ export interface PeriodData {
   intelligences: IntelligenceSummaryItem[];
   byProject: IntelligenceProjectItem[];
   activity: ActivityRow[];
+  estimates: EstimateAccuracy;
+  timeOfDay: TimeOfDayCell[];
 }
 
 type State = {
@@ -23,13 +32,15 @@ type State = {
 
 const fetchPeriod = async (range: DateRange): Promise<PeriodData> => {
   const args = { from: range.from, to: range.to };
-  const [report, intelligences, byProject, activity] = await Promise.all([
+  const [report, intelligences, byProject, activity, estimates, timeOfDay] = await Promise.all([
     invoke<ReportGet>('get_summary_report', args),
     invoke<IntelligenceSummaryItem[]>('get_intelligence_summary', args),
     invoke<IntelligenceProjectItem[]>('get_intelligence_summary_by_project', args),
     invoke<ActivityRow[]>('get_activity', args),
+    invoke<EstimateAccuracy>('get_estimate_accuracy', args),
+    invoke<TimeOfDayCell[]>('get_time_of_day', args),
   ]);
-  return { report, intelligences, byProject, activity };
+  return { report, intelligences, byProject, activity, estimates, timeOfDay };
 };
 
 /**

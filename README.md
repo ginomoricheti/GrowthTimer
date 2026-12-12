@@ -39,6 +39,16 @@ There are installers for Windows, macOS (Apple silicon and Intel) and Linux (App
 * **Period filter and comparison** – Look at all time, this year, this quarter, this month or any past quarter, and compare it with the previous period.
 * **Intelligences radar** – Each project splits its time over up to three of Gardner's multiple intelligences; the radar draws every project inside the total. It is a way to see *how you split your time*, not a measure of ability.
 * **Detailed Tracking** – Every finished session is recorded with its project, task and goal. Add an optional one-line note about what you got done (it is exported too), and open a task's notes as a timeline from the day details.
+* **System tray** – A tray icon with the time left in its tooltip and a menu to start, pause, resume or reset the timer, show the app or quit, without bringing the window forward.
+* **Global shortcut** – Pick a key combination (Ctrl, Alt or Cmd plus a key) in the settings to start and pause the timer from any app, with the window in the background; it tells you if another app already uses it.
+* **Daily intentions** – A short list of what you mean to do today, in the day review. Nothing is deleted silently: the next day the app asks about each one that was left open, to carry it over or let it go.
+* **End-of-day review** – A button in the corner of the timer opens a look back at today: time per project, how the goals moved, what you wrote down, and the parked thoughts still open.
+* **Focus report** – What the last 7 or 30 days were about: time and top projects, categories and tasks against the period before, the notes you wrote, and an export of it all as a Markdown file.
+* **When you work** – A weekday × hour heatmap of the minutes you worked, counted in the hour each session started. It says when you work, not how well.
+* **Break tips** – One short idea during each break (stretch, water, rest your eyes with 20-20-20, step away from screens); never the same twice in a row, and it can be turned off in the settings.
+* **Elastic timer** (optional) – When the work time is up the timer keeps counting in quiet overtime, still as work, until you take the break; the break is proportional to what you worked (with a minimum, a maximum and an optional reminder).
+* **Estimates** – Say how long you expect a block to take before you start it; the session list and the end-of-session dialog show it next to the real time, and the dashboard shows how far off your plans usually are per project and category (once there are enough sessions to say).
+* **Thought parking** – Jot down an intrusive thought without leaving the timer (press `N`, type, Enter): the timer keeps running. Go through what you parked in the break or when you end the session: done, let go, or left for later.
 * **Export and backup** – Export your sessions to CSV/JSON, back up the database and restore it.
 * **Doesn't lose work** – Closing the window with an unsaved session asks first, and if the app ever dies unexpectedly it offers to save those minutes on the next launch.
 

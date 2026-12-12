@@ -40,6 +40,8 @@ const baseFixtures: Record<string, unknown> = {
   get_tasks: [{ id: 1, name: 'Read', totalTimeMinutes: 0 }],
   get_pomodoros: [],
   get_summary_report: { byProject: [], byCategory: [], byTask: [] },
+  get_open_thoughts: [],
+  get_intentions: [],
 };
 
 /** Answers each command with `fixtures[command]`; a `rejectWith` entry makes it throw instead. */
@@ -68,7 +70,7 @@ describe('AppDataProvider', () => {
     expect(result.current.projects).toHaveLength(1);
     expect(result.current.tasks).toHaveLength(1);
     expect(result.current.error).toBeNull();
-    expect(vi.mocked(invoke)).toHaveBeenCalledTimes(6);
+    expect(vi.mocked(invoke)).toHaveBeenCalledTimes(8);
   });
 
   it('asks the backend only for the current year of sessions', async () => {
@@ -182,7 +184,7 @@ describe('AppDataProvider', () => {
 
   describe('reloading only what a change can affect', () => {
     const loadedProvider = async () => {
-      answerWith({ ...baseFixtures, create_goal: goal, create_task: { id: 2, name: 'Write', totalTimeMinutes: 0 }, create_pomodoro: null });
+      answerWith({ ...baseFixtures, create_goal: goal, create_task: { id: 2, name: 'Write', totalTimeMinutes: 0 }, create_pomodoro: null, create_thought: { id: 5, text: 'x', date: '' }, set_thought_status: null, create_intention: { id: 9, text: 'x', day: '2026-12-12' }, set_intention_status: null, carry_over_intention: null });
       const hook = renderHook(() => useAppData(), { wrapper });
       await waitFor(() => expect(hook.result.current.loading).toBe(false));
       vi.mocked(invoke).mockClear();
@@ -213,6 +215,53 @@ describe('AppDataProvider', () => {
       await act(() => result.current.addPomodoro({ minutes: 30, idProject: 1, idTask: 1 }));
 
       expect(reloaded()).toEqual(['get_categories', 'get_pomodoros', 'get_projects', 'get_summary_report', 'get_tasks']);
+    });
+
+    it('a parked thought reloads the thoughts and nothing else', async () => {
+      const { result } = await loadedProvider();
+
+      await act(() => result.current.createThought('look up X'));
+
+      expect(reloaded()).toEqual(['get_open_thoughts']);
+      expect(callsTo('create_thought')).toEqual([['create_thought', { text: 'look up X' }]]);
+    });
+
+    it('resolving a thought sends its new status and reloads the thoughts', async () => {
+      const { result } = await loadedProvider();
+
+      await act(() => result.current.setThoughtStatus(5, 'dropped'));
+
+      expect(callsTo('set_thought_status')).toEqual([['set_thought_status', { thoughtId: 5, status: 'dropped' }]]);
+      expect(reloaded()).toEqual(['get_open_thoughts']);
+    });
+
+    it('a new intention reloads the intentions and nothing else', async () => {
+      const { result } = await loadedProvider();
+
+      await act(() => result.current.createIntention('finish the report'));
+
+      expect(callsTo('create_intention')).toEqual([['create_intention', { text: 'finish the report' }]]);
+      expect(reloaded()).toEqual(['get_intentions']);
+    });
+
+    it('deciding about an intention sends the decision and reloads only the intentions', async () => {
+      const { result } = await loadedProvider();
+
+      await act(() => result.current.setIntentionStatus(9, 'dropped'));
+      await act(() => result.current.carryOverIntention(9));
+
+      expect(callsTo('set_intention_status')).toEqual([['set_intention_status', { intentionId: 9, status: 'dropped' }]]);
+      expect(callsTo('carry_over_intention')).toEqual([['carry_over_intention', { intentionId: 9 }]]);
+      expect(reloaded()).toEqual(['get_intentions', 'get_intentions']);
+    });
+
+    it('a restore reloads everything, the parked thoughts included', async () => {
+      const { result } = await loadedProvider();
+
+      await act(() => result.current.restoreDatabase());
+
+      expect(reloaded()).toContain('get_open_thoughts');
+      expect(reloaded()).toHaveLength(7); // all but the fixed catalogue
     });
 
     it('keeps the datasets that were not reloaded', async () => {

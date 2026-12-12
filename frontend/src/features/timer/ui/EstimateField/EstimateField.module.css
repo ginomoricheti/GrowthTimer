@@ -1,0 +1,24 @@
+.estimate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.estimate input {
+  width: 4.5rem;
+  padding: 4px 8px;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.estimate input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

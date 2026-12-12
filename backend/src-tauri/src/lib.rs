@@ -3,8 +3,13 @@ mod commands;
 mod config;
 mod db;
 mod error;
+mod mini_widget;
 mod models;
+mod phase_alert;
 mod services;
+mod shortcuts;
+mod timer_control;
+mod tray;
 mod utils;
 
 use config::{backup_db, get_db_path, restrict_to_owner};
@@ -36,7 +41,20 @@ fn init_database(app: &tauri::App) -> Result<Database, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    // Registered first, as the plugin requires. Opening the app again brings the
+    // running window forward instead of starting a second one.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    }));
+
+    builder
         .plugin(
             tauri_plugin_log::Builder::default()
                 .level(log::LevelFilter::Info)
@@ -44,6 +62,9 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(shortcuts::plugin())
+        .on_window_event(mini_widget::handle_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::get_categories,
             commands::get_tasks,
@@ -67,11 +88,26 @@ pub fn run() {
             commands::get_intelligence_summary,
             commands::get_intelligence_summary_by_project,
             commands::get_activity,
+            commands::get_estimate_accuracy,
+            commands::get_time_of_day,
+            commands::get_focus_report,
+            commands::export_focus_markdown,
             commands::export_sessions,
             commands::backup_database,
             commands::restore_database,
             commands::prevent_sleep,
             commands::allow_sleep,
+            commands::restore_main_window,
+            shortcuts::set_global_shortcut,
+            commands::get_open_thoughts,
+            commands::create_thought,
+            commands::set_thought_status,
+            commands::get_intentions,
+            commands::create_intention,
+            commands::set_intention_status,
+            commands::carry_over_intention,
+            phase_alert::schedule_phase_alert,
+            phase_alert::cancel_phase_alert,
         ])
         .setup(|app| {
             log::info!("Running app...");
@@ -85,6 +121,20 @@ pub fn run() {
             });
 
             app.manage(Arc::new(Mutex::new(database)));
+
+            app.manage(shortcuts::Current::default());
+            phase_alert::start(app.handle());
+
+            // A nicety, like the widget: the app works the same without a tray icon.
+            #[cfg(desktop)]
+            if let Err(error) = tray::create(app.handle()) {
+                log::warn!("Could not create the tray icon: {error}");
+            }
+
+            // A nicety: the app works the same without the widget.
+            if let Err(error) = mini_widget::create(app.handle()) {
+                log::warn!("Could not create the timer widget: {error}");
+            }
 
             Ok(())
         })
