@@ -5,6 +5,7 @@ mod db;
 mod error;
 mod mini_widget;
 mod models;
+mod phase_alert;
 mod services;
 mod utils;
 
@@ -58,6 +59,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .on_window_event(mini_widget::handle_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::get_categories,
@@ -88,6 +90,8 @@ pub fn run() {
             commands::prevent_sleep,
             commands::allow_sleep,
             commands::restore_main_window,
+            phase_alert::schedule_phase_alert,
+            phase_alert::cancel_phase_alert,
         ])
         .setup(|app| {
             log::info!("Running app...");
@@ -101,6 +105,8 @@ pub fn run() {
             });
 
             app.manage(Arc::new(Mutex::new(database)));
+
+            phase_alert::start(app.handle());
 
             // A nicety: the app works the same without the widget.
             if let Err(error) = mini_widget::create(app.handle()) {

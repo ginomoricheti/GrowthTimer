@@ -519,3 +519,57 @@ describe('usePomodoroTimer', () => {
     });
   });
 });
+
+describe('usePomodoroTimer phase alert', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('Audio', AudioStub);
+    vi.mocked(invoke).mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    played.length = 0;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('schedules the end of the running phase on the backend and cancels it when paused', () => {
+    const { result } = setup(1, 2);
+    const startedAt = Date.now();
+
+    act(() => result.current.start());
+    expect(invoke).toHaveBeenCalledWith('schedule_phase_alert', {
+      endsAtMs: startedAt + 60_000,
+      title: 'Time for a break',
+      body: 'Your work phase is over.',
+    });
+
+    act(() => result.current.stop());
+    expect(invoke).toHaveBeenLastCalledWith('cancel_phase_alert');
+  });
+
+  it('announces the break ending once the work phase is over', () => {
+    const { result } = setup(1, 2);
+    act(() => result.current.start());
+
+    tick(60);
+
+    expect(invoke).toHaveBeenLastCalledWith('schedule_phase_alert', {
+      endsAtMs: Date.now() + 120_000,
+      title: 'Break over',
+      body: 'Time to get back to work.',
+    });
+  });
+
+  it('says to wrap up when the work phase is followed by a wrap-up', () => {
+    const { result } = setup(1, 2, 30);
+
+    act(() => result.current.start());
+
+    expect(invoke).toHaveBeenCalledWith(
+      'schedule_phase_alert',
+      expect.objectContaining({ title: 'Work phase over' })
+    );
+  });
+});

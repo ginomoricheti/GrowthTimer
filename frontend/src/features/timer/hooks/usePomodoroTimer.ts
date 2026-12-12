@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { playAlarm, playPreWarning } from '../audio';
+import usePhaseAlert from './usePhaseAlert';
 import { DEFAULT_SETTINGS, type TimerSettings } from '../storage';
 import { invoke } from '@tauri-apps/api/core';
 import { toast } from 'react-toastify';
@@ -167,15 +168,24 @@ const usePomodoroTimer = (props: UsePomodoroTimerProps) => {
     dispatch({ type: 'durations', durations });
   }, [durations]);
 
+  const tickNow = useCallback(() => dispatch({ type: 'tick', now: Date.now(), durations }), [durations]);
+
   useEffect(() => {
     if (state.status !== 'running') return;
 
-    const interval = setInterval(
-      () => dispatch({ type: 'tick', now: Date.now(), durations }),
-      TICK_MS
-    );
+    const interval = setInterval(tickNow, TICK_MS);
     return () => clearInterval(interval);
-  }, [state.status, durations]);
+  }, [state.status, tickNow]);
+
+  // The tick can be throttled while the window is minimized; the backend says when the phase is over.
+  usePhaseAlert({
+    running: state.status === 'running',
+    phaseEndsAt: state.phaseEndsAt,
+    isBreak: state.isBreak,
+    isWrapUp: state.wrapUp,
+    hasWrapUp: durations.wrapUpMs > 0,
+    onDue: tickNow,
+  });
 
   // Read when a sound plays, so a changed sound, volume or mute applies to the next one
   // without restarting anything.
