@@ -40,6 +40,8 @@ export type TimerSettings = {
   elasticBreakMax: number;
   /** Elastic: a reminder after this many minutes of overtime; 0 is off. */
   elasticReminder: number;
+  /** A short idea for the break is shown during breaks. */
+  breakTips: boolean;
 } & AlarmSettings;
 
 export const DEFAULT_SETTINGS: TimerSettings = {
@@ -51,6 +53,7 @@ export const DEFAULT_SETTINGS: TimerSettings = {
   elasticRatio: 5,
   elasticBreakMax: 30,
   elasticReminder: 15,
+  breakTips: true,
   sound: DEFAULT_SOUND,
   volume: 26, // the loudness the alarm always had (see volumeToGain)
   muted: false,
@@ -115,6 +118,7 @@ export const loadSettings = (): TimerSettings => {
     elasticReminder: isIntegerIn(stored?.elasticReminder, SETTINGS_LIMITS.elasticReminder)
       ? stored.elasticReminder
       : DEFAULT_SETTINGS.elasticReminder,
+    breakTips: typeof stored?.breakTips === 'boolean' ? stored.breakTips : DEFAULT_SETTINGS.breakTips,
     sound: isKnownSound(stored?.sound) ? stored.sound : DEFAULT_SETTINGS.sound,
     volume: isIntegerIn(stored?.volume, SETTINGS_LIMITS.volume) ? stored.volume : DEFAULT_SETTINGS.volume,
     muted: typeof stored?.muted === 'boolean' ? stored.muted : DEFAULT_SETTINGS.muted,
@@ -128,6 +132,7 @@ export const isValidSettings = (settings: TimerSettings) =>
   isIntegerIn(settings.wrapUpTime, SETTINGS_LIMITS.wrapUpTime) &&
   isIntegerIn(settings.preWarning, SETTINGS_LIMITS.preWarning) &&
   typeof settings.elastic === 'boolean' &&
+  typeof settings.breakTips === 'boolean' &&
   isIntegerIn(settings.elasticRatio, SETTINGS_LIMITS.elasticRatio) &&
   isIntegerIn(settings.elasticBreakMax, SETTINGS_LIMITS.elasticBreakMax) &&
   isIntegerIn(settings.elasticReminder, SETTINGS_LIMITS.elasticReminder) &&

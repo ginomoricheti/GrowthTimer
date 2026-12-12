@@ -26,6 +26,7 @@ describe('timer settings', () => {
       elasticRatio: 4,
       elasticBreakMax: 20,
       elasticReminder: 0,
+      breakTips: false,
       sound: 'sound_2',
       volume: 80,
       muted: true,
@@ -42,7 +43,7 @@ describe('timer settings', () => {
     ['not integers', JSON.stringify({ workTime: 12.5, breakTime: '5', wrapUpTime: 1.5 })],
     ['wrap-up out of range', JSON.stringify({ wrapUpTime: 121 })],
     ['elastic settings out of range or of the wrong type', JSON.stringify({ elastic: 'yes', elasticRatio: 1, elasticBreakMax: 61, elasticReminder: -1 })],
-    ['unknown sound, bad volume and mute', JSON.stringify({ sound: 'sound_99', volume: 'loud', muted: 'yes' })],
+    ['unknown sound, bad volume and mute', JSON.stringify({ sound: 'sound_99', volume: 'loud', muted: 'yes', breakTips: 'sure' })],
   ])('ignores corrupt storage (%s)', (_name, raw) => {
     localStorage.setItem('growthtimer.settings', raw);
 
@@ -70,6 +71,8 @@ describe('timer settings', () => {
     expect(isValidSettings({ ...ok, elasticBreakMax: 0 })).toBe(false);
     expect(isValidSettings({ ...ok, elasticReminder: 121 })).toBe(false);
     expect(isValidSettings({ ...ok, elastic: 'yes' as unknown as boolean })).toBe(false);
+    expect(isValidSettings({ ...ok, breakTips: false })).toBe(true);
+    expect(isValidSettings({ ...ok, breakTips: 'yes' as unknown as boolean })).toBe(false);
   });
 
   it('keeps a valid half when the other one is corrupt', () => {

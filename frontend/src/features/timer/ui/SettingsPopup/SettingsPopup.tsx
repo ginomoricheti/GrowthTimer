@@ -27,6 +27,7 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
   const [volume, setVolume] = useState(current.volume);
   const [muted, setMuted] = useState(current.muted);
   const [preWarning, setPreWarning] = useState(current.preWarning);
+  const [breakTips, setBreakTips] = useState(current.breakTips);
   const [elastic, setElastic] = useState(current.elastic);
   const [elasticRatio, setElasticRatio] = useState(current.elasticRatio);
   const [elasticBreakMax, setElasticBreakMax] = useState(current.elasticBreakMax);
@@ -41,6 +42,7 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
       volume,
       muted,
       preWarning,
+      breakTips,
       elastic,
       elasticRatio,
       elasticBreakMax,
@@ -69,6 +71,7 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
     setVolume(current.volume);
     setMuted(current.muted);
     setPreWarning(current.preWarning);
+    setBreakTips(current.breakTips);
     setElastic(current.elastic);
     setElasticRatio(current.elasticRatio);
     setElasticBreakMax(current.elasticBreakMax);
@@ -121,6 +124,13 @@ const SettingsDialog: React.FC<Omit<SettingsPopupProps, 'isOpen'>> = ({
                 onChange={(e) => setBreakTime(Number(e.target.value))}
                 className={styles.input}
               />
+            </div>
+
+            <div className={styles.inputGroup}>
+              <label className={styles.checkbox}>
+                <input type="checkbox" checked={breakTips} onChange={(e) => setBreakTips(e.target.checked)} />
+                Show an idea for the break (stretch, water, rest your eyes)
+              </label>
             </div>
 
             <div className={styles.inputGroup}>

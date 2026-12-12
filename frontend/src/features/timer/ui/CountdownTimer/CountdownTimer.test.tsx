@@ -306,6 +306,55 @@ describe('CountdownTimer persistence', () => {
     });
   });
 
+  describe('break tips', () => {
+    const phase = (status: string, isBreak: boolean) =>
+      vi.mocked(usePomodoroTimer).mockReturnValue({
+        timeLeft: 300,
+        isBreak,
+        isActive: status === 'running',
+        status,
+        start: vi.fn(),
+        stop: vi.fn(),
+        reset: vi.fn(),
+        workedSeconds: 0,
+      } as unknown as ReturnType<typeof usePomodoroTimer>);
+
+    it.each([
+      ['during a break', 'running', true, true],
+      ['while a break is paused', 'paused', true, true],
+      ['while working', 'running', false, false],
+      ['when the timer is idle', 'idle', false, false],
+    ])('shows a tip only during a break: %s', (_name, status, isBreak, shown) => {
+      phase(status, isBreak);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(screen.queryByRole('note') !== null).toBe(shown);
+    });
+
+    it('can be turned off in the settings', () => {
+      localStorage.setItem('growthtimer.settings', JSON.stringify({ breakTips: false }));
+      phase('running', true);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    });
+
+    it('is a different one on the next break', () => {
+      const tips: string[] = [];
+      phase('running', true);
+      const { rerender } = render(<CountdownTimer pomodoros={[]} />);
+      for (let i = 0; i < 25; i++) {
+        tips.push(screen.getByRole('note').textContent!);
+        phase('running', false);
+        rerender(<CountdownTimer pomodoros={[]} />);
+        phase('running', true);
+        rerender(<CountdownTimer pomodoros={[]} />);
+      }
+
+      expect(tips.slice(1).every((tip, index) => tip !== tips[index])).toBe(true);
+    });
+  });
+
   describe('when the block started', () => {
     afterEach(() => vi.useRealTimers());
 

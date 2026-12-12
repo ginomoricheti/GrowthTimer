@@ -114,6 +114,12 @@ elapsed). `startBreak` then earns the break from the whole block (`elastic.ts`, 
 between the normal break and the maximum. The wrap-up is not used while it is on. The minimized
 widget gets `overtime` in the timer state and counts up as `+mm:ss`.
 
+## Break tips
+
+A fixed list (`features/timer/tips.ts`, no network). `BreakTip` is mounted while a break is on
+(running or paused) and the `breakTips` setting is on; it picks its tip once, and the timer view
+keeps the last one so the next break shows a different one.
+
 ## Data
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the

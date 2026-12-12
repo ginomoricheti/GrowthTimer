@@ -28,6 +28,7 @@ import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionC
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import EstimateField from '../EstimateField/EstimateField';
 import { parseEstimate } from '@/shared/utils/estimates';
+import BreakTip from '../BreakTip/BreakTip';
 import ThoughtCapture from '../../../thoughts/ui/ThoughtCapture/ThoughtCapture';
 import ThoughtReview from '../../../thoughts/ui/ThoughtReview/ThoughtReview';
 import { PomodoroRecordGet } from '@/shared/types';
@@ -51,6 +52,11 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
   const [settings, setSettings] = useState(loadSettings);
   const { workTime, breakTime } = settings;
+  // The tip of the last break, so the next one is a different one.
+  const lastTip = useRef<string | null>(null);
+  const rememberTip = useCallback((tip: string) => {
+    lastTip.current = tip;
+  }, []);
 
   // Work that a previous run left unsaved (crash, killed process): offered again
   // before anything else, since the new timer starts from zero.
@@ -421,6 +427,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       </div>
 
       <EstimateField value={estimate} onChange={setEstimate} />
+
+      {isBreak && status !== 'idle' && settings.breakTips && <BreakTip previous={lastTip.current} onShow={rememberTip} />}
 
       {isBreak && <ThoughtReview />}
 

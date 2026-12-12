@@ -70,6 +70,19 @@ describe('SettingsPopup', () => {
     });
   });
 
+  describe('break tips', () => {
+    it('are on by default and can be turned off', async () => {
+      props.onSave.mockClear();
+      render(<SettingsPopup isOpen current={DEFAULT_SETTINGS} {...props} />);
+      expect(screen.getByLabelText(/idea for the break/)).toBeChecked();
+
+      await userEvent.click(screen.getByLabelText(/idea for the break/));
+      await userEvent.click(screen.getByRole('button', { name: /save/i }));
+
+      expect(props.onSave).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, breakTips: false });
+    });
+  });
+
   describe('elastic timer', () => {
     const open = (current = DEFAULT_SETTINGS) => render(<SettingsPopup isOpen current={current} {...props} />);
 
