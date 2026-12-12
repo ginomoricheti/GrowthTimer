@@ -1,7 +1,9 @@
 use super::lock_db;
 use crate::db::Database;
 use crate::error::AppError;
+use crate::analytics::focus_report;
 use crate::services::data_transfer::{self, ExportFormat};
+use crate::services::focus_markdown;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -49,6 +51,29 @@ pub async fn export_sessions(
         data_transfer::export_sessions(db.get_conn(), format)?
     };
     data_transfer::write_atomic(&path, &bytes)?;
+
+    Ok(Some(display(path)))
+}
+
+/// Exports the focus report of a period as a Markdown document. Returns where it was
+/// saved, or `None` if the user cancelled.
+#[tauri::command]
+pub async fn export_focus_markdown(
+    app: AppHandle,
+    db: State<'_, Arc<Mutex<Database>>>,
+    from: String,
+    to: String,
+) -> Result<Option<String>, AppError> {
+    // Building the report validates the dates, so they are safe to put in the file name.
+    let markdown = {
+        let mut db = lock_db(&db)?;
+        focus_markdown::render(&focus_report::fetch_focus_report(&mut db, &from, &to)?)
+    };
+    let file_name = format!("growthtimer-focus-{from}-to-{to}.md");
+    let Some(path) = save_dialog(&app, &file_name, "Markdown", "md") else {
+        return Ok(None);
+    };
+    data_transfer::write_atomic(&path, markdown.as_bytes())?;
 
     Ok(Some(display(path)))
 }

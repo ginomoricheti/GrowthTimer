@@ -1,5 +1,6 @@
 pub mod category_service;
 pub mod data_transfer;
+pub mod focus_markdown;
 pub mod goal_service;
 pub mod intelligence_service;
 pub mod pomodoro_service;

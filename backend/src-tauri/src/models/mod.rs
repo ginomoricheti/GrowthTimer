@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod categories;
 pub mod estimates;
+pub mod focus;
 pub mod goals;
 pub mod intelligences;
 pub mod pomodoros;

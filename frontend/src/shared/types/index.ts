@@ -7,5 +7,6 @@ export * from './ThoughtTypes';
 export * from './SummaryTypes';
 export * from './BackupTypes';
 export * from './EstimateTypes';
+export * from './FocusTypes';
 export * from './IntelligenceTypes';
 export * from './ActivityTypes';

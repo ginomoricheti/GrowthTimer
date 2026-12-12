@@ -3,11 +3,10 @@
 //! functions can be tested against plain paths.
 
 use crate::config::restrict_to_owner;
-use crate::db::{migrations, Database};
+use crate::db::{migrations, thought_queries, Database};
 use crate::error::AppError;
 use rusqlite::{backup::Backup, Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -66,23 +65,8 @@ fn io_error(action: &str, path: &Path, error: std::io::Error) -> AppError {
     AppError::Internal(format!("Could not {action} {}: {error}", path.display()))
 }
 
-/// The thoughts of each session, by session id. Those let go of are not part of the record.
-fn fetch_thoughts_by_session(conn: &Connection) -> Result<HashMap<i32, Vec<String>>, AppError> {
-    let mut stmt = conn.prepare(
-        "SELECT id_pomodoro, text FROM thoughts
-         WHERE id_pomodoro IS NOT NULL AND status <> 'dropped'
-         ORDER BY id",
-    )?;
-    let mut by_session: HashMap<i32, Vec<String>> = HashMap::new();
-    for pair in stmt.query_map([], |row| Ok((row.get::<_, i32>(0)?, row.get::<_, String>(1)?)))? {
-        let (session, text) = pair?;
-        by_session.entry(session).or_default().push(text);
-    }
-    Ok(by_session)
-}
-
 pub fn fetch_session_rows(conn: &Connection) -> Result<Vec<SessionRow>, AppError> {
-    let mut thoughts = fetch_thoughts_by_session(conn)?;
+    let mut thoughts = thought_queries::get_thoughts_by_session(conn)?;
     let mut stmt = conn.prepare(
         "
         SELECT p.created_at, p.minutes, pr.name, c.name, t.name, g.title, p.note, p.id, p.estimated_minutes

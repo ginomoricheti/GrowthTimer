@@ -120,6 +120,15 @@ A fixed list (`features/timer/tips.ts`, no network). `BreakTip` is mounted while
 (running or paused) and the `breakTips` setting is on; it picks its tip once, and the timer view
 keeps the last one so the next break shows a different one.
 
+## Focus report
+
+`analytics/focus_report.rs` builds, in SQL, the report of a period of at most 31 days: totals,
+minutes per project, category and task against the period of the same length right before, and
+the sessions by day with their note, estimate and parked thoughts (the ones let go of are left
+out). The dashboard panel shows it for the last 7 or 30 days; `export_focus_markdown` renders the
+same report with `services/focus_markdown.rs` and saves it through the OS dialog like the other
+exports. Everything the user typed is escaped in the Markdown so it can only read as text.
+
 ## Data
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the
