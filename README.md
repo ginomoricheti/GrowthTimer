@@ -39,6 +39,7 @@ There are installers for Windows, macOS (Apple silicon and Intel) and Linux (App
 * **Period filter and comparison** – Look at all time, this year, this quarter, this month or any past quarter, and compare it with the previous period.
 * **Intelligences radar** – Each project splits its time over up to three of Gardner's multiple intelligences; the radar draws every project inside the total. It is a way to see *how you split your time*, not a measure of ability.
 * **Detailed Tracking** – Every finished session is recorded with its project, task and goal. Add an optional one-line note about what you got done (it is exported too), and open a task's notes as a timeline from the day details.
+* **Thought parking** – Jot down an intrusive thought without leaving the timer (press `N`, type, Enter): the timer keeps running. Go through what you parked in the break or when you end the session: done, let go, or left for later.
 * **Export and backup** – Export your sessions to CSV/JSON, back up the database and restore it.
 * **Doesn't lose work** – Closing the window with an unsaved session asks first, and if the app ever dies unexpectedly it offers to save those minutes on the next launch.
 

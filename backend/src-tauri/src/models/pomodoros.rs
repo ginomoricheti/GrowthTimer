@@ -12,6 +12,9 @@ pub struct PomodoroCreate {
     pub id_task: i32,
     /// What the session got done; optional, short.
     pub note: Option<String>,
+    /// Thoughts parked while the session ran; they now belong to it.
+    #[serde(default)]
+    pub thought_ids: Vec<i32>,
 }
 
 #[derive(Deserialize)]

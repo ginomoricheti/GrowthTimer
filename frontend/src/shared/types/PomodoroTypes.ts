@@ -22,6 +22,8 @@ export interface PomodoroRecordPost {
   idGoal?: number;
   /** Left out (or blank) means no note; on an edit it replaces the previous one. */
   note?: string;
+  /** Thoughts parked while the session ran; they now belong to it. */
+  thoughtIds?: number[];
 }
 
 export interface PomodoroRecordPut extends PomodoroRecordPost {

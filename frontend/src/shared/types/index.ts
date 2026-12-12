@@ -3,6 +3,7 @@ export * from './GoalTypes';
 export * from './CategoryTypes';
 export * from './PomodoroTypes';
 export * from './TaskTypes';
+export * from './ThoughtTypes';
 export * from './SummaryTypes';
 export * from './BackupTypes';
 export * from './IntelligenceTypes';

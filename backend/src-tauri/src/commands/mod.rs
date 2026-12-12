@@ -7,6 +7,7 @@ pub mod project_cmd;
 pub mod summary_cmd;
 pub mod system_cmd;
 pub mod task_cmd;
+pub mod thought_cmd;
 
 use crate::db::Database;
 use crate::error::AppError;
@@ -32,3 +33,4 @@ pub use project_cmd::*;
 pub use summary_cmd::*;
 pub use system_cmd::*;
 pub use task_cmd::*;
+pub use thought_cmd::*;

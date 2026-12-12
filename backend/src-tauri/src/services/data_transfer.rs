@@ -7,6 +7,7 @@ use crate::db::{migrations, Database};
 use crate::error::AppError;
 use rusqlite::{backup::Backup, Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -52,16 +53,37 @@ pub struct SessionRow {
     pub task: String,
     pub goal: Option<String>,
     pub note: Option<String>,
+    /// What was parked during the session and not let go of, in the order it was written.
+    pub thoughts: Vec<String>,
 }
+
+/// Separates the thoughts of one session inside a CSV cell.
+const THOUGHT_SEPARATOR: &str = " | ";
 
 fn io_error(action: &str, path: &Path, error: std::io::Error) -> AppError {
     AppError::Internal(format!("Could not {action} {}: {error}", path.display()))
 }
 
+/// The thoughts of each session, by session id. Those let go of are not part of the record.
+fn fetch_thoughts_by_session(conn: &Connection) -> Result<HashMap<i32, Vec<String>>, AppError> {
+    let mut stmt = conn.prepare(
+        "SELECT id_pomodoro, text FROM thoughts
+         WHERE id_pomodoro IS NOT NULL AND status <> 'dropped'
+         ORDER BY id",
+    )?;
+    let mut by_session: HashMap<i32, Vec<String>> = HashMap::new();
+    for pair in stmt.query_map([], |row| Ok((row.get::<_, i32>(0)?, row.get::<_, String>(1)?)))? {
+        let (session, text) = pair?;
+        by_session.entry(session).or_default().push(text);
+    }
+    Ok(by_session)
+}
+
 pub fn fetch_session_rows(conn: &Connection) -> Result<Vec<SessionRow>, AppError> {
+    let mut thoughts = fetch_thoughts_by_session(conn)?;
     let mut stmt = conn.prepare(
         "
-        SELECT p.created_at, p.minutes, pr.name, c.name, t.name, g.title, p.note
+        SELECT p.created_at, p.minutes, pr.name, c.name, t.name, g.title, p.note, p.id
         FROM pomodoros p
         JOIN projects pr ON pr.id = p.id_project
         JOIN categories c ON c.id = pr.id_category
@@ -81,6 +103,7 @@ pub fn fetch_session_rows(conn: &Connection) -> Result<Vec<SessionRow>, AppError
                 task: row.get(4)?,
                 goal: row.get(5)?,
                 note: row.get(6)?,
+                thoughts: thoughts.remove(&row.get(7)?).unwrap_or_default(),
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -106,7 +129,7 @@ fn to_csv(rows: &[SessionRow]) -> Result<Vec<u8>, AppError> {
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer
         .write_record([
-            "date", "minutes", "project", "category", "task", "goal", "note",
+            "date", "minutes", "project", "category", "task", "goal", "note", "thoughts",
         ])
         .map_err(|e| internal(&e))?;
     for row in rows {
@@ -119,6 +142,7 @@ fn to_csv(rows: &[SessionRow]) -> Result<Vec<u8>, AppError> {
                 &spreadsheet_safe(&row.task),
                 &spreadsheet_safe(row.goal.as_deref().unwrap_or("")),
                 &spreadsheet_safe(row.note.as_deref().unwrap_or("")),
+                &spreadsheet_safe(&row.thoughts.join(THOUGHT_SEPARATOR)),
             ])
             .map_err(|e| internal(&e))?;
     }
@@ -351,7 +375,7 @@ mod tests {
 
             assert!(text.starts_with('\u{FEFF}'));
             let lines: Vec<_> = text.trim_start_matches('\u{FEFF}').lines().collect();
-            assert_eq!(lines[0], "date,minutes,project,category,task,goal,note");
+            assert_eq!(lines[0], "date,minutes,project,category,task,goal,note,thoughts");
             assert!(lines[1].starts_with("2025-08-27 09:30:00,45,Java,"));
             assert_eq!(lines.len(), 2);
         }
@@ -410,6 +434,33 @@ mod tests {
 
             assert!(csv.contains(",\"'=1+1, \"\"done\"\"\""));
             assert_eq!(json[0]["note"], "=1+1, \"done\"");
+        }
+
+        #[test]
+        fn parked_thoughts_are_exported_with_their_session_except_those_let_go() {
+            let mut db = db_with(&[("Java", "Study")]);
+            db.get_conn()
+                .execute_batch(
+                    "
+                    INSERT INTO thoughts (text, status, id_pomodoro) VALUES ('reply to Ana', 'open', (SELECT MAX(id) FROM pomodoros));
+                    INSERT INTO thoughts (text, status, id_pomodoro) VALUES ('=look up X', 'done', (SELECT MAX(id) FROM pomodoros));
+                    INSERT INTO thoughts (text, status, id_pomodoro) VALUES ('forget it', 'dropped', (SELECT MAX(id) FROM pomodoros));
+                    INSERT INTO thoughts (text) VALUES ('not in any session');
+                    ",
+                )
+                .unwrap();
+
+            let csv = String::from_utf8(export_sessions(db.get_conn(), ExportFormat::Csv).unwrap())
+                .unwrap();
+            let json: serde_json::Value = serde_json::from_slice(
+                &export_sessions(db.get_conn(), ExportFormat::Json).unwrap(),
+            )
+            .unwrap();
+
+            assert_eq!(json[0]["thoughts"], serde_json::json!(["reply to Ana", "=look up X"]));
+            // A cell is only a formula when it starts with one of the trigger characters.
+            assert!(csv.contains(",reply to Ana | =look up X"));
+            assert!(!csv.contains("forget it") && !csv.contains("not in any session"));
         }
 
         #[test]
@@ -484,6 +535,43 @@ mod tests {
             assert_ne!(sessions(&mut live), live_sessions);
             let mut kept = Database::new(&safety.to_string_lossy()).unwrap();
             assert_eq!(sessions(&mut kept), live_sessions);
+        }
+
+        #[test]
+        fn restoring_brings_back_the_parked_thoughts_with_their_sessions() {
+            let dir = tempfile::tempdir().unwrap();
+            let mut source = file_db(dir.path(), "source.db");
+            add_session(&mut source, 10);
+            source
+                .get_conn()
+                .execute_batch(
+                    "
+                    INSERT INTO thoughts (text, id_pomodoro) VALUES ('linked', (SELECT MAX(id) FROM pomodoros));
+                    INSERT INTO thoughts (text, status) VALUES ('let go of', 'dropped');
+                    ",
+                )
+                .unwrap();
+            let mut live = file_db(dir.path(), "live.db");
+
+            restore_from(
+                &mut live,
+                &dir.path().join("source.db"),
+                &dir.path().join("safety.bak"),
+            )
+            .unwrap();
+
+            let restored: Vec<(String, String, Option<i64>)> = live
+                .get_conn()
+                .prepare("SELECT text, status, id_pomodoro FROM thoughts ORDER BY id")
+                .unwrap()
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap();
+            assert_eq!(restored.len(), 2);
+            assert_eq!((restored[0].0.as_str(), restored[0].1.as_str()), ("linked", "open"));
+            assert!(restored[0].2.is_some());
+            assert_eq!((restored[1].0.as_str(), restored[1].1.as_str()), ("let go of", "dropped"));
         }
 
         #[test]

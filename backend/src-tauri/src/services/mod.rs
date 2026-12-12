@@ -5,4 +5,5 @@ pub mod intelligence_service;
 pub mod pomodoro_service;
 pub mod project_service;
 pub mod task_service;
+pub mod thought_service;
 pub mod validation;

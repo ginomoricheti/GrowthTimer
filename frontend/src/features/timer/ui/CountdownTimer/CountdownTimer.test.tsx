@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CountdownTimer from './CountdownTimer';
 import { DEFAULT_SETTINGS } from '../../storage';
@@ -16,6 +16,17 @@ vi.mock('@/shared/context/AppDataContext', () => ({
   usePomodoros: () => ({ addPomodoro, loading: data.loading }),
 }));
 vi.mock('../../../history/ui/HeatMap/HeatMap', () => ({ default: () => null }));
+// The thought components have their own tests; here only how the timer uses them.
+vi.mock('../../../thoughts/ui/ThoughtCapture/ThoughtCapture', () => ({
+  default: ({ inputRef, onCaptured }: { inputRef: React.Ref<HTMLInputElement>; onCaptured: (thought: { id: number }) => void }) => (
+    <>
+      <input ref={inputRef} aria-label="Park a thought" />
+      <button onClick={() => onCaptured({ id: 7 })}>park thought 7</button>
+      <button onClick={() => onCaptured({ id: 8 })}>park thought 8</button>
+    </>
+  ),
+}));
+vi.mock('../../../thoughts/ui/ThoughtReview/ThoughtReview', () => ({ default: () => <p>thought review</p> }));
 vi.mock('../../hooks/useCloseGuard', () => ({ default: vi.fn(), closeWindow: vi.fn() }));
 vi.mock('../../hooks/useMiniTimerBridge', () => ({ default: vi.fn() }));
 vi.mock('../../hooks/usePomodoroTimer', () => ({
@@ -280,10 +291,86 @@ describe('CountdownTimer persistence', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
 
       await waitFor(() =>
-        expect(addPomodoro).toHaveBeenCalledWith({ minutes: 30, idProject: 1, idTask: 2, idGoal: undefined })
+        expect(addPomodoro).toHaveBeenCalledWith({
+          minutes: 30,
+          idProject: 1,
+          idTask: 2,
+          idGoal: undefined,
+          thoughtIds: [],
+        })
       );
       await waitFor(() => expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull());
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('parking thoughts', () => {
+    it('links the thoughts parked during the block to the session that is saved', async () => {
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+      await userEvent.click(screen.getByRole('button', { name: 'park thought 7' }));
+      await userEvent.click(screen.getByRole('button', { name: 'park thought 8' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save it' }));
+
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalledWith(expect.objectContaining({ thoughtIds: [7, 8] })));
+    });
+
+    it('does not carry them over to the next session', async () => {
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+      await userEvent.click(screen.getByRole('button', { name: 'park thought 7' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save it' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalledTimes(1));
+
+      pending(1800);
+      cleanup();
+      render(<CountdownTimer pomodoros={[]} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Save it' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalledTimes(2));
+      expect(addPomodoro).toHaveBeenLastCalledWith(expect.objectContaining({ thoughtIds: [] }));
+    });
+
+    it('focuses the capture field with N, without starting or resetting anything', () => {
+      const controls = { start: vi.fn(), stop: vi.fn(), reset: vi.fn() };
+      vi.mocked(usePomodoroTimer).mockReturnValue({
+        timeLeft: 3000,
+        isBreak: false,
+        isActive: false,
+        status: 'idle',
+        ...controls,
+        workedSeconds: 0,
+      } as unknown as ReturnType<typeof usePomodoroTimer>);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      fireEvent.keyDown(window, { code: 'KeyN' });
+
+      expect(screen.getByLabelText('Park a thought')).toHaveFocus();
+      expect(controls.start).not.toHaveBeenCalled();
+      expect(controls.reset).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['during the break', true, true],
+      ['while working', false, false],
+    ])('shows the thoughts to review %s: %s', (_name, isBreak, shown) => {
+      vi.mocked(usePomodoroTimer).mockReturnValue({
+        timeLeft: 300,
+        isBreak,
+        isActive: true,
+        status: 'running',
+        start: vi.fn(),
+        stop: vi.fn(),
+        reset: vi.fn(),
+        workedSeconds: 0,
+      } as unknown as ReturnType<typeof usePomodoroTimer>);
+      render(<CountdownTimer pomodoros={[]} />);
+
+      expect(screen.queryByText('thought review') !== null).toBe(shown);
     });
   });
 

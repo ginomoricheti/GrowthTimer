@@ -20,6 +20,7 @@ const MIGRATIONS: &[Migration] = &[
     m005_intelligences,
     m006_session_note,
     m007_goal_due_date,
+    m008_thoughts,
 ];
 
 pub const LATEST_VERSION: usize = MIGRATIONS.len();
@@ -113,6 +114,11 @@ fn m006_session_note(tx: &Transaction) -> rusqlite::Result<()> {
 /// An optional deadline on each goal.
 fn m007_goal_due_date(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(include_str!("migrations/007_goal_due_date.sql"))
+}
+
+/// Thought parking.
+fn m008_thoughts(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/008_thoughts.sql"))
 }
 
 #[cfg(test)]

@@ -1,0 +1,214 @@
+/* The stage is dark in both themes: the video is a fixed render, so its copy never follows the theme. */
+.track {
+  --ink: #f6f1e8;
+  --ink-soft: rgba(246, 241, 232, 0.76);
+  --stage: #0b0907;
+  position: relative;
+  height: calc(100vh * (var(--beats) + 1));
+  height: calc(100svh * (var(--beats) + 1));
+  background: var(--stage);
+  color: var(--ink);
+}
+
+.stage {
+  --p: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(11, 9, 7, 0.86) 0%, rgba(11, 9, 7, 0.5) 32%, transparent 55%);
+}
+
+.beat {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 6rem max(1.5rem, calc((100vw - 1200px) / 2)) 4rem;
+  opacity: 0;
+  transform: translateY(24px);
+  pointer-events: none;
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.beat[data-active='true'] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.copy {
+  max-width: 26rem;
+}
+
+.eyebrow {
+  margin-bottom: 1rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.title {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.hero {
+  font-size: clamp(2.6rem, 5.4vw, 4.4rem);
+}
+
+.body {
+  margin-top: 1.25rem;
+  font-size: 1.05rem;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.primary {
+  background: var(--ink);
+  color: #14110d;
+}
+
+.ghost {
+  border-color: rgba(246, 241, 232, 0.4);
+  color: var(--ink);
+}
+
+.ghost:hover {
+  background: rgba(246, 241, 232, 0.1);
+}
+
+.cue {
+  margin-top: 2.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.cue::after {
+  content: '';
+  width: 2.5rem;
+  height: 1px;
+  background: currentColor;
+  transform-origin: left;
+  animation: cue 2s ease-in-out infinite;
+}
+
+@keyframes cue {
+  50% {
+    transform: scaleX(0.3);
+  }
+}
+
+.rail {
+  position: absolute;
+  right: max(1.5rem, calc((100vw - 1200px) / 2));
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform: translateY(-50%);
+  text-align: right;
+}
+
+.rail li {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(246, 241, 232, 0.35);
+  transition: color 0.4s ease;
+}
+
+.rail li[data-active='true'] {
+  color: var(--ink);
+}
+
+/* A thin line that fills as the sand runs out. */
+.sand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #d6a862;
+  transform-origin: left;
+  transform: scaleX(var(--p));
+}
+
+@media (max-width: 800px) {
+  .scrim {
+    background: linear-gradient(0deg, rgba(11, 9, 7, 0.96) 0%, rgba(11, 9, 7, 0.85) 40%, transparent 68%);
+  }
+
+  .beat {
+    align-items: flex-end;
+    padding: 5rem 1.5rem calc(2.5rem + env(safe-area-inset-bottom));
+  }
+
+  .copy {
+    max-width: none;
+  }
+
+  .title {
+    font-size: 1.85rem;
+  }
+
+  .hero {
+    font-size: 2.3rem;
+  }
+
+  .body {
+    margin-top: 0.9rem;
+    font-size: 0.98rem;
+  }
+
+  .actions {
+    margin-top: 1.4rem;
+  }
+
+  .cue,
+  .rail {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beat {
+    transition: none;
+    transform: none;
+  }
+
+  .cue::after {
+    animation: none;
+  }
+}

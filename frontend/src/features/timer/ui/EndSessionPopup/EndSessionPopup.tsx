@@ -7,6 +7,7 @@ import { useProjects, useTasks } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
 import dialog from '@/shared/ui/dialog.module.css';
+import ThoughtReview from '../../../thoughts/ui/ThoughtReview/ThoughtReview';
 
 export type EndSessionData = {
   project: ProjectGet;
@@ -145,6 +146,8 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm }: EndSessionPopupProps) =
               }}
             />
           </div>
+
+          <ThoughtReview />
 
           <div className={dialog.actions}>
             <button

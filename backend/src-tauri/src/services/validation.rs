@@ -36,6 +36,23 @@ pub fn note(value: Option<&str>) -> Result<Option<String>, AppError> {
     Ok(Some(text.to_string()))
 }
 
+/// A parked thought is a quick line, like a session note.
+pub const MAX_THOUGHT_LEN: usize = 280;
+
+/// A thought to park: trimmed, and it cannot be blank.
+pub fn thought(value: &str) -> Result<String, AppError> {
+    let text = value.trim();
+    if text.is_empty() {
+        return Err(AppError::Validation("A thought cannot be empty.".into()));
+    }
+    if text.chars().count() > MAX_THOUGHT_LEN {
+        return Err(AppError::Validation(format!(
+            "A thought cannot be longer than {MAX_THOUGHT_LEN} characters."
+        )));
+    }
+    Ok(text.to_string())
+}
+
 /// An id or amount that must be greater than zero.
 pub fn positive(field: &str, value: i32) -> Result<i32, AppError> {
     if value <= 0 {

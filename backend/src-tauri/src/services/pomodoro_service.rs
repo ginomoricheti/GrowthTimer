@@ -96,7 +96,8 @@ pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(
         pomodoro.note.as_deref(),
     )?;
 
-    conn.execute(
+    let tx = conn.transaction()?;
+    tx.execute(
         "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal, note) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![
             session.minutes,
@@ -106,6 +107,15 @@ pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(
             session.note
         ],
     )?;
+    let id_pomodoro = tx.last_insert_rowid();
+
+    // A thought belongs to the first session saved after it; one already linked stays where it is.
+    let mut link = tx.prepare("UPDATE thoughts SET id_pomodoro = ?1 WHERE id = ?2 AND id_pomodoro IS NULL")?;
+    for thought_id in &pomodoro.thought_ids {
+        link.execute(params![id_pomodoro, thought_id])?;
+    }
+    drop(link);
+    tx.commit()?;
 
     Ok(())
 }
@@ -154,6 +164,7 @@ pub fn delete_pomodoro(db: &mut Database, pomodoro_id: i32) -> Result<(), AppErr
 mod tests {
     use super::*;
     use crate::db::migrations;
+    use crate::services::thought_service;
 
     fn migrated_db() -> Database {
         let mut db = Database::new_in_memory().unwrap();
@@ -173,6 +184,7 @@ mod tests {
             id_goal,
             id_task,
             note: None,
+            thought_ids: Vec::new(),
         }
     }
 
@@ -293,6 +305,83 @@ mod tests {
             insert_pomodoro(&mut db, &session(30, 0, Some(1), 1)),
             Err(AppError::Validation(_))
         ));
+    }
+
+    fn thought_session(thought_ids: Vec<i32>) -> PomodoroCreate {
+        PomodoroCreate {
+            thought_ids,
+            ..session(30, 1, None, 1)
+        }
+    }
+
+    fn linked_session(db: &mut Database, thought_id: i32) -> Option<i64> {
+        db.get_conn()
+            .query_row(
+                "SELECT id_pomodoro FROM thoughts WHERE id = ?1",
+                [thought_id],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn the_thoughts_parked_during_a_session_are_linked_to_it() {
+        let mut db = migrated_db();
+        let first = thought_service::insert_thought(&mut db, "first").unwrap();
+        let second = thought_service::insert_thought(&mut db, "second").unwrap();
+        let unrelated = thought_service::insert_thought(&mut db, "unrelated").unwrap();
+
+        insert_pomodoro(&mut db, &thought_session(vec![first.id, second.id])).unwrap();
+
+        let session_id: i64 = db
+            .get_conn()
+            .query_row("SELECT MAX(id) FROM pomodoros", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(linked_session(&mut db, first.id), Some(session_id));
+        assert_eq!(linked_session(&mut db, second.id), Some(session_id));
+        assert_eq!(linked_session(&mut db, unrelated.id), None);
+    }
+
+    #[test]
+    fn a_thought_already_linked_stays_with_its_first_session() {
+        let mut db = migrated_db();
+        let thought = thought_service::insert_thought(&mut db, "mine").unwrap();
+        insert_pomodoro(&mut db, &thought_session(vec![thought.id])).unwrap();
+        let first = linked_session(&mut db, thought.id);
+
+        insert_pomodoro(&mut db, &thought_session(vec![thought.id])).unwrap();
+
+        assert_eq!(linked_session(&mut db, thought.id), first);
+    }
+
+    #[test]
+    fn a_session_that_fails_links_nothing() {
+        let mut db = migrated_db();
+        let thought = thought_service::insert_thought(&mut db, "stays free").unwrap();
+
+        let result = insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                minutes: 0,
+                ..thought_session(vec![thought.id])
+            },
+        );
+
+        assert!(result.is_err());
+        assert_eq!(linked_session(&mut db, thought.id), None);
+    }
+
+    #[test]
+    fn deleting_a_session_keeps_its_thoughts() {
+        let mut db = migrated_db();
+        let thought = thought_service::insert_thought(&mut db, "survives").unwrap();
+        insert_pomodoro(&mut db, &thought_session(vec![thought.id])).unwrap();
+        let session_id = linked_session(&mut db, thought.id).unwrap() as i32;
+
+        delete_pomodoro(&mut db, session_id).unwrap();
+
+        assert_eq!(linked_session(&mut db, thought.id), None);
+        assert_eq!(thought_service::fetch_open_thoughts(&mut db).unwrap().len(), 1);
     }
 
     #[test]
@@ -470,6 +559,7 @@ mod update_tests {
                 id_goal: Some(2),
                 id_task: 1,
                 note: None,
+                thought_ids: Vec::new(),
             },
         );
 
@@ -506,6 +596,7 @@ mod note_tests {
             id_goal: None,
             id_task: 1,
             note: note.map(str::to_string),
+            thought_ids: Vec::new(),
         }
     }
 

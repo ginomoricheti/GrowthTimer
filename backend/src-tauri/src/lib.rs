@@ -90,6 +90,9 @@ pub fn run() {
             commands::prevent_sleep,
             commands::allow_sleep,
             commands::restore_main_window,
+            commands::get_open_thoughts,
+            commands::create_thought,
+            commands::set_thought_status,
             phase_alert::schedule_phase_alert,
             phase_alert::cancel_phase_alert,
         ])

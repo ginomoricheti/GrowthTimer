@@ -6,3 +6,4 @@ pub mod pomodoros;
 pub mod projects;
 pub mod summary;
 pub mod tasks;
+pub mod thoughts;

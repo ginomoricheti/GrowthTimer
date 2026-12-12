@@ -4,6 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:landing": "vite --config vite.landing.config.ts --open /landing.html",
+    "build:landing": "tsc -b && vite build --config vite.landing.config.ts",
+    "preview:landing": "vite preview --config vite.landing.config.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run",

@@ -72,6 +72,16 @@ its own thread and, at that moment, emits `phase-due` (the timer ticks, so the
 alarm plays on time) and shows an OS notification unless the window is focused.
 Outside Tauri none of this exists and the timer relies on its own tick.
 
+## Thought parking
+
+A quick line captured during a work block (`thoughts` table, status `open`, `done` or
+`dropped`), so an intrusive thought does not break the focus. The capture field sits
+above the timer and saving never touches it. The open ones are one more dataset in
+`AppDataContext` (`get_open_thoughts`) and are reviewed in the break and in the end-session
+popup. The thoughts captured during a block are sent with the session (`thoughtIds`), which
+links them in the same transaction; deleting the session keeps them. They are part of backups
+(same database) and of the CSV/JSON export, per session, without the ones let go of.
+
 ## Data
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the

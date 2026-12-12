@@ -26,6 +26,8 @@ import RollingDigits from '../RollingDigits/RollingDigits';
 import SessionComplete from '../SessionComplete/SessionComplete';
 import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionCompletion';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
+import ThoughtCapture from '../../../thoughts/ui/ThoughtCapture/ThoughtCapture';
+import ThoughtReview from '../../../thoughts/ui/ThoughtReview/ThoughtReview';
 import { PomodoroRecordGet } from '@/shared/types';
 import { usePomodoros } from "@/shared/context/AppDataContext";
 import { toLocalDateStr } from '@/shared/utils/date';
@@ -92,7 +94,12 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
     remainingMs,
   } = usePomodoroTimer(settings);
 
-  useTimerShortcuts({ isActive, start, stop, reset: resetTimer });
+  // Thoughts parked during this block: they belong to the session saved at its end.
+  const captureInput = useRef<HTMLInputElement>(null);
+  const capturedThoughts = useRef<number[]>([]);
+  const focusCapture = useCallback(() => captureInput.current?.focus(), []);
+
+  useTimerShortcuts({ isActive, start, stop, reset: resetTimer, onCapture: focusCapture });
 
   // The widget shown while the window is minimized: same actions as the buttons here.
   useMiniTimerBridge({
@@ -224,7 +231,9 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       idTask: Number(task),
       idGoal: goal?.id,
       note: note || undefined,
+      thoughtIds: capturedThoughts.current,
     });
+    capturedThoughts.current = [];
     setCompletion(
       buildCompletion({
         minutes: workedMinutes,
@@ -260,6 +269,11 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
   return (
     <>
+      <ThoughtCapture
+        inputRef={captureInput}
+        onCaptured={(thought) => capturedThoughts.current.push(thought.id)}
+      />
+
       <div className={styles.timerBox}>
         <h3 className={styles.dateTitle}>
           {`${day} ${dayOfMonth} of ${nameMont}`} | <span key={ctime} className={styles.fadeIn}>{ctime}</span>
@@ -372,6 +386,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           current={settings}
         />
       </div>
+
+      {isBreak && <ThoughtReview />}
 
       <button
         className={styles.settingsButton}
