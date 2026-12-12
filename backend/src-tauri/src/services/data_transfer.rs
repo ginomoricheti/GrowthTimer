@@ -53,6 +53,8 @@ pub struct SessionRow {
     pub task: String,
     pub goal: Option<String>,
     pub note: Option<String>,
+    /// How long the session was expected to take, if the user said.
+    pub estimated_minutes: Option<i32>,
     /// What was parked during the session and not let go of, in the order it was written.
     pub thoughts: Vec<String>,
 }
@@ -83,7 +85,7 @@ pub fn fetch_session_rows(conn: &Connection) -> Result<Vec<SessionRow>, AppError
     let mut thoughts = fetch_thoughts_by_session(conn)?;
     let mut stmt = conn.prepare(
         "
-        SELECT p.created_at, p.minutes, pr.name, c.name, t.name, g.title, p.note, p.id
+        SELECT p.created_at, p.minutes, pr.name, c.name, t.name, g.title, p.note, p.id, p.estimated_minutes
         FROM pomodoros p
         JOIN projects pr ON pr.id = p.id_project
         JOIN categories c ON c.id = pr.id_category
@@ -103,6 +105,7 @@ pub fn fetch_session_rows(conn: &Connection) -> Result<Vec<SessionRow>, AppError
                 task: row.get(4)?,
                 goal: row.get(5)?,
                 note: row.get(6)?,
+                estimated_minutes: row.get(8)?,
                 thoughts: thoughts.remove(&row.get(7)?).unwrap_or_default(),
             })
         })?
@@ -129,7 +132,8 @@ fn to_csv(rows: &[SessionRow]) -> Result<Vec<u8>, AppError> {
     let mut writer = csv::Writer::from_writer(Vec::new());
     writer
         .write_record([
-            "date", "minutes", "project", "category", "task", "goal", "note", "thoughts",
+            "date", "minutes", "project", "category", "task", "goal", "note", "estimated_minutes",
+            "thoughts",
         ])
         .map_err(|e| internal(&e))?;
     for row in rows {
@@ -142,6 +146,7 @@ fn to_csv(rows: &[SessionRow]) -> Result<Vec<u8>, AppError> {
                 &spreadsheet_safe(&row.task),
                 &spreadsheet_safe(row.goal.as_deref().unwrap_or("")),
                 &spreadsheet_safe(row.note.as_deref().unwrap_or("")),
+                &row.estimated_minutes.map(|minutes| minutes.to_string()).unwrap_or_default(),
                 &spreadsheet_safe(&row.thoughts.join(THOUGHT_SEPARATOR)),
             ])
             .map_err(|e| internal(&e))?;
@@ -375,7 +380,7 @@ mod tests {
 
             assert!(text.starts_with('\u{FEFF}'));
             let lines: Vec<_> = text.trim_start_matches('\u{FEFF}').lines().collect();
-            assert_eq!(lines[0], "date,minutes,project,category,task,goal,note,thoughts");
+            assert_eq!(lines[0], "date,minutes,project,category,task,goal,note,estimated_minutes,thoughts");
             assert!(lines[1].starts_with("2025-08-27 09:30:00,45,Java,"));
             assert_eq!(lines.len(), 2);
         }
@@ -461,6 +466,27 @@ mod tests {
             // A cell is only a formula when it starts with one of the trigger characters.
             assert!(csv.contains(",reply to Ana | =look up X"));
             assert!(!csv.contains("forget it") && !csv.contains("not in any session"));
+        }
+
+        #[test]
+        fn the_estimate_is_exported_and_empty_when_there_is_none() {
+            let mut db = db_with(&[("Java", "Study"), ("Java", "Study")]);
+            db.get_conn()
+                .execute("UPDATE pomodoros SET estimated_minutes = 30 WHERE id = (SELECT MIN(id) FROM pomodoros)", [])
+                .unwrap();
+
+            let json: serde_json::Value = serde_json::from_slice(
+                &export_sessions(db.get_conn(), ExportFormat::Json).unwrap(),
+            )
+            .unwrap();
+            let csv = String::from_utf8(export_sessions(db.get_conn(), ExportFormat::Csv).unwrap())
+                .unwrap();
+
+            assert_eq!(json[0]["estimatedMinutes"], 30);
+            assert!(json[1]["estimatedMinutes"].is_null());
+            let lines: Vec<_> = csv.lines().collect();
+            assert!(lines[1].ends_with(",30,"), "{}", lines[1]);
+            assert!(lines[2].ends_with(",,"), "{}", lines[2]);
         }
 
         #[test]

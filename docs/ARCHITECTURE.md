@@ -82,6 +82,19 @@ popup. The thoughts captured during a block are sent with the session (`thoughtI
 links them in the same transaction; deleting the session keeps them. They are part of backups
 (same database) and of the CSV/JSON export, per session, without the ones let go of.
 
+## Landing page
+
+A separate static build (`npm run build:landing`) with its own entry, so its video stays out of
+the installer. See [LANDING.md](LANDING.md).
+
+## Session estimates
+
+`pomodoros.estimated_minutes` is nullable: the user can say how long a block should take
+before starting it. It is set when the session is saved (editing a session leaves it alone) and
+exported. How far off the estimates are is derived in SQL (`analytics/estimate_accuracy.rs`:
+estimated and actual minutes per project and category, over the sessions that had one);
+the interface divides them and only shows a group once it has `MIN_ESTIMATE_SAMPLES` sessions.
+
 ## Data
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the

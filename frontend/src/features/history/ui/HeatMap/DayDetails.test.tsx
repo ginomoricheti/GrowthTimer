@@ -52,8 +52,8 @@ const busyDay: DaySummary = {
     { project: 'Guitar', minutes: 30 },
   ],
   entries: [
-    { id: 7, at: new Date(2025, 7, 27, 9, 0), minutes: 120, projectId: 1, projectName: 'Java', taskId: 1, taskName: 'Study', goalId: 10, note: 'Finished chapter 3' },
-    { id: 8, at: new Date(2025, 7, 27, 18, 0), minutes: 30, projectId: 2, projectName: 'Guitar', taskId: 2, taskName: null, goalId: null, note: null },
+    { id: 7, at: new Date(2025, 7, 27, 9, 0), minutes: 120, projectId: 1, projectName: 'Java', taskId: 1, taskName: 'Study', goalId: 10, note: 'Finished chapter 3', estimatedMinutes: 90 },
+    { id: 8, at: new Date(2025, 7, 27, 18, 0), minutes: 30, projectId: 2, projectName: 'Guitar', taskId: 2, taskName: null, goalId: null, note: null, estimatedMinutes: null },
   ],
   mainProject: 'Java',
 };
@@ -86,6 +86,13 @@ describe('DayDetails', () => {
     expect(sessions.getByText('Study').closest('li')).toHaveTextContent('2h');
     expect(sessions.getByText('—').closest('li')).toHaveTextContent('30m'); // a session without a task
     expect(dialog).toHaveTextContent('Main project: Java');
+  });
+
+  it('shows what a session was expected to take next to what it took, only when it was estimated', async () => {
+    render(<DayDetails day={busyDay} onClose={vi.fn()} />);
+
+    expect(await screen.findByText('(est. 1h 30m)')).toBeInTheDocument();
+    expect(screen.getAllByText(/est\./)).toHaveLength(1);
   });
 
   it('shows the note under its session', async () => {

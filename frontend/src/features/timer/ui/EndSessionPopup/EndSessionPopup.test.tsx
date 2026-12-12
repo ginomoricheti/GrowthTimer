@@ -59,11 +59,11 @@ vi.mock('../Selector/SelectorCreatable', () => ({
   ),
 }));
 
-const renderPopup = (isOpen = true) => {
+const renderPopup = (isOpen = true, estimate: { workedMinutes?: number; estimatedMinutes?: number } = {}) => {
   const onConfirm = vi.fn();
   const onClose = vi.fn();
   const ui = (open: boolean) => (
-    <EndSessionPopup isOpen={open} onClose={onClose} onConfirm={onConfirm} />
+    <EndSessionPopup isOpen={open} onClose={onClose} onConfirm={onConfirm} {...estimate} />
   );
   const view = render(ui(isOpen));
   return { onConfirm, onClose, rerenderWith: (open: boolean) => view.rerender(ui(open)) };
@@ -285,5 +285,19 @@ describe('EndSessionPopup thought review', () => {
     renderPopup();
 
     expect(screen.queryByText('Parked thoughts')).not.toBeInTheDocument();
+  });
+});
+
+describe('EndSessionPopup estimate', () => {
+  it('sets what was expected beside what was worked', () => {
+    renderPopup(true, { workedMinutes: 45, estimatedMinutes: 30 });
+
+    expect(screen.getByText('You expected 30m and worked 45m.')).toBeInTheDocument();
+  });
+
+  it('says nothing when there was no estimate', () => {
+    renderPopup(true, { workedMinutes: 45 });
+
+    expect(screen.queryByText(/You expected/)).not.toBeInTheDocument();
   });
 });

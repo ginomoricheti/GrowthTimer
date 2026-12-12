@@ -297,10 +297,35 @@ describe('CountdownTimer persistence', () => {
           idTask: 2,
           idGoal: undefined,
           thoughtIds: [],
+          estimatedMinutes: undefined,
         })
       );
       await waitFor(() => expect(localStorage.getItem('growthtimer.pendingSession')).toBeNull());
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('estimating a block', () => {
+    it('sends the estimate with the session, and forgets it for the next one', async () => {
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+      await userEvent.type(screen.getByLabelText('Estimate in minutes (optional)'), '25');
+      await userEvent.click(screen.getByRole('button', { name: 'Save it' }));
+
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalledWith(expect.objectContaining({ estimatedMinutes: 25 })));
+      expect(screen.getByLabelText('Estimate in minutes (optional)')).toHaveValue(null);
+    });
+
+    it('is optional', async () => {
+      pending(1800);
+      render(<CountdownTimer pomodoros={[]} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Save it' }));
+
+      await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
+
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalledWith(expect.objectContaining({ estimatedMinutes: undefined })));
     });
   });
 

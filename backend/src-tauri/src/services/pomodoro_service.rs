@@ -96,15 +96,18 @@ pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(
         pomodoro.note.as_deref(),
     )?;
 
+    let estimated_minutes = validation::estimate(pomodoro.estimated_minutes)?;
+
     let tx = conn.transaction()?;
     tx.execute(
-        "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal, note) VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO pomodoros (minutes, id_project, id_task, id_goal, note, estimated_minutes) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             session.minutes,
             session.id_project,
             session.id_task,
             session.id_goal,
-            session.note
+            session.note,
+            estimated_minutes
         ],
     )?;
     let id_pomodoro = tx.last_insert_rowid();
@@ -185,6 +188,7 @@ mod tests {
             id_task,
             note: None,
             thought_ids: Vec::new(),
+            estimated_minutes: None,
         }
     }
 
@@ -384,6 +388,98 @@ mod tests {
         assert_eq!(thought_service::fetch_open_thoughts(&mut db).unwrap().len(), 1);
     }
 
+    fn stored_estimate(db: &mut Database) -> Option<i32> {
+        db.get_conn()
+            .query_row(
+                "SELECT estimated_minutes FROM pomodoros ORDER BY id DESC LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn a_session_without_an_estimate_stores_none() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(&mut db, &session(30, 1, None, 1)).unwrap();
+
+        assert_eq!(stored_estimate(&mut db), None);
+    }
+
+    #[test]
+    fn the_estimate_is_stored_and_listed_with_the_session() {
+        let mut db = migrated_db();
+
+        insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                estimated_minutes: Some(25),
+                ..session(40, 1, None, 1)
+            },
+        )
+        .unwrap();
+
+        assert_eq!(stored_estimate(&mut db), Some(25));
+        let year: i32 = db
+            .get_conn()
+            .query_row("SELECT CAST(strftime('%Y', 'now', 'localtime') AS INTEGER)", [], |row| row.get(0))
+            .unwrap();
+        let listed = fetch_pomodoros_of_year(&mut db, year).unwrap();
+        assert_eq!(listed.last().unwrap().estimated_minutes, Some(25));
+    }
+
+    #[test]
+    fn an_impossible_estimate_is_rejected_and_nothing_is_saved() {
+        let mut db = migrated_db();
+        let before = count(&mut db);
+
+        for estimate in [0, -5, validation::MAX_SESSION_MINUTES + 1] {
+            let result = insert_pomodoro(
+                &mut db,
+                &PomodoroCreate {
+                    estimated_minutes: Some(estimate),
+                    ..session(30, 1, None, 1)
+                },
+            );
+            assert!(matches!(result, Err(AppError::Validation(_))), "{estimate}");
+        }
+
+        assert_eq!(count(&mut db), before);
+    }
+
+    #[test]
+    fn editing_a_session_keeps_its_estimate() {
+        let mut db = migrated_db();
+        insert_pomodoro(
+            &mut db,
+            &PomodoroCreate {
+                estimated_minutes: Some(25),
+                ..session(40, 1, None, 1)
+            },
+        )
+        .unwrap();
+        let id: i32 = db
+            .get_conn()
+            .query_row("SELECT MAX(id) FROM pomodoros", [], |row| row.get(0))
+            .unwrap();
+
+        update_pomodoro(
+            &mut db,
+            &PomodoroUpdate {
+                id,
+                minutes: 45,
+                id_project: 1,
+                id_goal: None,
+                id_task: 1,
+                note: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(stored_estimate(&mut db), Some(25));
+    }
+
     #[test]
     fn unknown_references_are_validation_errors_not_silent_inserts() {
         let mut db = migrated_db();
@@ -560,6 +656,7 @@ mod update_tests {
                 id_task: 1,
                 note: None,
                 thought_ids: Vec::new(),
+                estimated_minutes: None,
             },
         );
 
@@ -597,6 +694,7 @@ mod note_tests {
             id_task: 1,
             note: note.map(str::to_string),
             thought_ids: Vec::new(),
+            estimated_minutes: None,
         }
     }
 

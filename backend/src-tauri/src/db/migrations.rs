@@ -21,6 +21,7 @@ const MIGRATIONS: &[Migration] = &[
     m006_session_note,
     m007_goal_due_date,
     m008_thoughts,
+    m009_session_estimate,
 ];
 
 pub const LATEST_VERSION: usize = MIGRATIONS.len();
@@ -121,6 +122,11 @@ fn m008_thoughts(tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute_batch(include_str!("migrations/008_thoughts.sql"))
 }
 
+/// An optional estimate on each session.
+fn m009_session_estimate(tx: &Transaction) -> rusqlite::Result<()> {
+    tx.execute_batch(include_str!("migrations/009_session_estimate.sql"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,6 +149,24 @@ mod tests {
         assert_eq!(count(&conn, "tasks"), 14);
         assert_eq!(count(&conn, "projects"), 1, "example project");
         assert_eq!(count(&conn, "pomodoros"), 1, "example session");
+    }
+
+    #[test]
+    fn sessions_from_before_estimates_have_none() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        for (index, migration) in MIGRATIONS.iter().enumerate().take(8) {
+            apply(&mut conn, index + 1, *migration).unwrap();
+        }
+        conn.execute("UPDATE pomodoros SET minutes = 25", []).unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        let estimate: Option<i64> = conn
+            .query_row("SELECT estimated_minutes FROM pomodoros", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(estimate, None);
+        assert_eq!(current_version(&conn).unwrap(), LATEST_VERSION);
     }
 
     #[test]

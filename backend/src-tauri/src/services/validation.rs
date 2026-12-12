@@ -36,6 +36,20 @@ pub fn note(value: Option<&str>) -> Result<Option<String>, AppError> {
     Ok(Some(text.to_string()))
 }
 
+/// An optional estimate for a session, in minutes: positive and no longer than a session can be.
+pub fn estimate(value: Option<i32>) -> Result<Option<i32>, AppError> {
+    let Some(minutes) = value else {
+        return Ok(None);
+    };
+    let minutes = positive("Estimate", minutes)?;
+    if minutes > MAX_SESSION_MINUTES {
+        return Err(AppError::Validation(format!(
+            "An estimate cannot be longer than {MAX_SESSION_MINUTES} minutes."
+        )));
+    }
+    Ok(Some(minutes))
+}
+
 /// A parked thought is a quick line, like a session note.
 pub const MAX_THOUGHT_LEN: usize = 280;
 

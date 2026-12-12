@@ -26,6 +26,8 @@ import RollingDigits from '../RollingDigits/RollingDigits';
 import SessionComplete from '../SessionComplete/SessionComplete';
 import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionCompletion';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
+import EstimateField from '../EstimateField/EstimateField';
+import { parseEstimate } from '@/shared/utils/estimates';
 import ThoughtCapture from '../../../thoughts/ui/ThoughtCapture/ThoughtCapture';
 import ThoughtReview from '../../../thoughts/ui/ThoughtReview/ThoughtReview';
 import { PomodoroRecordGet } from '@/shared/types';
@@ -95,6 +97,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
   } = usePomodoroTimer(settings);
 
   // Thoughts parked during this block: they belong to the session saved at its end.
+  // How long the user expects this block to take, as typed; optional.
+  const [estimate, setEstimate] = useState('');
   const captureInput = useRef<HTMLInputElement>(null);
   const capturedThoughts = useRef<number[]>([]);
   const focusCapture = useCallback(() => captureInput.current?.focus(), []);
@@ -232,8 +236,10 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       idGoal: goal?.id,
       note: note || undefined,
       thoughtIds: capturedThoughts.current,
+      estimatedMinutes: parseEstimate(estimate),
     });
     capturedThoughts.current = [];
+    setEstimate('');
     setCompletion(
       buildCompletion({
         minutes: workedMinutes,
@@ -341,6 +347,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           isOpen={isPopupOpen}
           onClose={() => setIsPopupOpen(false)}
           onConfirm={handleEndSession}
+          workedMinutes={unsavedMinutes}
+          estimatedMinutes={parseEstimate(estimate)}
         />
 
         <ConfirmDialog
@@ -386,6 +394,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           current={settings}
         />
       </div>
+
+      <EstimateField value={estimate} onChange={setEstimate} />
 
       {isBreak && <ThoughtReview />}
 

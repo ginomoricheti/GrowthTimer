@@ -84,6 +84,7 @@ pub fn run() {
             commands::get_intelligence_summary,
             commands::get_intelligence_summary_by_project,
             commands::get_activity,
+            commands::get_estimate_accuracy,
             commands::export_sessions,
             commands::backup_database,
             commands::restore_database,
