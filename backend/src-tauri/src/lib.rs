@@ -7,6 +7,8 @@ mod mini_widget;
 mod models;
 mod phase_alert;
 mod services;
+mod timer_control;
+mod tray;
 mod utils;
 
 use config::{backup_db, get_db_path, restrict_to_owner};
@@ -114,6 +116,12 @@ pub fn run() {
             app.manage(Arc::new(Mutex::new(database)));
 
             phase_alert::start(app.handle());
+
+            // A nicety, like the widget: the app works the same without a tray icon.
+            #[cfg(desktop)]
+            if let Err(error) = tray::create(app.handle()) {
+                log::warn!("Could not create the tray icon: {error}");
+            }
 
             // A nicety: the app works the same without the widget.
             if let Err(error) = mini_widget::create(app.handle()) {

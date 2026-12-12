@@ -62,6 +62,15 @@ always-on-top window (`mini`, page `frontend/mini.html`) shows the time.
   and destroys it with the main window so it cannot keep the process alive.
   The geometry is pure functions with tests; the window code is checked by hand.
 
+## System tray
+
+`tray.rs` follows the same `timer-state` event the minimized widget uses (so the timer still lives
+only in the main window) and counts the clock itself between events: the tooltip and the first menu
+line read `Work · 24:13` (`+mm:ss` in overtime) within a second. The menu sends the widget's
+`timer-command`s (`timer_control.rs`): start/pause/resume and reset (only while paused); a left click
+or "Show" restores the window. "Quit" asks the window to close, so the unsaved-session guard still
+runs. Without a tray (a Linux desktop without one) the error is logged and the app goes on.
+
 ## End-of-phase alert
 
 The web view throttles its timers while the window is minimized, so the timer's
