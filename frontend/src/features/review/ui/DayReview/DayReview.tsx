@@ -98,7 +98,9 @@ const DayReview = ({ isOpen, onClose }: DayReviewProps) => {
             </>
           )}
 
-          <ThoughtReview />
+          <div className={styles.thoughts}>
+            <ThoughtReview />
+          </div>
 
           <div className={dialog.actions}>
             <button className={`${dialog.btn} ${dialog.primary}`} onClick={onClose}>

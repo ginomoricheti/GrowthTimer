@@ -207,10 +207,9 @@
   color: inherit;
   font-size: 22px;
 }
-/* The same corner button, on the other side. */
+/* Next to the settings button: the left corner is under the sidebar, which would take the click. */
 .dayButton {
-  right: auto;
-  left: 0;
+  right: 64px;
 }
 @media (prefers-reduced-motion: reduce) {
   .start,
