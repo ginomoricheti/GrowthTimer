@@ -13,6 +13,7 @@ import TrendChart from "./ui/TrendChart/TrendChart";
 import ProjectTimeChart from "./ui/ProjectTimeChart/ProjectTimeChart";
 import GoalProgress from "./ui/GoalProgress/GoalProgress";
 import EstimateAccuracy from "./ui/EstimateAccuracy/EstimateAccuracy";
+import GoalOutcomes from "./ui/GoalOutcomes/GoalOutcomes";
 import TimeOfDayHeatmap from "./ui/TimeOfDayHeatmap/TimeOfDayHeatmap";
 import FocusReport from "./ui/FocusReport/FocusReport";
 import PeriodFilter from "./ui/PeriodFilter/PeriodFilter";
@@ -137,6 +138,9 @@ export const Graphs = ({ data }: GraphsProps) => {
         </Panel>
         <Panel title="Your estimates" subtitle={`Actual against expected time, ${period.label}`} className={styles.wide}>
           <EstimateAccuracy data={current?.estimates} />
+        </Panel>
+        <Panel title="Your goals" subtitle="Closed goals against their estimate, all time" className={styles.wide}>
+          <GoalOutcomes projects={projects} />
         </Panel>
         <Panel title="By category" className={styles.third}>
           <SecondaryChart data={report.byCategory} chartKey="byCat" />

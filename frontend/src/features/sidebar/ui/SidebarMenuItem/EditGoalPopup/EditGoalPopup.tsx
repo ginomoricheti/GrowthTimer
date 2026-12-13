@@ -53,7 +53,7 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
 
       <div>
         <label htmlFor={`${id}-hours`} className={dialog.label}>
-          Target (hours)
+          Estimate (hours)
         </label>
         <input
           id={`${id}-hours`}
@@ -61,12 +61,14 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
           min="0.5"
           step="0.5"
           value={targetHours}
-          disabled={submitting}
+          disabled={submitting || Boolean(goal.outcome)}
           onChange={(e) => setTargetHours(Number(e.target.value))}
           className={dialog.field}
         />
         <p className={dialog.hint}>
-          Done so far: {(goal.completedMinutes / 60).toFixed(1)} h. Progress follows the new target.
+          {goal.outcome
+            ? 'This goal is closed: reopen it from its project to change the estimate.'
+            : `Done so far: ${(goal.completedMinutes / 60).toFixed(1)} h. Progress follows the new estimate.`}
         </p>
       </div>
 

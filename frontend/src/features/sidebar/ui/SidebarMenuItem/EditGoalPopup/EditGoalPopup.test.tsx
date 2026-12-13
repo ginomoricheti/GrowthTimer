@@ -64,7 +64,7 @@ describe('EditGoalPopup', () => {
     await screen.findByRole('dialog');
 
     expect(screen.getByLabelText('Title')).toHaveValue('Master Java');
-    expect(screen.getByLabelText('Target (hours)')).toHaveValue(10);
+    expect(screen.getByLabelText('Estimate (hours)')).toHaveValue(10);
     expect(screen.getByText(/Done so far: 1\.5 h/)).toBeInTheDocument();
     expect(save()).toBeDisabled();
   });
@@ -75,8 +75,8 @@ describe('EditGoalPopup', () => {
 
     await userEvent.clear(screen.getByLabelText('Title'));
     await userEvent.type(screen.getByLabelText('Title'), 'Java expert');
-    await userEvent.clear(screen.getByLabelText('Target (hours)'));
-    await userEvent.type(screen.getByLabelText('Target (hours)'), '1.5');
+    await userEvent.clear(screen.getByLabelText('Estimate (hours)'));
+    await userEvent.type(screen.getByLabelText('Estimate (hours)'), '1.5');
     await userEvent.click(save());
 
     await waitFor(() => expect(updateGoal).toHaveBeenCalledWith({ id: 10, title: 'Java expert', targetMinutes: 90, dueDate: null }));
@@ -120,8 +120,8 @@ describe('EditGoalPopup', () => {
     expect(save()).toBeDisabled();
 
     await userEvent.type(screen.getByLabelText('Title'), 'Ok');
-    await userEvent.clear(screen.getByLabelText('Target (hours)'));
-    await userEvent.type(screen.getByLabelText('Target (hours)'), '0');
+    await userEvent.clear(screen.getByLabelText('Estimate (hours)'));
+    await userEvent.type(screen.getByLabelText('Estimate (hours)'), '0');
     expect(save()).toBeDisabled();
   });
 
@@ -131,7 +131,7 @@ describe('EditGoalPopup', () => {
 
     await userEvent.selectOptions(screen.getByLabelText('Goal'), '20');
 
-    expect(screen.getByLabelText('Target (hours)')).toHaveValue(2);
+    expect(screen.getByLabelText('Estimate (hours)')).toHaveValue(2);
   });
 
   it('stays open with the error when saving fails', async () => {

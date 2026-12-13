@@ -89,6 +89,18 @@ time per project, the goals worked on with their overall progress, the notes of 
 parked thoughts through `ThoughtReview`. It is the cheap first version of the review: the guided
 sequence at a set time needs a task lifecycle and a background trigger and is not part of it.
 
+## Goal results
+
+A goal's `target_minutes` is its estimate and the time spent is derived from the sessions (`goal_totals`);
+neither says how the goal *ended*. `goals.outcome` (`achieved`/`missed`, NULL while open) and `closed_at`
+(migration 012) hold the person's verdict (`close_goal`, `reopen_goal`), so a goal can be achieved at
+27 h of a 30 h estimate. `is_completed` stays derived and only means "reached the estimate". A closed
+goal takes no new sessions (`validate_session`; editing a session it already had is fine), keeps its
+estimate until reopened, and has no deadline pace. The comparison needs no query of its own: closed goals
+travel in `projects`, and `shared/utils/goalOutcomes.ts` derives the ratio (actual over estimated), the
+share achieved, per category and overall, only once `MIN_CLOSED_GOALS` exist. It feeds the dashboard panel
+(`GoalOutcomes`, all time) and the hint under the estimate of a new goal.
+
 ## Daily intentions
 
 `intentions` (text, status `open`/`done`/`dropped`, `day`): a line for the day, separate from tasks

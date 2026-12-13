@@ -1,8 +1,9 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Dialog } from '@headlessui/react';
 import { toast } from 'react-toastify';
 import { useGoals, useProjects } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
+import { estimateHint, outcomeStats } from '@/shared/utils/goalOutcomes';
 import { toLocalDateStr } from '@/shared/utils/date';
 import AnchoredPanel from '@/shared/ui/AnchoredPanel';
 import dialog from '@/shared/ui/dialog.module.css';
@@ -15,7 +16,7 @@ type CreateGoalPopupProps = {
 const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
   const { createGoal } = useGoals();
   const id = useId();
-  const { activeProjects: projects } = useProjects();
+  const { activeProjects: projects, projects: allProjects } = useProjects();
   const [title, setTitle] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [targetHours, setTargetHours] = useState<number>(0);
@@ -37,6 +38,10 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
       setSelectedProjectId(projects[0].id);
     }
   }, [projects, selectedProjectId]);
+
+  // What the goals closed so far say about estimating, to estimate this one better.
+  const stats = useMemo(() => outcomeStats(allProjects), [allProjects]);
+  const hint = estimateHint(stats, projects.find((p) => p.id === selectedProjectId)?.idCategory);
 
   const handleConfirm = async () => {
     if (!selectedProjectId || targetHours <= 0 || !title.trim()) return;
@@ -97,7 +102,7 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
 
           {/* Target Hours */}
           <div>
-            <label htmlFor={`${id}-hours`} className={dialog.label}>Target Hours</label>
+            <label htmlFor={`${id}-hours`} className={dialog.label}>Estimate (hours)</label>
             <input
               id={`${id}-hours`}
               type="number"
@@ -107,6 +112,7 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
               min={0}
               step={0.1}
             />
+            {hint && <p className={dialog.hint}>{hint}</p>}
           </div>
 
           {/* Due date */}

@@ -35,9 +35,9 @@ export const paceSummary = (pace: GoalPace): string => {
   }
 };
 
-/** The goal a project is working towards now: the first one not yet completed. */
+/** The goal a project is working towards now: the first one not yet completed or closed. */
 export const activeGoal = (goals: GoalGet[] | undefined): GoalGet | undefined =>
-  goals?.find((goal) => !goal.isCompleted);
+  goals?.find((goal) => !goal.isCompleted && !goal.outcome);
 
 export type AllocationSlice = {
   key: string;

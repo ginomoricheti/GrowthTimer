@@ -11,6 +11,9 @@ export interface GoalPace {
   behindMinutes: number;
 }
 
+/** How the person closed a goal: said by them, not derived from the time it took. */
+export type GoalOutcome = 'achieved' | 'missed';
+
 export interface GoalGet {
   id: number;
   title: string;
@@ -21,8 +24,12 @@ export interface GoalGet {
   updatedAt: string;
   /** Local day, 'YYYY-MM-DD'. */
   dueDate?: string | null;
-  /** Only goals with a due date have one. */
+  /** Only open goals with a due date have one. */
   pace?: GoalPace | null;
+  /** Set once the person closes the goal; its estimate is then what the time is compared with. */
+  outcome?: GoalOutcome | null;
+  /** Local time it was closed, 'YYYY-MM-DD HH:MM:SS'. */
+  closedAt?: string | null;
 }
 
 export interface GoalPost {
