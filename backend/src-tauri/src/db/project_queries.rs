@@ -1,6 +1,6 @@
 use crate::db::intelligence_queries;
 use crate::models::{
-    goals::{GoalDTO, GoalEntity},
+    goals::{GoalDTO, GoalEntity, GoalOutcome},
     projects::ProjectDTO,
 };
 use rusqlite::{Connection, Result};
@@ -69,7 +69,8 @@ const GOAL_SELECT: &str = "
         COALESCE((
             SELECT SUM(p.minutes) FROM pomodoros p
             WHERE p.id_goal = g.id AND p.created_at >= date('now', 'localtime', '-6 days')
-        ), 0)
+        ), 0),
+        g.outcome, g.closed_at
     FROM goals g
     LEFT JOIN goal_totals gt ON gt.id = g.id
 ";
@@ -87,6 +88,10 @@ fn goal_from_row(row: &rusqlite::Row) -> Result<GoalEntity> {
         due_date: row.get(8)?,
         days_until_due: row.get(9)?,
         last_7_days_minutes: row.get(10)?,
+        outcome: row
+            .get::<_, Option<String>>(11)?
+            .and_then(|value| GoalOutcome::from_db(&value)),
+        closed_at: row.get(12)?,
     })
 }
 

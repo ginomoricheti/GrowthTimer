@@ -79,6 +79,8 @@ pub fn run() {
             commands::set_project_archived,
             commands::delete_project,
             commands::update_goal,
+            commands::close_goal,
+            commands::reopen_goal,
             commands::delete_goal,
             commands::update_pomodoro,
             commands::delete_pomodoro,

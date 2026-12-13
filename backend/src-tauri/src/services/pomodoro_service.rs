@@ -37,9 +37,11 @@ struct Session {
     note: Option<String>,
 }
 
-/// The rules for creating and for editing a session are the same.
+/// The rules for creating and for editing a session are the same. `editing` is the id of the
+/// session being edited: it may keep a goal that was closed after it was logged.
 fn validate_session(
     conn: &Connection,
+    editing: Option<i32>,
     minutes: i32,
     id_project: i32,
     id_task: i32,
@@ -61,18 +63,26 @@ fn validate_session(
 
     // A goal counts the sessions of its own project only.
     if let Some(goal) = id_goal {
-        let goal_project: Option<i32> = conn
+        let found: Option<(i32, bool)> = conn
             .query_row(
-                "SELECT id_project FROM goals WHERE id = ?1",
+                "SELECT id_project, outcome IS NOT NULL FROM goals WHERE id = ?1",
                 [goal],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?;
         // An unknown goal is left to the foreign key, which reports it.
-        if goal_project.is_some_and(|project| project != id_project) {
-            return Err(AppError::Validation(
-                "That goal belongs to a different project.".into(),
-            ));
+        if let Some((project, closed)) = found {
+            if project != id_project {
+                return Err(AppError::Validation(
+                    "That goal belongs to a different project.".into(),
+                ));
+            }
+            // A closed goal has its result: more time would change what it was measured on.
+            if closed && !is_session_of_goal(conn, editing, goal)? {
+                return Err(AppError::Validation(
+                    "That goal is closed. Reopen it to add time to it.".into(),
+                ));
+            }
         }
     }
 
@@ -85,10 +95,26 @@ fn validate_session(
     })
 }
 
+fn is_session_of_goal(
+    conn: &Connection,
+    session: Option<i32>,
+    goal: i32,
+) -> rusqlite::Result<bool> {
+    let Some(session) = session else {
+        return Ok(false);
+    };
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pomodoros WHERE id = ?1 AND id_goal = ?2)",
+        params![session, goal],
+        |row| row.get(0),
+    )
+}
+
 pub fn insert_pomodoro(db: &mut Database, pomodoro: &PomodoroCreate) -> Result<(), AppError> {
     let conn = db.get_conn();
     let session = validate_session(
         conn,
+        None,
         pomodoro.minutes,
         pomodoro.id_project,
         pomodoro.id_task,
@@ -139,6 +165,7 @@ pub fn update_pomodoro(db: &mut Database, pomodoro: &PomodoroUpdate) -> Result<(
     let conn = db.get_conn();
     let session = validate_session(
         conn,
+        Some(id),
         pomodoro.minutes,
         pomodoro.id_project,
         pomodoro.id_task,
