@@ -10,6 +10,20 @@ they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
+### Added
+- **timer:** the session-saved card sinks out the way it rose in
+- **frontend:** swipe with two fingers between the timer and the metrics
+- **frontend:** floating bubbles replace the sidebar
+- **timer:** estimate a block in pomodoros
+- **goals:** results of closed goals in the app, with the estimate they were measured on
+- **goals:** close a goal as achieved or missed, apart from the time it took
+
+### Fixed
+- **timer:** the overtime sign and the break tip no longer move the clock
+- **frontend:** make the day review button reachable and align its parked thoughts
+
 ## [1.1.0] - 2026-12-12
 
 ### Added
