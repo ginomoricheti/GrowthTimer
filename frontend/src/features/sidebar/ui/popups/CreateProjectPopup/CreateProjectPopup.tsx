@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
+import { faLayerGroup } from '@fortawesome/free-solid-svg-icons';
+import DialogHeader from '@/shared/ui/DialogHeader';
 import { toast } from 'react-toastify';
 import { getErrorMessage } from '@/shared/utils/errors';
 import { useCategories, useIntelligenceCatalog, useProjects } from '@/shared/context/AppDataContext';
@@ -59,7 +61,7 @@ const CreateProjectPopup = ({ isOpen, onClose }: { isOpen: boolean; onClose: () 
       <div className={dialog.overlay} />
       <div className={dialog.wrap}>
         <AnchoredPanel className={`${dialog.panel} ${dialog.scroll}`}>
-          <Dialog.Title className={dialog.title}>Create Project</Dialog.Title>
+          <DialogHeader icon={faLayerGroup} title="Create Project" />
 
           <ProjectFields
             name={name}

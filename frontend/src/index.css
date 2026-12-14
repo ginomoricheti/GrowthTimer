@@ -123,6 +123,28 @@ select:-webkit-autofill {
   transition: background-color 5000s ease-in-out 0s;
 }
 
+/* One look for every dropdown: no native arrow, the same chevron, room for it on the right.
+   Unlayered and with this specificity so a component's own `background` shorthand cannot wipe it. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M2 4.5l4 4 4-4' fill='none' stroke='%238a93a0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px;
+  padding-right: 34px;
+  cursor: pointer;
+}
+
+select:not([multiple]):not([size]):disabled {
+  cursor: not-allowed;
+}
+
+/* The list the browser draws follows the theme too. */
+option {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
 input:focus,
 select:focus {
   outline: none;

@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Dialog } from '@headlessui/react';
+import { faFlagCheckered } from '@fortawesome/free-solid-svg-icons';
+import DialogHeader from '@/shared/ui/DialogHeader';
 import { toast } from 'react-toastify';
 import { useGoals, useProjects } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
@@ -68,7 +70,7 @@ const CreateGoalPopup = ({ isOpen, onClose }: CreateGoalPopupProps) => {
       <div className={dialog.overlay} />
       <div className={dialog.wrap}>
         <AnchoredPanel className={dialog.panel}>
-          <Dialog.Title className={dialog.title}>Create Goal</Dialog.Title>
+          <DialogHeader icon={faFlagCheckered} title="Create Goal" />
 
           {/* Title */}
           <div>

@@ -40,7 +40,7 @@ const ShortcutField = ({ value, onChange }: ShortcutFieldProps) => {
             if (accelerator) onChange(accelerator);
           }}
         />
-        <button type="button" className={styles.previewButton} onClick={() => onChange('')} disabled={!value}>
+        <button type="button" className={styles.sideButton} onClick={() => onChange('')} disabled={!value}>
           Clear
         </button>
       </div>

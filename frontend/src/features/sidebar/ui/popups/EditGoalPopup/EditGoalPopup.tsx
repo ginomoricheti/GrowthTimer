@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Dialog } from '@headlessui/react';
+import { faFlagCheckered } from '@fortawesome/free-solid-svg-icons';
+import DialogHeader from '@/shared/ui/DialogHeader';
 import { toast } from 'react-toastify';
 import { getErrorMessage } from '@/shared/utils/errors';
 import { useGoals, useProjects } from '@/shared/context/AppDataContext';
@@ -124,7 +126,7 @@ const EditGoalPopup = ({ isOpen, onClose }: EditGoalPopupProps) => {
       <div className={dialog.overlay} />
       <div className={dialog.wrap}>
         <AnchoredPanel className={dialog.panel}>
-          <Dialog.Title className={dialog.title}>Edit Goal</Dialog.Title>
+          <DialogHeader icon={faFlagCheckered} title="Edit Goal" />
 
           {selected ? (
             <>
