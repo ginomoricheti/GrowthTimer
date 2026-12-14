@@ -7,7 +7,8 @@ import ThoughtCapture from './ThoughtCapture';
 
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 const createThought = vi.hoisted(() => vi.fn());
-vi.mock('@/shared/context/AppDataContext', () => ({ useThoughts: () => ({ createThought }) }));
+const thoughts = vi.hoisted(() => [] as { id: number; text: string; date: string }[]);
+vi.mock('@/shared/context/AppDataContext', () => ({ useThoughts: () => ({ thoughts, createThought }) }));
 
 const setup = () => {
   const onCaptured = vi.fn();
@@ -17,6 +18,7 @@ const setup = () => {
 
 describe('ThoughtCapture', () => {
   beforeEach(() => {
+    thoughts.length = 0;
     createThought.mockReset().mockImplementation(async (text: string) => ({ id: 3, text, date: '' }));
     vi.mocked(toast.error).mockClear();
   });
@@ -68,5 +70,16 @@ describe('ThoughtCapture', () => {
     await userEvent.keyboard('{Escape}');
 
     expect(field).not.toHaveFocus();
+  });
+
+  it('lists what is parked and says so when nothing is', () => {
+    const { unmount } = render(<ThoughtCapture inputRef={createRef<HTMLInputElement>()} onCaptured={vi.fn()} />);
+    expect(screen.getByText('Nothing parked yet.')).toBeInTheDocument();
+    unmount();
+
+    thoughts.push({ id: 1, text: 'check the invoice', date: '' });
+    render(<ThoughtCapture inputRef={createRef<HTMLInputElement>()} onCaptured={vi.fn()} />);
+    expect(screen.getByText('check the invoice')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing parked yet.')).not.toBeInTheDocument();
   });
 });

@@ -1,8 +1,10 @@
 .tip {
   max-width: 26rem;
-  margin: 20px auto 0;
+  margin: 0 auto;
   font-size: 0.875rem;
   font-style: italic;
   text-align: center;
-  color: var(--text-muted);
+  /* Over the phase colour: the page's light text, not the muted grey meant for a plain page. */
+  color: inherit;
+  opacity: 0.85;
 }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Dialog } from '@headlessui/react';
+import { faTrash } from '@fortawesome/free-solid-svg-icons';
+import DialogHeader from '@/shared/ui/DialogHeader';
 import { toast } from 'react-toastify';
 import { useGoals, useProjects } from '@/shared/context/AppDataContext';
 import { getErrorMessage } from '@/shared/utils/errors';
@@ -63,9 +65,7 @@ const DeletePopup = ({ isOpen, onClose, type }: DeletePopupProps) => {
       <div className={dialog.overlay} />
       <div className={dialog.wrap}>
         <AnchoredPanel className={dialog.panel}>
-          <Dialog.Title className={dialog.title}>
-            Delete {type === 'goal' ? 'Goal' : 'Project'}
-          </Dialog.Title>
+          <DialogHeader icon={faTrash} title={`Delete ${type === 'goal' ? 'Goal' : 'Project'}`} />
 
           {/* Select */}
           <div>

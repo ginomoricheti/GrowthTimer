@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type {
   CategoryGet,
   GoalGet,
+  GoalOutcome,
   GoalPost,
   GoalPut,
   IntelligenceCatalog,
@@ -116,6 +117,8 @@ type AppDataContextType = AppData & {
   deleteProject: (projectId: number) => Promise<void>;
   createGoal: (goal: GoalPost) => Promise<GoalGet>;
   updateGoal: (goal: GoalPut) => Promise<void>;
+  closeGoal: (goalId: number, outcome: GoalOutcome) => Promise<void>;
+  reopenGoal: (goalId: number) => Promise<void>;
   deleteGoal: (goalId: number) => Promise<void>;
   createTask: (task: TaskPost) => Promise<TaskGet>;
   addPomodoro: (pomodoro: PomodoroRecordPost) => Promise<void>;
@@ -210,6 +213,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
       deleteProject: (projectId) => mutate<void>('delete_project', { projectId }, AFFECTS.everything),
       createGoal: (goal) => mutate<GoalGet>('create_goal', { goal }, AFFECTS.goal),
       updateGoal: (goal) => mutate<void>('update_goal', { goal }, AFFECTS.goal),
+      closeGoal: (goalId, outcome) => mutate<void>('close_goal', { goalId, outcome }, AFFECTS.goal),
+      reopenGoal: (goalId) => mutate<void>('reopen_goal', { goalId }, AFFECTS.goal),
       deleteGoal: (goalId) => mutate<void>('delete_goal', { goalId }, AFFECTS.goalDelete),
       createTask: (task) => mutate<TaskGet>('create_task', { task }, AFFECTS.task),
       addPomodoro: (pomodoro) => mutate<void>('create_pomodoro', { pomodoro }, AFFECTS.everything),
@@ -247,9 +252,9 @@ export const useProjects = () => {
 };
 
 export const useGoals = () => {
-  const { projects, createGoal, updateGoal, deleteGoal } = useAppData();
+  const { projects, createGoal, updateGoal, closeGoal, reopenGoal, deleteGoal } = useAppData();
   const goals = useMemo(() => projects.flatMap(project => project.goals ?? []), [projects]);
-  return { goals, createGoal, updateGoal, deleteGoal };
+  return { goals, createGoal, updateGoal, closeGoal, reopenGoal, deleteGoal };
 };
 
 export const useIntelligenceCatalog = () => {

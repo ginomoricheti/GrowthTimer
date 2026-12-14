@@ -20,6 +20,9 @@ const finished = buildCompletion({
   goal: { title: 'Spring', completedMinutes: 540, targetMinutes: 600 },
 });
 
+/** A little over the time it takes to sink out. */
+const EXIT = 400;
+
 describe('SessionComplete', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -70,6 +73,9 @@ describe('SessionComplete', () => {
     act(() => void vi.advanceTimersByTime(5900));
     expect(onDismiss).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(200));
+    expect(screen.getByRole('status').className).toMatch(/leaving/); // sinking, not gone yet
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(EXIT));
     expect(onDismiss).toHaveBeenCalledTimes(1);
     unmount();
 
@@ -78,6 +84,7 @@ describe('SessionComplete', () => {
     act(() => void vi.advanceTimersByTime(6100));
     expect(onMilestoneDismiss).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(3000));
+    act(() => void vi.advanceTimersByTime(EXIT));
     expect(onMilestoneDismiss).toHaveBeenCalledTimes(1);
   });
 
@@ -91,15 +98,19 @@ describe('SessionComplete', () => {
 
     fireEvent.mouseLeave(screen.getByRole('status'));
     act(() => void vi.advanceTimersByTime(6100));
+    act(() => void vi.advanceTimersByTime(EXIT));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('can be dismissed', () => {
+  it('can be dismissed, and sinks out before it is taken away', () => {
     const onDismiss = vi.fn();
     render(<SessionComplete completion={plain} onDismiss={onDismiss} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.getByRole('status').className).toMatch(/leaving/);
+    expect(onDismiss).not.toHaveBeenCalled();
 
+    act(() => void vi.advanceTimersByTime(EXIT));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

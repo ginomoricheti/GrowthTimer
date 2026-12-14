@@ -56,6 +56,8 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm, workedMinutes, estimatedM
   }, [isOpen]);
 
   const currentProject = projects.find(p => p.id === selectedProject?.id);
+  // A closed goal takes no more time: its result is what it was measured on.
+  const openGoals = (currentProject?.goals ?? []).filter(goal => !goal.outcome);
 
   // The selector reports a typed, not-yet-existing task as (placeholder id, label).
   const handleTaskChange = async (id: number, createdLabel?: string) => {
@@ -122,11 +124,11 @@ const EndSessionPopup = ({ isOpen, onClose, onConfirm, workedMinutes, estimatedM
 
           <SelectorCreatable
             label="Goal (optional)"
-            items={currentProject?.goals || []}
+            items={openGoals}
             valueId={selectedGoal?.id || 0}
             mapItem={goalOption}
             onChange={(goalId) => {
-              const goal = currentProject?.goals?.find(g => g.id === goalId) || null;
+              const goal = openGoals.find(g => g.id === goalId) || null;
               setSelectedGoal(goal);
             }}
             creatable={false}

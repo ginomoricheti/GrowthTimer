@@ -35,3 +35,28 @@
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* The parked thoughts are the same list as on the break screen: here they sit in the
+   bubble's flow and read like the other sections. */
+.thoughts > section {
+  width: 100%;
+  margin: 0;
+}
+
+.thoughts h4 {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.thoughts:empty {
+  display: none;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}

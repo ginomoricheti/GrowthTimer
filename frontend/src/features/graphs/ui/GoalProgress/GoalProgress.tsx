@@ -17,7 +17,7 @@ const GoalProgress = ({ projects, limit = 6 }: GoalProgressProps) => {
     .filter((project) => !project.archived)
     .flatMap((project) =>
       (project.goals ?? [])
-        .filter((goal) => !goal.isCompleted && goal.targetMinutes > 0)
+        .filter((goal) => !goal.isCompleted && !goal.outcome && goal.targetMinutes > 0)
         .map((goal) => ({ goal, project, percent: progressPercent(goal) }))
     )
     .sort((a, b) => b.percent - a.percent)

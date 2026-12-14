@@ -128,3 +128,29 @@
 .list li:not([data-active]) {
   opacity: 0.75;
 }
+
+/* How the goal ended: said by the person, so it is a plain pair of buttons, not a progress state. */
+.verdict {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+}
+
+.action {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.action:hover {
+  border-color: var(--text-muted);
+}

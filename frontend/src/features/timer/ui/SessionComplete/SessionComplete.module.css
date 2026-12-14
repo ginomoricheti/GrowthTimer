@@ -28,6 +28,23 @@
   }
 }
 
+/* The arrival, backwards. */
+@keyframes sink {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+}
+
+.leaving {
+  animation: sink 320ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
 .icon {
   display: grid;
   place-items: center;
@@ -127,6 +144,11 @@
   .card,
   .milestone .icon {
     animation: none;
+  }
+
+  .leaving {
+    opacity: 0;
+    transition: opacity 200ms ease;
   }
 
   .fill {

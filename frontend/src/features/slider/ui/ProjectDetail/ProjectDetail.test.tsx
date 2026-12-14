@@ -1,8 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ProjectDetail from './ProjectDetail';
+import { toast } from 'react-toastify';
 import type { GoalGet, ProjectGet } from '@/shared/types';
+
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
+const actions = vi.hoisted(() => ({ closeGoal: vi.fn(), reopenGoal: vi.fn() }));
+vi.mock('@/shared/context/AppDataContext', () => ({
+  useGoals: () => ({ closeGoal: actions.closeGoal, reopenGoal: actions.reopenGoal }),
+}));
 
 const goal = (id: number, title: string, completedMinutes: number, targetMinutes: number): GoalGet => ({
   id,
@@ -25,6 +32,12 @@ const project: ProjectGet = {
 };
 
 describe('ProjectDetail', () => {
+  beforeEach(() => {
+    actions.closeGoal.mockReset().mockResolvedValue(undefined);
+    actions.reopenGoal.mockReset().mockResolvedValue(undefined);
+    vi.mocked(toast.error).mockClear();
+  });
+
   it('shows the project and the progress of each goal', () => {
     render(<ProjectDetail project={project} onClose={() => {}} />);
 
@@ -40,7 +53,7 @@ describe('ProjectDetail', () => {
     const spring = screen.getByRole('progressbar', { name: 'Spring progress' }).closest('li')!;
     const basics = screen.getByRole('progressbar', { name: 'Basics progress' }).closest('li')!;
     expect(within(spring).getByText('Active')).toBeInTheDocument();
-    expect(within(basics).getByText('Done')).toBeInTheDocument();
+    expect(within(basics).getByText('Reached the estimate')).toBeInTheDocument();
   });
 
   it('shows where the time went, including the time that had no goal', () => {
@@ -78,5 +91,43 @@ describe('ProjectDetail', () => {
   it('carries the view-transition name that links it to its card', () => {
     render(<ProjectDetail project={project} onClose={() => {}} viewTransitionName="project-card" />);
     expect(screen.getByRole('dialog')).toHaveStyle({ viewTransitionName: 'project-card' });
+  });
+
+  describe('closing a goal', () => {
+    it('lets any open goal be closed as achieved or not achieved, even before its estimate is used', async () => {
+      render(<ProjectDetail project={project} onClose={() => {}} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Close as achieved: Spring' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Close as not achieved: Spring' }));
+
+      expect(actions.closeGoal).toHaveBeenNthCalledWith(1, 2, 'achieved');
+      expect(actions.closeGoal).toHaveBeenNthCalledWith(2, 2, 'missed');
+    });
+
+    it('shows how a closed goal went against its estimate, and lets it be reopened', async () => {
+      const closed: ProjectGet = {
+        ...project,
+        goals: [{ ...goal(3, 'Exam', 1620, 1800), outcome: 'achieved', closedAt: '2026-12-12 10:00:00' }],
+      };
+      render(<ProjectDetail project={closed} onClose={() => {}} />);
+
+      const exam = screen.getByRole('progressbar', { name: 'Exam progress' }).closest('li')!;
+      expect(within(exam).getByText('Achieved')).toBeInTheDocument();
+      expect(within(exam).getByText('27h of 30h · on target')).toBeInTheDocument();
+      expect(within(exam).queryByRole('button', { name: /Close as/ })).not.toBeInTheDocument();
+      expect(within(exam).queryByText('Active')).not.toBeInTheDocument();
+
+      await userEvent.click(within(exam).getByRole('button', { name: 'Reopen: Exam' }));
+      expect(actions.reopenGoal).toHaveBeenCalledWith(3);
+    });
+
+    it('reports a failure instead of swallowing it', async () => {
+      actions.closeGoal.mockRejectedValue('That goal no longer exists. Refresh and try again.');
+      render(<ProjectDetail project={project} onClose={() => {}} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Close as achieved: Spring' }));
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('That goal no longer exists. Refresh and try again.'));
+    });
   });
 });

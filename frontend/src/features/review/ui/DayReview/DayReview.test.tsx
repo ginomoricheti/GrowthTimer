@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import DayReview from './DayReview';
 import type { PomodoroRecordGet, ProjectGet } from '@/shared/types';
 
@@ -37,14 +36,8 @@ describe('DayReview', () => {
     ];
   });
 
-  it('shows nothing while closed', () => {
-    render(<DayReview isOpen={false} onClose={vi.fn()} />);
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
   it('sums up today: time, sessions, projects, goals and notes', () => {
-    render(<DayReview isOpen onClose={vi.fn()} />);
+    render(<DayReview />);
 
     expect(screen.getByText('2h', { selector: 'strong' })).toBeInTheDocument();
     expect(screen.getByText(/in 2 sessions/)).toBeInTheDocument();
@@ -59,7 +52,7 @@ describe('DayReview', () => {
 
   it('leaves out the goals and the notes when there are none', () => {
     data.pomodoros = [session(1, 9, 30)];
-    render(<DayReview isOpen onClose={vi.fn()} />);
+    render(<DayReview />);
 
     expect(screen.queryByRole('region', { name: 'Goals today' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Notes today' })).not.toBeInTheDocument();
@@ -67,24 +60,15 @@ describe('DayReview', () => {
 
   it('says so on a day without sessions, and still offers the parked thoughts', () => {
     data.pomodoros = [];
-    render(<DayReview isOpen onClose={vi.fn()} />);
+    render(<DayReview />);
 
     expect(screen.getByText('Nothing recorded today yet.')).toBeInTheDocument();
     expect(screen.getByText('parked thoughts to review')).toBeInTheDocument();
   });
 
   it('has the intentions of the day at the top', () => {
-    render(<DayReview isOpen onClose={vi.fn()} />);
+    render(<DayReview />);
 
     expect(screen.getByText("today's intentions")).toBeInTheDocument();
-  });
-
-  it('closes the day', async () => {
-    const onClose = vi.fn();
-    render(<DayReview isOpen onClose={onClose} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Close the day' }));
-
-    expect(onClose).toHaveBeenCalled();
   });
 });

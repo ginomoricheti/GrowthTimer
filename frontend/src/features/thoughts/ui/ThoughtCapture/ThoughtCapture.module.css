@@ -1,14 +1,12 @@
 .capture {
-  display: block;
-  width: min(100%, 26rem);
   box-sizing: border-box;
-  margin: 0 auto 16px;
-  padding: 8px 14px;
+  width: 100%;
+  padding: 8px 12px;
   font-size: 0.875rem;
   color: var(--text);
-  background: var(--surface);
+  background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 100px;
+  border-radius: var(--radius-sm);
 }
 
 .capture::placeholder {
@@ -18,4 +16,26 @@
 .capture:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.list li {
+  padding: 6px 2px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}
+
+.empty {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
 }

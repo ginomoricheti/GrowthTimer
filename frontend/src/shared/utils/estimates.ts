@@ -1,10 +1,14 @@
 import { MAX_ESTIMATE_MINUTES, type EstimateAccuracyItem } from '@/shared/types';
 
-/** The minutes typed as a whole number the backend accepts, or undefined when blank or invalid. */
-export const parseEstimate = (value: string): number | undefined => {
-  const minutes = Number(value);
-  return Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_ESTIMATE_MINUTES ? minutes : undefined;
-};
+/** The most pomodoros of this length that still fit in an estimate the backend accepts. */
+export const maxEstimatePomodoros = (pomodoroMinutes: number): number =>
+  Math.floor(MAX_ESTIMATE_MINUTES / pomodoroMinutes);
+
+/** An estimate in pomodoros as the minutes the backend stores, or undefined when there is none. */
+export const estimateMinutes = (pomodoros: number, pomodoroMinutes: number): number | undefined =>
+  Number.isInteger(pomodoros) && pomodoros >= 1 && pomodoros <= maxEstimatePomodoros(pomodoroMinutes)
+    ? pomodoros * pomodoroMinutes
+    : undefined;
 
 /** Fewer estimated sessions than this say nothing about how someone plans. */
 export const MIN_ESTIMATE_SAMPLES = 5;

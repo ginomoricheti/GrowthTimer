@@ -7,19 +7,38 @@ import { toLocalDateStr } from '@/shared/utils/date';
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn() } }));
 
 const createGoal = vi.hoisted(() => vi.fn());
+const closedGoal = (id: number) => ({
+  id, title: 'Old', targetMinutes: 100, completedMinutes: 80, isCompleted: false, createdAt: '', updatedAt: '', outcome: 'achieved',
+});
+const data = vi.hoisted(() => ({ projects: [] as unknown[] }));
 vi.mock('@/shared/context/AppDataContext', () => ({
   useGoals: () => ({ createGoal }),
-  useProjects: () => ({ activeProjects: [{ id: 1, name: 'Java' }] }),
+  useProjects: () => ({ activeProjects: [{ id: 1, name: 'Java', idCategory: 1 }], projects: data.projects }),
 }));
 
 const fill = async () => {
   await userEvent.type(screen.getByLabelText('Title'), 'Pass the exam');
-  fireEvent.change(screen.getByLabelText('Target Hours'), { target: { value: '10' } });
+  fireEvent.change(screen.getByLabelText('Estimate (hours)'), { target: { value: '10' } });
 };
 
 describe('CreateGoalPopup', () => {
   beforeEach(() => {
     createGoal.mockReset().mockResolvedValue(undefined);
+    data.projects = [];
+  });
+
+  it('says how past goals compared with their estimate, once there are enough of them', async () => {
+    data.projects = [{ id: 1, name: 'Java', idCategory: 1, categoryName: 'Studies', goals: [closedGoal(1), closedGoal(2), closedGoal(3)] }];
+    render(<CreateGoalPopup isOpen onClose={vi.fn()} />);
+
+    expect(await screen.findByText('Your closed Studies goals took 0.8× the estimate (3 goals).')).toBeInTheDocument();
+  });
+
+  it('says nothing about past goals while there are too few', async () => {
+    render(<CreateGoalPopup isOpen onClose={vi.fn()} />);
+    await screen.findByRole('dialog');
+
+    expect(screen.queryByText(/Your closed/)).not.toBeInTheDocument();
   });
 
   it('creates a goal without a deadline by default', async () => {

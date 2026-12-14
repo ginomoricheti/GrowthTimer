@@ -5,8 +5,8 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgb(10 14 20 / 0.55);
-  backdrop-filter: blur(4px);
+  background: rgb(10 14 20 / 0.38);
+  backdrop-filter: blur(3px);
 }
 
 .wrap {
@@ -21,7 +21,7 @@
 .panel {
   position: relative;
   display: grid;
-  gap: 24px;
+  gap: 20px;
   width: 100%;
   max-width: 28rem;
   box-sizing: border-box;
@@ -29,8 +29,9 @@
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-2);
+  border-radius: 20px;
+  /* The bubbles' shadow, deeper: the dialog is the bubble's bigger sibling. */
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.2);
 }
 
 .scroll {
@@ -38,27 +39,75 @@
   overflow-y: auto;
 }
 
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The icon of the bubble that opened the dialog, so the two read as one thing. */
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
 .title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 600;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--text);
+  background: var(--surface-2);
 }
 
 .label {
   display: block;
-  margin-bottom: 4px;
-  font-size: 0.875rem;
-  font-weight: 500;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .field {
   width: 100%;
   box-sizing: border-box;
-  padding: 8px 10px;
-  background: var(--surface-2);
+  padding: 10px 12px;
+  background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 12px;
+  transition: border-color 150ms ease;
+}
+
+.field:hover:not(:disabled) {
+  border-color: var(--text-muted);
 }
 
 .field:focus-visible {
@@ -82,16 +131,17 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 12px;
-  margin-top: 8px;
+  gap: 10px;
+  margin-top: 4px;
 }
 
+/* Pills, like the controls of the timer. */
 .btn {
-  padding: 8px 16px;
-  background: var(--surface-2);
+  padding: 9px 20px;
+  background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 100px;
   font-weight: 500;
   cursor: pointer;
 }

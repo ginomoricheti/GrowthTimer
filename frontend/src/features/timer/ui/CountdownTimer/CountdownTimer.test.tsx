@@ -31,7 +31,7 @@ vi.mock('../../../intentions/ui/CarryOverDialog/CarryOverDialog', () => ({
   default: ({ hold }: { hold?: boolean }) => <p>{hold ? 'carry over waits' : 'carry over free'}</p>,
 }));
 vi.mock('../../../review/ui/DayReview/DayReview', () => ({
-  default: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <p>day review</p> : null),
+  default: () => <p>day review</p>,
 }));
 vi.mock('../../../thoughts/ui/ThoughtReview/ThoughtReview', () => ({ default: () => <p>thought review</p> }));
 vi.mock('../../hooks/useCloseGuard', () => ({ default: vi.fn(), closeWindow: vi.fn() }));
@@ -330,11 +330,8 @@ describe('CountdownTimer persistence', () => {
   });
 
   describe('day review', () => {
-    it('opens from its button', async () => {
+    it('is within reach from the corner, next to the notepad', () => {
       render(<CountdownTimer pomodoros={[]} />);
-      expect(screen.queryByText('day review')).not.toBeInTheDocument();
-
-      await userEvent.click(screen.getByRole('button', { name: 'Review your day' }));
 
       expect(screen.getByText('day review')).toBeInTheDocument();
     });
@@ -434,16 +431,17 @@ describe('CountdownTimer persistence', () => {
   });
 
   describe('estimating a block', () => {
-    it('sends the estimate with the session, and forgets it for the next one', async () => {
+    it('counts the estimate in pomodoros of the current length, sends it with the session and forgets it for the next one', async () => {
       pending(1800);
       render(<CountdownTimer pomodoros={[]} />);
-      await userEvent.type(screen.getByLabelText('Estimate in minutes (optional)'), '25');
+      await userEvent.click(screen.getByRole('button', { name: 'More pomodoros' }));
+      await userEvent.click(screen.getByRole('button', { name: 'More pomodoros' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save it' }));
 
       await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
 
-      await waitFor(() => expect(addPomodoro).toHaveBeenCalledWith(expect.objectContaining({ estimatedMinutes: 25 })));
-      expect(screen.getByLabelText('Estimate in minutes (optional)')).toHaveValue(null);
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalledWith(expect.objectContaining({ estimatedMinutes: 2 * DEFAULT_SETTINGS.workTime })));
+      expect(screen.getByTestId('pomodoro-count')).toHaveTextContent('–');
     });
 
     it('is optional', async () => {

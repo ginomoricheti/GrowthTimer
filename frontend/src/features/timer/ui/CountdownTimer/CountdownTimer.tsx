@@ -1,7 +1,7 @@
 import styles from './CountdownTimer.module.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faGear, faMoon, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { faCircleInfo, faGear, faPause, faPlay, faRotateRight } from '@fortawesome/free-solid-svg-icons';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-toastify';
 import usePomodoroTimer from '../../hooks/usePomodoroTimer';
 import useTimerShortcuts from '../../hooks/useTimerShortcuts';
@@ -28,8 +28,11 @@ import SessionComplete from '../SessionComplete/SessionComplete';
 import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionCompletion';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import EstimateField from '../EstimateField/EstimateField';
-import { parseEstimate } from '@/shared/utils/estimates';
+import { estimateMinutes } from '@/shared/utils/estimates';
 import CarryOverDialog from '../../../intentions/ui/CarryOverDialog/CarryOverDialog';
+import BubbleButton from '@/shared/ui/BubbleButton';
+import FloatingBubble from '@/shared/ui/FloatingBubble';
+import AboutLinks from '../../../sidebar/ui/AboutLinks/AboutLinks';
 import DayReview from '../../../review/ui/DayReview/DayReview';
 import BreakTip from '../BreakTip/BreakTip';
 import ThoughtCapture from '../../../thoughts/ui/ThoughtCapture/ThoughtCapture';
@@ -47,12 +50,13 @@ const ADJUSTED_HINT_MS = 1500;
 
 interface CountdownTimerProps {
   pomodoros: PomodoroRecordGet[],
+  /** Bubbles that go first in the corner row, before the day and the notepad. */
+  navigation?: ReactNode,
 }
 
-const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
+const CountdownTimer = ({ pomodoros, navigation }: CountdownTimerProps) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const [isSettingsPopupOpen, setIsSettingsPopupOpen] = useState(false);
-  const [isReviewOpen, setIsReviewOpen] = useState(false);
 
   const [settings, setSettings] = useState(loadSettings);
   const { workTime, breakTime } = settings;
@@ -109,7 +113,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
   // Thoughts parked during this block: they belong to the session saved at its end.
   // How long the user expects this block to take, as typed; optional.
-  const [estimate, setEstimate] = useState('');
+  const [estimate, setEstimate] = useState(0); // pomodoros expected; 0 = no estimate
   const captureInput = useRef<HTMLInputElement>(null);
   const capturedThoughts = useRef<number[]>([]);
   const focusCapture = useCallback(() => captureInput.current?.focus(), []);
@@ -264,12 +268,12 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       idGoal: goal?.id,
       note: note || undefined,
       thoughtIds: capturedThoughts.current,
-      estimatedMinutes: parseEstimate(estimate),
+      estimatedMinutes: estimateMinutes(estimate, workTime),
       // A session recovered after a crash does not know when it began.
       startedAt: !recovered && blockStartedAt.current ? toLocalDateTimeStr(blockStartedAt.current) : undefined,
     });
     capturedThoughts.current = [];
-    setEstimate('');
+    setEstimate(0);
     setCompletion(
       buildCompletion({
         minutes: workedMinutes,
@@ -305,10 +309,16 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
   return (
     <>
-      <ThoughtCapture
-        inputRef={captureInput}
-        onCaptured={(thought) => capturedThoughts.current.push(thought.id)}
-      />
+      <div className={styles.dock}>
+        {navigation}
+        <DayReview />
+        <ThoughtCapture
+          inputRef={captureInput}
+          onCaptured={(thought) => capturedThoughts.current.push(thought.id)}
+        />
+      </div>
+
+      <EstimateField pomodoros={estimate} pomodoroMinutes={workTime} onChange={setEstimate} />
 
       <div className={styles.timerBox}>
         <h3 className={styles.dateTitle}>
@@ -326,7 +336,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           onWheel={onWheel}
           aria-label={`${minutesLeft} minutes ${secondsLeft} seconds ${isOvertime ? 'of overtime' : 'left'}`}
         >
-          {isOvertime && <span className={styles.colon} aria-hidden="true">+</span>}
+          {isOvertime && <span className={styles.overtimeSign} aria-hidden="true">+</span>}
           <RollingDigits value={minutesLeft} />
           <span className={styles.colon} aria-hidden="true">:</span>
           <RollingDigits value={secondsLeft} />
@@ -385,7 +395,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           onClose={() => setIsPopupOpen(false)}
           onConfirm={handleEndSession}
           workedMinutes={unsavedMinutes}
-          estimatedMinutes={parseEstimate(estimate)}
+          estimatedMinutes={estimateMinutes(estimate, workTime)}
         />
 
         <ConfirmDialog
@@ -432,31 +442,25 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
         />
       </div>
 
-      <EstimateField value={estimate} onChange={setEstimate} />
+      {/* Hangs under the timer without taking room: showing or hiding it must not move the clock. */}
+      <div className={styles.belowTimer}>
+        <div className={styles.belowTimerContent}>
+          {isBreak && status !== 'idle' && settings.breakTips && <BreakTip previous={lastTip.current} onShow={rememberTip} />}
 
-      {isBreak && status !== 'idle' && settings.breakTips && <BreakTip previous={lastTip.current} onShow={rememberTip} />}
+          {isBreak && <ThoughtReview />}
+        </div>
+      </div>
 
-      {isBreak && <ThoughtReview />}
-
-      <button
-        className={`${styles.settingsButton} ${styles.dayButton}`}
-        onClick={() => setIsReviewOpen(true)}
-        aria-label="Review your day"
-        title="Review your day"
-      >
-        <FontAwesomeIcon icon={faMoon} />
-      </button>
-      <DayReview isOpen={isReviewOpen} onClose={() => setIsReviewOpen(false)} />
       {/* After an unsaved session from a crash has been dealt with: one question at a time. */}
       <CarryOverDialog hold={recovered !== null} />
 
-      <button
-        className={styles.settingsButton}
-        onClick={() => setIsSettingsPopupOpen(true)}
-        aria-label="Timer settings"
-      >
-        <FontAwesomeIcon icon={faGear} />
-      </button>
+      <div className={styles.dockBottom}>
+        <BubbleButton icon={faGear} label="Timer settings" onClick={() => setIsSettingsPopupOpen(true)} />
+        <FloatingBubble icon={faCircleInfo} label="About" width="270px" height="196px" opens="up">
+          <h2 className={styles.dockTitle}>About</h2>
+          <AboutLinks />
+        </FloatingBubble>
+      </div>
 
       <h4 className={styles.currentTimeDetails}>
         You've worked for{' '}

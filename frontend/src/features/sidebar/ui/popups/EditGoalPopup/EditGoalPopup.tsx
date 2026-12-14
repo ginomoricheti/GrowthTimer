@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Dialog } from '@headlessui/react';
+import { faFlagCheckered } from '@fortawesome/free-solid-svg-icons';
+import DialogHeader from '@/shared/ui/DialogHeader';
 import { toast } from 'react-toastify';
 import { getErrorMessage } from '@/shared/utils/errors';
 import { useGoals, useProjects } from '@/shared/context/AppDataContext';
@@ -53,7 +55,7 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
 
       <div>
         <label htmlFor={`${id}-hours`} className={dialog.label}>
-          Target (hours)
+          Estimate (hours)
         </label>
         <input
           id={`${id}-hours`}
@@ -61,12 +63,14 @@ const EditGoalForm = ({ goal, onClose }: { goal: GoalGet; onClose: () => void })
           min="0.5"
           step="0.5"
           value={targetHours}
-          disabled={submitting}
+          disabled={submitting || Boolean(goal.outcome)}
           onChange={(e) => setTargetHours(Number(e.target.value))}
           className={dialog.field}
         />
         <p className={dialog.hint}>
-          Done so far: {(goal.completedMinutes / 60).toFixed(1)} h. Progress follows the new target.
+          {goal.outcome
+            ? 'This goal is closed: reopen it from its project to change the estimate.'
+            : `Done so far: ${(goal.completedMinutes / 60).toFixed(1)} h. Progress follows the new estimate.`}
         </p>
       </div>
 
@@ -122,7 +126,7 @@ const EditGoalPopup = ({ isOpen, onClose }: EditGoalPopupProps) => {
       <div className={dialog.overlay} />
       <div className={dialog.wrap}>
         <AnchoredPanel className={dialog.panel}>
-          <Dialog.Title className={dialog.title}>Edit Goal</Dialog.Title>
+          <DialogHeader icon={faFlagCheckered} title="Edit Goal" />
 
           {selected ? (
             <>

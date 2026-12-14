@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useId, useMemo } from 'react';
 import CreatableSelect from 'react-select/creatable';
+import dialog from '@/shared/ui/dialog.module.css';
 import Select, { type ActionMeta, type Props, type SingleValue, type StylesConfig } from 'react-select';
 
 export type OptionType = {
@@ -19,17 +20,64 @@ type SelectorCreatableProps<T> = {
   isDisabled?: boolean;
 };
 
+const FOCUS_RING = '0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent)';
+
+/** The dropdown wears the same look as the dialog fields, and its list the same as the bubbles. */
 const customStyles: StylesConfig<OptionType, false> = {
-  control: (base) => ({ ...base, backgroundColor: 'var(--surface-2)', color: 'var(--text)', borderColor: 'var(--border)' }),
-  singleValue: (base) => ({ ...base, color: 'var(--text)' }),
-  menu: (base) => ({ ...base, backgroundColor: 'var(--surface)', border: '1px solid var(--border)', zIndex: 9999 }),
-  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-  option: (base, { isFocused }) => ({
+  control: (base, { isFocused, isDisabled }) => ({
     ...base,
-    backgroundColor: isFocused ? 'var(--surface-2)' : 'var(--surface)',
-    color: 'var(--text)',
+    minHeight: 42,
+    backgroundColor: 'var(--bg)',
+    borderColor: isFocused ? 'var(--accent)' : 'var(--border)',
+    borderRadius: 12,
+    boxShadow: isFocused ? FOCUS_RING : 'none',
+    opacity: isDisabled ? 0.5 : 1,
+    cursor: 'pointer',
+    ':hover': { borderColor: isFocused ? 'var(--accent)' : 'var(--text-muted)' },
+  }),
+  valueContainer: (base) => ({ ...base, padding: '2px 4px 2px 12px' }),
+  singleValue: (base) => ({ ...base, color: 'var(--text)' }),
+  // The field already shows the focus ring; the app-wide input ring must not draw a second one inside it.
+  input: (base) => ({ ...base, color: 'var(--text)', 'input:focus': { boxShadow: 'none' } }),
+  placeholder: (base) => ({ ...base, color: 'var(--text-muted)' }),
+  indicatorSeparator: () => ({ display: 'none' }),
+  dropdownIndicator: (base) => ({ ...base, padding: '8px 10px', color: 'var(--text-muted)', ':hover': { color: 'var(--text)' } }),
+  clearIndicator: (base) => ({ ...base, padding: 8, color: 'var(--text-muted)', ':hover': { color: 'var(--text)' } }),
+  menu: (base) => ({
+    ...base,
+    marginTop: 6,
+    padding: 4,
+    overflow: 'hidden',
+    backgroundColor: 'var(--surface)',
+    border: '1px solid var(--border)',
+    borderRadius: 14,
+    boxShadow: '0 12px 32px rgb(0 0 0 / 0.18)',
+    zIndex: 9999,
+  }),
+  menuList: (base) => ({ ...base, padding: 0 }),
+  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+  noOptionsMessage: (base) => ({ ...base, color: 'var(--text-muted)' }),
+  option: (base, { isFocused, isSelected }) => ({
+    ...base,
+    padding: '9px 12px',
+    borderRadius: 10,
+    cursor: 'pointer',
+    backgroundColor: isSelected ? 'var(--control)' : isFocused ? 'var(--surface-2)' : 'transparent',
+    color: isSelected ? 'var(--on-control)' : 'var(--text)',
+    ':active': { backgroundColor: isSelected ? 'var(--control)' : 'var(--surface-2)' },
   }),
 };
+
+/** A project's colour, as a dot before its name. */
+const formatOption = ({ label, color }: OptionType) =>
+  color ? (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <span style={{ width: 10, height: 10, borderRadius: '50%', background: color, flex: 'none' }} aria-hidden="true" />
+      {label}
+    </span>
+  ) : (
+    label
+  );
 
 function SelectorCreatable<T>({
   label,
@@ -40,6 +88,7 @@ function SelectorCreatable<T>({
   creatable = true,
   isDisabled = false,
 }: SelectorCreatableProps<T>) {
+  const inputId = useId();
   const options: OptionType[] = useMemo(() => items.map(mapItem), [items, mapItem]);
 
   const [selectedOption, setSelectedOption] = useState<OptionType | null>(
@@ -84,11 +133,13 @@ function SelectorCreatable<T>({
     onChange: handleChange,
     styles: customStyles,
     menuPortalTarget: document.body,
+    inputId,
+    formatOptionLabel: formatOption,
   };
 
   return (
     <div>
-      <label className="block mb-1 text-sm font-medium text-white">{label}</label>
+      <label htmlFor={inputId} className={dialog.label}>{label}</label>
       {creatable ? (
         <CreatableSelect {...selectProps} placeholder={`Select or create ${label.toLowerCase()}`} />
       ) : (

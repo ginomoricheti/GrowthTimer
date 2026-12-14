@@ -18,7 +18,7 @@ Organised by feature (screaming architecture), not by file type.
 
 | Path | Responsibility |
 | --- | --- |
-| `features/timer`, `history`, `sidebar`, `slider` | the screens |
+| `features/timer`, `history`, `sidebar`, `slider` | the screens (`sidebar` is the navigation bubbles: projects, goals, data) |
 | `features/graphs` | the dashboard: `period.ts` (filter → date range and the previous range), `activity.ts` (bucketing, totals, deltas), `useDashboard` (loads a period and its comparison), `ui/*` (one chart per component) |
 | `features/intelligences` | Gardner weights (`weights.ts`) and the radar's layers (`radar.ts`) |
 | `shared/context/AppDataContext` | one provider for categories, projects, tasks, sessions and the summary; mutations reload only what they affect |
@@ -83,11 +83,24 @@ works with it minimized.
 
 ## End-of-day review
 
-`features/review`: a dialog opened from a corner button of the timer. It is built in the interface from
+`features/review`: a floating bubble on the top-left corner of the timer (`shared/ui/FloatingBubble`, shared
+with the notepad of `features/thoughts`) that opens on hover or focus. It is built in the interface from
 the year's sessions already loaded (`buildDayReview`, on the same per-day grouping as the heatmap):
 time per project, the goals worked on with their overall progress, the notes of the day, and the open
 parked thoughts through `ThoughtReview`. It is the cheap first version of the review: the guided
 sequence at a set time needs a task lifecycle and a background trigger and is not part of it.
+
+## Goal results
+
+A goal's `target_minutes` is its estimate and the time spent is derived from the sessions (`goal_totals`);
+neither says how the goal *ended*. `goals.outcome` (`achieved`/`missed`, NULL while open) and `closed_at`
+(migration 012) hold the person's verdict (`close_goal`, `reopen_goal`), so a goal can be achieved at
+27 h of a 30 h estimate. `is_completed` stays derived and only means "reached the estimate". A closed
+goal takes no new sessions (`validate_session`; editing a session it already had is fine), keeps its
+estimate until reopened, and has no deadline pace. The comparison needs no query of its own: closed goals
+travel in `projects`, and `shared/utils/goalOutcomes.ts` derives the ratio (actual over estimated), the
+share achieved, per category and overall, only once `MIN_CLOSED_GOALS` exist. It feeds the dashboard panel
+(`GoalOutcomes`, all time) and the hint under the estimate of a new goal.
 
 ## Daily intentions
 
@@ -170,7 +183,7 @@ exports. Everything the user typed is escaped in the Markdown so it can only rea
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the
 equivalent app-data folder elsewhere). Export, backup and restore are in the
-sidebar's **Data** section.
+**Data** bubble.
 
 ## Gardner's intelligences
 
