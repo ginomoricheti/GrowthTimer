@@ -10,6 +10,25 @@ they are generated from the commits. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-12
+
+### Added
+- daily intentions that are carried over or let go, never silently deleted
+- end-of-day review (first version)
+- **desktop:** global shortcut to start and pause the timer from any app
+- **desktop:** system tray with the remaining time and start/pause/reset controls
+- **reports:** weekly and monthly focus report with Markdown export
+- **timer:** show a short idea for the break
+- **timer:** optional elastic timer with overtime and a proportional break
+- **dashboard:** minutes by weekday and hour of the day
+- **sessions:** optional estimate per session and estimated-vs-actual in the dashboard
+- **notes:** park intrusive thoughts during a block and review them afterwards
+- **desktop:** show the timer in a small widget while the app is minimized
+
+### Fixed
+- **timer:** sound the end-of-phase alarm on time while minimized and show a native notification
+- **desktop:** allow only one running instance of the app
+
 ## [1.0.1] - 2026-12-11
 
 ### Fixed
