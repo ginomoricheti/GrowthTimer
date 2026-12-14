@@ -28,7 +28,7 @@ import SessionComplete from '../SessionComplete/SessionComplete';
 import { buildCompletion, type SessionCompletion } from '@/shared/utils/sessionCompletion';
 import HeatMap from '../../../history/ui/HeatMap/HeatMap';
 import EstimateField from '../EstimateField/EstimateField';
-import { parseEstimate } from '@/shared/utils/estimates';
+import { estimateMinutes } from '@/shared/utils/estimates';
 import CarryOverDialog from '../../../intentions/ui/CarryOverDialog/CarryOverDialog';
 import DayReview from '../../../review/ui/DayReview/DayReview';
 import BreakTip from '../BreakTip/BreakTip';
@@ -109,7 +109,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
 
   // Thoughts parked during this block: they belong to the session saved at its end.
   // How long the user expects this block to take, as typed; optional.
-  const [estimate, setEstimate] = useState('');
+  const [estimate, setEstimate] = useState(0); // pomodoros expected; 0 = no estimate
   const captureInput = useRef<HTMLInputElement>(null);
   const capturedThoughts = useRef<number[]>([]);
   const focusCapture = useCallback(() => captureInput.current?.focus(), []);
@@ -264,12 +264,12 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
       idGoal: goal?.id,
       note: note || undefined,
       thoughtIds: capturedThoughts.current,
-      estimatedMinutes: parseEstimate(estimate),
+      estimatedMinutes: estimateMinutes(estimate, workTime),
       // A session recovered after a crash does not know when it began.
       startedAt: !recovered && blockStartedAt.current ? toLocalDateTimeStr(blockStartedAt.current) : undefined,
     });
     capturedThoughts.current = [];
-    setEstimate('');
+    setEstimate(0);
     setCompletion(
       buildCompletion({
         minutes: workedMinutes,
@@ -309,6 +309,8 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
         inputRef={captureInput}
         onCaptured={(thought) => capturedThoughts.current.push(thought.id)}
       />
+
+      <EstimateField pomodoros={estimate} pomodoroMinutes={workTime} onChange={setEstimate} />
 
       <div className={styles.timerBox}>
         <h3 className={styles.dateTitle}>
@@ -385,7 +387,7 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           onClose={() => setIsPopupOpen(false)}
           onConfirm={handleEndSession}
           workedMinutes={unsavedMinutes}
-          estimatedMinutes={parseEstimate(estimate)}
+          estimatedMinutes={estimateMinutes(estimate, workTime)}
         />
 
         <ConfirmDialog
@@ -431,8 +433,6 @@ const CountdownTimer = ({ pomodoros }: CountdownTimerProps) => {
           current={settings}
         />
       </div>
-
-      <EstimateField value={estimate} onChange={setEstimate} />
 
       {isBreak && status !== 'idle' && settings.breakTips && <BreakTip previous={lastTip.current} onShow={rememberTip} />}
 

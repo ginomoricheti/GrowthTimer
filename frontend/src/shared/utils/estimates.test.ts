@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accuracyRows, describeRatio, MIN_ESTIMATE_SAMPLES, parseEstimate } from './estimates';
+import { accuracyRows, describeRatio, estimateMinutes, MIN_ESTIMATE_SAMPLES, maxEstimatePomodoros } from './estimates';
 
 const item = (id: number, name: string, samples: number, estimatedMinutes: number, actualMinutes: number) => ({
   id, name, samples, estimatedMinutes, actualMinutes,
@@ -45,18 +45,20 @@ describe('describeRatio', () => {
   });
 });
 
-describe('parseEstimate', () => {
+describe('estimateMinutes', () => {
   it.each([
-    ['25', 25],
-    ['1', 1],
-    ['1440', 1440],
-    ['', undefined],
-    ['0', undefined],
-    ['-5', undefined],
-    ['2.5', undefined],
-    ['1441', undefined],
-    ['abc', undefined],
-  ])('%j gives %s', (text, minutes) => {
-    expect(parseEstimate(text)).toBe(minutes);
+    [1, 50, 50],
+    [3, 25, 75],
+    [28, 50, 1400],
+    [0, 50, undefined],
+    [-1, 50, undefined],
+    [1.5, 50, undefined],
+    [29, 50, undefined], // 1450 min: more than a day
+  ])('%s pomodoros of %s min give %s', (pomodoros, length, minutes) => {
+    expect(estimateMinutes(pomodoros, length)).toBe(minutes);
+  });
+
+  it('knows how many pomodoros of a length fit in a day', () => {
+    expect(maxEstimatePomodoros(50)).toBe(28);
   });
 });

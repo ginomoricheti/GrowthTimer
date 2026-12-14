@@ -434,16 +434,17 @@ describe('CountdownTimer persistence', () => {
   });
 
   describe('estimating a block', () => {
-    it('sends the estimate with the session, and forgets it for the next one', async () => {
+    it('counts the estimate in pomodoros of the current length, sends it with the session and forgets it for the next one', async () => {
       pending(1800);
       render(<CountdownTimer pomodoros={[]} />);
-      await userEvent.type(screen.getByLabelText('Estimate in minutes (optional)'), '25');
+      await userEvent.click(screen.getByRole('button', { name: 'More pomodoros' }));
+      await userEvent.click(screen.getByRole('button', { name: 'More pomodoros' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save it' }));
 
       await userEvent.click(await screen.findByRole('button', { name: 'confirm end session' }));
 
-      await waitFor(() => expect(addPomodoro).toHaveBeenCalledWith(expect.objectContaining({ estimatedMinutes: 25 })));
-      expect(screen.getByLabelText('Estimate in minutes (optional)')).toHaveValue(null);
+      await waitFor(() => expect(addPomodoro).toHaveBeenCalledWith(expect.objectContaining({ estimatedMinutes: 2 * DEFAULT_SETTINGS.workTime })));
+      expect(screen.getByTestId('pomodoro-count')).toHaveTextContent('–');
     });
 
     it('is optional', async () => {
