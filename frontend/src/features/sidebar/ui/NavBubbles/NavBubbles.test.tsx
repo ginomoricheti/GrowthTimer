@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { invoke } from '@tauri-apps/api/core';
-import CustomSidebar from './CustomSidebar';
+import NavBubbles from './NavBubbles';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }));
@@ -24,21 +24,25 @@ vi.mock('@/shared/context/AppDataContext', () => ({
   useIntelligenceCatalog: () => ({ intelligences: [], categoryDefaults: [] }),
 }));
 
-/** The sidebar unfolds on hover; open one of its sections. */
+/** Every bubble keeps its actions in the page, so a test reaches them without hovering. */
 const openSection = async (name: string) => {
-  const section = screen.getByRole('button', { name });
-  await userEvent.hover(section);
-  await userEvent.click(section);
+  expect(screen.getByRole('region', { name })).toBeInTheDocument();
 };
 
-describe('CustomSidebar', () => {
+describe('NavBubbles', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(invoke).mockResolvedValue(null);
   });
 
+  it('has a bubble for projects, goals and data', async () => {
+    render(<NavBubbles />);
+
+    for (const name of ['Projects', 'Goals', 'Data']) await openSection(name);
+  });
+
   it('lists the data actions under Data', async () => {
-    render(<CustomSidebar />);
+    render(<NavBubbles />);
 
     await openSection('Data');
 
@@ -48,7 +52,7 @@ describe('CustomSidebar', () => {
   });
 
   it('exports in the chosen format', async () => {
-    render(<CustomSidebar />);
+    render(<NavBubbles />);
     await openSection('Data');
 
     await userEvent.click(screen.getByRole('button', { name: 'Export sessions (JSON)' }));
@@ -57,7 +61,7 @@ describe('CustomSidebar', () => {
   });
 
   it('backs up the database', async () => {
-    render(<CustomSidebar />);
+    render(<NavBubbles />);
     await openSection('Data');
 
     await userEvent.click(screen.getByRole('button', { name: 'Back up database' }));
@@ -66,7 +70,7 @@ describe('CustomSidebar', () => {
   });
 
   it('warns before restoring and does nothing if the user backs out', async () => {
-    render(<CustomSidebar />);
+    render(<NavBubbles />);
     await openSection('Data');
 
     await userEvent.click(screen.getByRole('button', { name: 'Restore backup' }));
@@ -81,7 +85,7 @@ describe('CustomSidebar', () => {
 
   it('restores only after it is confirmed', async () => {
     restoreDatabase.mockResolvedValue(null);
-    render(<CustomSidebar />);
+    render(<NavBubbles />);
     await openSection('Data');
     await userEvent.click(screen.getByRole('button', { name: 'Restore backup' }));
 
@@ -91,7 +95,7 @@ describe('CustomSidebar', () => {
   });
 
   it('opens the project popup from its section', async () => {
-    render(<CustomSidebar />);
+    render(<NavBubbles />);
 
     await openSection('Projects');
     await userEvent.click(screen.getByRole('button', { name: 'Create Project' }));

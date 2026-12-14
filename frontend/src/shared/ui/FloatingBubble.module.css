@@ -1,0 +1,108 @@
+/* Keeps the closed size in the row, so an open panel grows over its neighbours instead of pushing them. */
+.slot {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.slot:hover,
+.slot:focus-within {
+  z-index: 1;
+}
+
+/* Anchored by its bottom edge, so it grows upward. */
+.up .bubble {
+  top: auto;
+  bottom: 0;
+}
+
+/* A bubble that does something when pressed instead of opening: same look, no panel. */
+.round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 16px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+  cursor: pointer;
+}
+
+.round:hover {
+  color: var(--text);
+  border-color: var(--text-muted);
+}
+
+.bubble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: var(--text);
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+  transition: width 220ms ease, height 220ms ease, border-radius 220ms ease;
+}
+
+.slot:hover .bubble,
+.slot:focus-within .bubble {
+  width: var(--bubble-width);
+  height: var(--bubble-height);
+  border-radius: 16px;
+}
+
+.icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 16px;
+  color: var(--text-muted);
+  transition: opacity 120ms ease;
+}
+
+.slot:hover .icon,
+.slot:focus-within .icon {
+  opacity: 0;
+}
+
+/* Hidden but still focusable: Tab or a shortcut reaches it, and focus opens the bubble. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: var(--bubble-width);
+  height: 100%;
+  padding: 14px;
+  overflow-y: auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.slot:hover .panel,
+.slot:focus-within .panel {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 100ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .icon,
+  .panel {
+    transition: none;
+  }
+}

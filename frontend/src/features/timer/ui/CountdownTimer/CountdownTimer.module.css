@@ -194,23 +194,6 @@
   font-weight: 600;
 }
 
-.settingsButton {
-  /* A corner of the window: the pointer can't overshoot it, so it is as easy as a target gets. */
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 64px;
-  height: 64px;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  font-size: 22px;
-}
-/* Next to the settings button: the left corner is under the sidebar, which would take the click. */
-.dayButton {
-  right: 64px;
-}
 @media (prefers-reduced-motion: reduce) {
   .start,
   .stop,
@@ -247,8 +230,10 @@
 :global(:root[data-timer='break']) .reset,
 :global(:root[data-timer='work']) .offButton,
 :global(:root[data-timer='break']) .offButton,
-:global(:root[data-timer='work']) .settingsButton,
-:global(:root[data-timer='break']) .settingsButton,
+:global(:root[data-timer='work']) .dock,
+:global(:root[data-timer='break']) .dock,
+:global(:root[data-timer='work']) .dockBottom,
+:global(:root[data-timer='break']) .dockBottom,
 :global(:root[data-timer='work']) .dateTitle,
 :global(:root[data-timer='break']) .dateTitle,
 :global(:root[data-timer='work']) .currentTimeDetails,
@@ -265,10 +250,14 @@
 :global(:root[data-timer='break']) .offButton:hover,
 :global(:root[data-timer='work']) .offButton:focus-visible,
 :global(:root[data-timer='break']) .offButton:focus-visible,
-:global(:root[data-timer='work']) .settingsButton:hover,
-:global(:root[data-timer='break']) .settingsButton:hover,
-:global(:root[data-timer='work']) .settingsButton:focus-visible,
-:global(:root[data-timer='break']) .settingsButton:focus-visible {
+:global(:root[data-timer='work']) .dock:hover,
+:global(:root[data-timer='break']) .dock:hover,
+:global(:root[data-timer='work']) .dock:focus-within,
+:global(:root[data-timer='break']) .dock:focus-within,
+:global(:root[data-timer='work']) .dockBottom:hover,
+:global(:root[data-timer='break']) .dockBottom:hover,
+:global(:root[data-timer='work']) .dockBottom:focus-within,
+:global(:root[data-timer='break']) .dockBottom:focus-within {
   opacity: 1;
 }
 
@@ -296,4 +285,34 @@
   .fadeIn {
     animation: none;
   }
+}
+
+/* The floating bubbles on the top-left corner: navigation, the day and the notepad. */
+.dock {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 900;
+  display: flex;
+  gap: 12px;
+}
+
+/* The same, on the bottom-left corner: settings and about. */
+.dockBottom {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 900;
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.dockTitle {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }

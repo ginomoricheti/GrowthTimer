@@ -10,7 +10,7 @@ import GraphsSkeleton from "@/features/graphs/GraphsSkeleton";
 import BusyBar from "@/shared/ui/BusyBar";
 import { SkeletonGroup } from "@/shared/ui/Skeleton";
 import { Graphs } from "@/features/graphs/Graphs";
-import CustomSidebar from "@/features/sidebar/ui/CustomSidebar/CustomSidebar";
+import NavBubbles from "@/features/sidebar/ui/NavBubbles/NavBubbles";
 import ProjectDetail from "@/features/slider/ui/ProjectDetail/ProjectDetail";
 import LoadStatus from "@/shared/ui/LoadStatus";
 import { staggerStyle } from "@/shared/ui/stagger";
@@ -85,10 +85,9 @@ const PomodoroPage = () => {
           transform: showSecondPage ? "translateX(-100vw)" : "translateX(0)",
         }}
       >
-        <CustomSidebar />
         {/* First view (Pomodoro) */}
         <div className={styles.page} inert={showSecondPage}>
-          <CountdownTimer pomodoros={pomodoros} />
+          <CountdownTimer pomodoros={pomodoros} navigation={<NavBubbles />} />
           <button
             ref={summaryButton}
             onClick={showSummary}

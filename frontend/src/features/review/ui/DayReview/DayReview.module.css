@@ -37,7 +37,7 @@
 }
 
 /* The parked thoughts are the same list as on the break screen: here they sit in the
-   dialog's flow and read like the other sections. */
+   bubble's flow and read like the other sections. */
 .thoughts > section {
   width: 100%;
   margin: 0;
@@ -53,4 +53,10 @@
 
 .thoughts:empty {
   display: none;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
 }

@@ -9,7 +9,7 @@ vi.mock('@/features/timer/ui/CountdownTimer/CountdownTimer', () => ({
 }));
 vi.mock('@/features/graphs/Graphs', () => ({ Graphs: () => <button type="button">chart control</button> }));
 vi.mock('@/features/graphs/GraphsSkeleton', () => ({ default: () => null }));
-vi.mock('@/features/sidebar/ui/CustomSidebar/CustomSidebar', () => ({ default: () => null }));
+vi.mock('@/features/sidebar/ui/NavBubbles/NavBubbles', () => ({ default: () => null }));
 vi.mock('@/features/slider/ui/Card/Card', () => ({ default: () => <button type="button">card control</button> }));
 vi.mock('@/features/slider/ui/Card/CardSkeleton', () => ({ default: () => null }));
 vi.mock('@/features/slider/ui/ProjectDetail/ProjectDetail', () => ({ default: () => null }));

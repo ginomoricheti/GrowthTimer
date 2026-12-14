@@ -31,7 +31,7 @@ vi.mock('../../../intentions/ui/CarryOverDialog/CarryOverDialog', () => ({
   default: ({ hold }: { hold?: boolean }) => <p>{hold ? 'carry over waits' : 'carry over free'}</p>,
 }));
 vi.mock('../../../review/ui/DayReview/DayReview', () => ({
-  default: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <p>day review</p> : null),
+  default: () => <p>day review</p>,
 }));
 vi.mock('../../../thoughts/ui/ThoughtReview/ThoughtReview', () => ({ default: () => <p>thought review</p> }));
 vi.mock('../../hooks/useCloseGuard', () => ({ default: vi.fn(), closeWindow: vi.fn() }));
@@ -330,11 +330,8 @@ describe('CountdownTimer persistence', () => {
   });
 
   describe('day review', () => {
-    it('opens from its button', async () => {
+    it('is within reach from the corner, next to the notepad', () => {
       render(<CountdownTimer pomodoros={[]} />);
-      expect(screen.queryByText('day review')).not.toBeInTheDocument();
-
-      await userEvent.click(screen.getByRole('button', { name: 'Review your day' }));
 
       expect(screen.getByText('day review')).toBeInTheDocument();
     });
