@@ -336,7 +336,7 @@ const CountdownTimer = ({ pomodoros, navigation }: CountdownTimerProps) => {
           onWheel={onWheel}
           aria-label={`${minutesLeft} minutes ${secondsLeft} seconds ${isOvertime ? 'of overtime' : 'left'}`}
         >
-          {isOvertime && <span className={styles.colon} aria-hidden="true">+</span>}
+          {isOvertime && <span className={styles.overtimeSign} aria-hidden="true">+</span>}
           <RollingDigits value={minutesLeft} />
           <span className={styles.colon} aria-hidden="true">:</span>
           <RollingDigits value={secondsLeft} />
@@ -442,9 +442,14 @@ const CountdownTimer = ({ pomodoros, navigation }: CountdownTimerProps) => {
         />
       </div>
 
-      {isBreak && status !== 'idle' && settings.breakTips && <BreakTip previous={lastTip.current} onShow={rememberTip} />}
+      {/* Hangs under the timer without taking room: showing or hiding it must not move the clock. */}
+      <div className={styles.belowTimer}>
+        <div className={styles.belowTimerContent}>
+          {isBreak && status !== 'idle' && settings.breakTips && <BreakTip previous={lastTip.current} onShow={rememberTip} />}
 
-      {isBreak && <ThoughtReview />}
+          {isBreak && <ThoughtReview />}
+        </div>
+      </div>
 
       {/* After an unsaved session from a crash has been dealt with: one question at a time. */}
       <CarryOverDialog hold={recovered !== null} />

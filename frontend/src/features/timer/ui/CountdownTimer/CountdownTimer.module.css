@@ -16,6 +16,22 @@
   box-sizing: border-box;
 }
 
+/* Zero height: the page centres the timer as if this were not there. The content hangs
+   below the End session button (which sticks out of the timer box by about 30px). */
+.belowTimer {
+  position: relative;
+  width: 100%;
+  height: 0;
+}
+
+.belowTimerContent {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  padding: 0 16px;
+}
+
 .dateTitle {
   font-size: 14px;
   position: absolute;
@@ -32,6 +48,7 @@
 }
 
 .timerDisplay {
+  position: relative;
   display: inline-flex;
   align-items: center;
   padding: 20px;
@@ -47,6 +64,16 @@
 .colon {
   display: inline-block;
   padding: 0 0.04em;
+  line-height: 1;
+}
+
+/* Beside the digits, not among them: it appears without moving the clock. */
+.overtimeSign {
+  position: absolute;
+  top: 50%;
+  left: 20px; /* where the digits start: the padding of .timerDisplay */
+  transform: translate(-100%, -50%);
+  padding-right: 0.04em;
   line-height: 1;
 }
 
