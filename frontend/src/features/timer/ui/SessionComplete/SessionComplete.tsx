@@ -9,6 +9,8 @@ import styles from './SessionComplete.module.css';
 /** Long enough to read; a milestone stays a bit longer. */
 const AUTO_DISMISS_MS = 6000;
 const MILESTONE_DISMISS_MS = 9000;
+/** How long it takes to sink back out, the way it rose in (see `sink` in the stylesheet). */
+const EXIT_MS = 320;
 
 type SessionCompleteProps = {
   completion: SessionCompletion;
@@ -29,6 +31,8 @@ const headline = ({ milestone }: SessionCompletion): string => {
 const SessionComplete = ({ completion, onDismiss }: SessionCompleteProps) => {
   const { minutes, projectName, goal, milestone } = completion;
   const [paused, setPaused] = useState(false);
+  // Leaving is the arrival played backwards: the card is only taken away once it has sunk.
+  const [leaving, setLeaving] = useState(false);
 
   // The bar starts where the goal was and moves to where it is now.
   const [percent, setPercent] = useState(goal?.previousPercent ?? 0);
@@ -45,17 +49,23 @@ const SessionComplete = ({ completion, onDismiss }: SessionCompleteProps) => {
 
   const isMilestone = milestone !== null;
   useEffect(() => {
-    if (paused) return;
-    const timeout = setTimeout(() => dismiss.current(), isMilestone ? MILESTONE_DISMISS_MS : AUTO_DISMISS_MS);
+    if (paused || leaving) return;
+    const timeout = setTimeout(() => setLeaving(true), isMilestone ? MILESTONE_DISMISS_MS : AUTO_DISMISS_MS);
     return () => clearTimeout(timeout);
-  }, [paused, isMilestone]);
+  }, [paused, leaving, isMilestone]);
+
+  useEffect(() => {
+    if (!leaving) return;
+    const timeout = setTimeout(() => dismiss.current(), EXIT_MS);
+    return () => clearTimeout(timeout);
+  }, [leaving]);
 
   // Rendered in <body>: the page slider is transformed, and a transformed ancestor
   // becomes the containing block of `position: fixed`, which would pin the card to
   // the seam between the two views instead of the window.
   return createPortal(
     <div
-      className={`${styles.card} ${milestone ? styles.milestone : ''}`}
+      className={`${styles.card} ${milestone ? styles.milestone : ''} ${leaving ? styles.leaving : ''}`}
       role="status"
       aria-live="polite"
       data-milestone={milestone?.kind}
@@ -92,7 +102,7 @@ const SessionComplete = ({ completion, onDismiss }: SessionCompleteProps) => {
         )}
       </div>
 
-      <button type="button" className={styles.close} onClick={onDismiss} aria-label="Dismiss">
+      <button type="button" className={styles.close} onClick={() => setLeaving(true)} aria-label="Dismiss">
         ×
       </button>
     </div>,
