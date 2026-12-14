@@ -16,6 +16,7 @@ import LoadStatus from "@/shared/ui/LoadStatus";
 import { staggerStyle } from "@/shared/ui/stagger";
 import { withViewTransition } from "@/shared/utils/viewTransition";
 import useFlingScroll from "@/shared/hooks/useFlingScroll";
+import useSwipeNavigation from "@/shared/hooks/useSwipeNavigation";
 
 import { useProjects, usePomodoros, useReports } from "@/shared/context/AppDataContext";
 
@@ -74,6 +75,17 @@ const PomodoroPage = () => {
   const { pomodoros } = usePomodoros();
   const { summary, loading, refreshing } = useReports();
 
+  // Two fingers on the trackpad: right to left goes to the metrics, the other way comes back
+  // (not out of a project's detail, which has its own way back).
+  useSwipeNavigation({
+    onSwipeLeft: () => {
+      if (!showSecondPage) showSummary();
+    },
+    onSwipeRight: () => {
+      if (showSecondPage && expandedId === null) setShowSecondPage(false);
+    },
+  });
+
   return (
     <div className={styles.viewport}>
       <LoadStatus />
@@ -112,7 +124,7 @@ const PomodoroPage = () => {
                     ))}
                   </SkeletonGroup>
                 ) : (
-                  <div className={styles.projectsSection} key={summaryVisits} ref={flingRef}>
+                  <div className={styles.projectsSection} key={summaryVisits} ref={flingRef} data-swipe-scroll>
                     {projects.map((el, index) => (
                       <div className={`${styles.item} stagger-item`} style={staggerStyle(index)} key={el.id}>
                         <Card

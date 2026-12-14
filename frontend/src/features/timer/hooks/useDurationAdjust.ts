@@ -46,8 +46,9 @@ const useDurationAdjust = ({ enabled, onAdjust }: Options) => {
     (event: React.WheelEvent) => {
       if (!enabled) return;
 
-      // Some platforms report a Shift+wheel on the horizontal axis.
-      wheelPixels.current += event.deltaY || event.deltaX;
+      // Some platforms report a Shift+wheel on the horizontal axis; a plain sideways swipe
+      // is not for this (it changes the page).
+      wheelPixels.current += event.deltaY || (event.shiftKey ? event.deltaX : 0);
       const steps = Math.trunc(wheelPixels.current / WHEEL_PX_PER_STEP);
       if (steps === 0) return;
 
