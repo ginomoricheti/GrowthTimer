@@ -41,9 +41,11 @@ There are installers for Windows, macOS (Apple silicon and Intel) and Linux (App
 * **Goal results** – A goal's target is your estimate. Close it as achieved or not achieved when you are done (even before the estimate is used up: 27 h of 30 h): the dashboard then shows how many goals you achieved and how the time compares with what you estimated, and hints at it when you estimate a new one.
 * **Detailed Tracking** – Every finished session is recorded with its project, task and goal. Add an optional one-line note about what you got done (it is exported too), and open a task's notes as a timeline from the day details.
 * **System tray** – A tray icon with the time left in its tooltip and a menu to start, pause, resume or reset the timer, show the app or quit, without bringing the window forward.
+* **Floating bubbles** – The corners of the timer hold round buttons that open on hover: projects, goals and data, the day review and the notepad on the top-left, and settings and about on the bottom-left. While the timer runs they fade, so only the timer stands out.
+* **Swipe between pages** – With two fingers on a trackpad, swipe from right to left to go from the timer to the metrics, and back the other way.
 * **Global shortcut** – Pick a key combination (Ctrl, Alt or Cmd plus a key) in the settings to start and pause the timer from any app, with the window in the background; it tells you if another app already uses it.
 * **Daily intentions** – A short list of what you mean to do today, in the day review. Nothing is deleted silently: the next day the app asks about each one that was left open, to carry it over or let it go.
-* **End-of-day review** – A button in the corner of the timer opens a look back at today: time per project, how the goals moved, what you wrote down, and the parked thoughts still open.
+* **End-of-day review** – A bubble on the top-left corner of the timer opens, on hover, a look back at today: time per project, how the goals moved, what you wrote down, and the parked thoughts still open.
 * **Focus report** – What the last 7 or 30 days were about: time and top projects, categories and tasks against the period before, the notes you wrote, and an export of it all as a Markdown file.
 * **When you work** – A weekday × hour heatmap of the minutes you worked, counted in the hour each session started. It says when you work, not how well.
 * **Break tips** – One short idea during each break (stretch, water, rest your eyes with 20-20-20, step away from screens); never the same twice in a row, and it can be turned off in the settings.
@@ -140,7 +142,7 @@ Sessions, projects and goals live in a SQLite database at:
 Before upgrading the database format the app writes a copy next to it
 (`database.pre-migration-v<N>.bak`).
 
-The **Data** section of the sidebar lets you take it with you or put it back:
+The **Data** bubble (top-left corner of the timer) lets you take it with you or put it back:
 
 * **Export sessions** to CSV (opens in Excel/Sheets) or JSON.
 * **Back up database** saves a full copy wherever you choose.

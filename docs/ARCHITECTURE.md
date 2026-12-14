@@ -18,7 +18,7 @@ Organised by feature (screaming architecture), not by file type.
 
 | Path | Responsibility |
 | --- | --- |
-| `features/timer`, `history`, `sidebar`, `slider` | the screens |
+| `features/timer`, `history`, `sidebar`, `slider` | the screens (`sidebar` is the navigation bubbles: projects, goals, data) |
 | `features/graphs` | the dashboard: `period.ts` (filter → date range and the previous range), `activity.ts` (bucketing, totals, deltas), `useDashboard` (loads a period and its comparison), `ui/*` (one chart per component) |
 | `features/intelligences` | Gardner weights (`weights.ts`) and the radar's layers (`radar.ts`) |
 | `shared/context/AppDataContext` | one provider for categories, projects, tasks, sessions and the summary; mutations reload only what they affect |
@@ -83,7 +83,8 @@ works with it minimized.
 
 ## End-of-day review
 
-`features/review`: a dialog opened from a corner button of the timer. It is built in the interface from
+`features/review`: a floating bubble on the top-left corner of the timer (`shared/ui/FloatingBubble`, shared
+with the notepad of `features/thoughts`) that opens on hover or focus. It is built in the interface from
 the year's sessions already loaded (`buildDayReview`, on the same per-day grouping as the heatmap):
 time per project, the goals worked on with their overall progress, the notes of the day, and the open
 parked thoughts through `ThoughtReview`. It is the cheap first version of the review: the guided
@@ -182,7 +183,7 @@ exports. Everything the user typed is escaped in the Markdown so it can only rea
 
 `%APPDATA%\com.ginomoricheti.growthtimer\database.db` on Windows (the
 equivalent app-data folder elsewhere). Export, backup and restore are in the
-sidebar's **Data** section.
+**Data** bubble.
 
 ## Gardner's intelligences
 
