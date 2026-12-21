@@ -146,7 +146,7 @@ jobs:
           releaseDraft: false
           args: ${{ matrix.args }}
           # Version-less asset names, so download links don't change per release.
-          assetNamePattern: GrowthTimer_[platform]_[arch][setup][ext]
+          releaseAssetNamePattern: GrowthTimer_[platform]_[arch][setup][ext]
 
       # Windows installers are signed through SignPath Foundation (docs/RELEASING.md).
       # These steps only run once the repository has the SIGNPATH_* settings, so until
