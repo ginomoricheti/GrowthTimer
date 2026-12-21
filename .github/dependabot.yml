@@ -12,9 +12,24 @@ updates:
     open-pull-requests-limit: 3
     commit-message:
       prefix: "chore(deps)"
+    # A package goes to the first group it matches. Majors outside the react and
+    # eslint groups come one pull request each, so one breaking change can't
+    # hold back every other update.
     groups:
+      # react-dom has to be the same version as react, or the app and the tests break.
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      # ESLint, its plugins and typescript-eslint only work in step with each other.
+      eslint:
+        patterns: ["eslint", "@eslint/*", "eslint-plugin-*", "typescript-eslint", "globals"]
       frontend:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1, and TypeScript 7 drops
+      # baseUrl (tsconfig.app.json). Lift this together with that migration.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /backend
     schedule:
