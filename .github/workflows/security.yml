@@ -44,6 +44,10 @@ jobs:
     permissions:
       contents: read
       checks: write
+      # On the weekly (scheduled) run, audit-check opens an issue for each
+      # advisory instead of failing; without this it fails with "Resource not
+      # accessible by integration".
+      issues: write
     steps:
       - uses: actions/checkout@v4
         with:
